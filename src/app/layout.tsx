@@ -4,9 +4,9 @@ import { Raleway } from "next/font/google"
 
 import "./globals.css";
 import TopBanner from "./components/banner/topbanner"
-import Dropdown from "./components/navbar/dropdown";
-import Footer from "./components/banner/footer";
 
+import Footer from "./components/banner/footer";
+import Navbar from "./components/navbar/navbar";
 const raleway = Raleway({ 
   subsets: ['latin'], 
   weight: ['400', '700'] 
@@ -28,8 +28,8 @@ export default function RootLayout({
       <body
         className={`${raleway.className} antialiased`}
       >
-        <Dropdown />
         <TopBanner />
+        <Navbar />
         {children}
         <Footer />
       </body>

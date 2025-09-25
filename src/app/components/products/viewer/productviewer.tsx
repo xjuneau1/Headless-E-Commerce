@@ -7,7 +7,6 @@ import Featured from "./featured";
 export default function ProductViewer({ product }: { product: any }) {
     const allProducts = product?.data || [];
     const [currentIndices, setCurrentIndices] = useState<{ [key: string]: number }>({});
-    console.log(allProducts[0])
     const nextImage = (productId: string) => {
         const currentIndex = currentIndices[productId] || 0;
         const product = allProducts.find((p: any) => p.id === productId);

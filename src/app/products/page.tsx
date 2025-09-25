@@ -1,6 +1,6 @@
 import React from "react";
 import ProductViewer from "../components/products/viewer/productviewer";
-import PartsAndMachines from "../components/products/partsandmachines";
+import ProductsBanner from "../components/banner/productsbanner";
 async function getProducts() {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/products`, {
     cache: "no-store"
@@ -11,10 +11,9 @@ async function getProducts() {
 
 export default async function ProductsPage() {
   const products = await getProducts();
-
   return (
     <>
-      <PartsAndMachines />
+      <ProductsBanner product={products}/>
       <ProductViewer product={products} />
     </>
   );
