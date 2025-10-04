@@ -1,7 +1,7 @@
 "use client"
 import Image from "next/image";
 import React, { useState, useEffect, useCallback } from "react";
-export default function ProductsBanner({ product }: { product: any }) {
+export default function PopularProductsBanner({ product }: { product: any }) {
     const allProducts = product?.data || [];
     const [current, setCurrent] = useState(0);
 
@@ -40,6 +40,7 @@ export default function ProductsBanner({ product }: { product: any }) {
     return (
         <>
             <div className="flex flex-col w-full overflow-hidden relative">
+                <div className="self-center text-xl md:text-3xl mt-8">Most Popular</div>
                 <div
                     className="flex transition-transform duration-500"
                     style={{ transform: `translateX(-${current * 100}%)` }}
