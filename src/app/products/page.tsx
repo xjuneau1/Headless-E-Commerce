@@ -27,7 +27,8 @@ export default async function ProductsPage() {
   const products = await getProducts();
   const categories = await getCategories();
   const orders = await getOrders();
-  console.log("Orders:", orders);
+  // console.log("Orders:", orders);
+  // console.log("Products:", products);
   return (
     <>
       <PopularProductsBanner product={products}/>

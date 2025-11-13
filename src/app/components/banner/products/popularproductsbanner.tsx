@@ -3,11 +3,12 @@ import Image from "next/image";
 import React, { useState, useEffect, useCallback } from "react";
 export default function PopularProductsBanner({ product }: { product: any }) {
     const allProducts = product?.data || [];
+    const mostPopular = allProducts.filter((product: any) => product.view_count >= 200);
     const [current, setCurrent] = useState(0);
 
-    const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % allProducts.length); }, []);
+    const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % mostPopular.length); }, []);
     const prevSlide = () =>
-        setCurrent((prev) => (prev - 1 + allProducts.length) % allProducts.length);
+        setCurrent((prev) => (prev - 1 + mostPopular.length) % mostPopular.length);
     useEffect(() => {
         const interval = setInterval(nextSlide, 8000);
         return () => clearInterval(interval);
@@ -37,10 +38,11 @@ export default function PopularProductsBanner({ product }: { product: any }) {
             prevSlide();
         }
     };
+
     return (
         <>
             <div className="flex flex-col w-full overflow-hidden relative">
-                <div className="self-center text-xl md:text-3xl mt-8">Most Popular</div>
+                <div className="self-center text-xl md:text-3xl mt-8">Our Most Popular Products</div>
                 <div
                     className="flex transition-transform duration-500"
                     style={{ transform: `translateX(-${current * 100}%)` }}
@@ -48,8 +50,8 @@ export default function PopularProductsBanner({ product }: { product: any }) {
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
                 >
-                    {allProducts.length > 0 &&
-                        allProducts.map((product: any) => (
+                    {mostPopular.length > 0 &&
+                        mostPopular.map((product: any) => (
                             <div
                                 key={product.id}
                                 className="w-full h-full flex-shrink-0 py-3 md:py-8"
@@ -62,8 +64,10 @@ export default function PopularProductsBanner({ product }: { product: any }) {
                                             </h1>
                                             <p
                                                 className="text-sm md:text-base mb-4 leading-relaxed"
-                                                dangerouslySetInnerHTML={{ __html: product.description.slice(0,200).concat("...") }}
-                                            />
+                                                
+                                            >
+                                                {product.description?.replace(/<[^>]+>/g, '').slice(0, 200).concat("...")}
+                                            </p>
                                             <button className="bg-[#ffb923] text-white px-4 py-2 rounded hover:bg-[#e6a317] transition duration-300 text-sm md:text-base">
                                                 Shop Now
                                             </button>

@@ -7,6 +7,7 @@ export default function Navbar() {
                 <a href="/" className="hover:underline">Home</a>
                 <a href="/products" className="hover:underline">Products</a>
                 <a href="/contact" className="hover:underline">Contact Us</a>
+                <a href="/cart" className="hover:underline">Cart</a>
             </div>
             <div className="md:hidden">
                 <Dropdown />

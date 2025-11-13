@@ -1,17 +1,9 @@
 import type { Metadata } from "next";
-
-import { Raleway } from "next/font/google"
-
 import "./globals.css";
 import TopBanner from "./components/banner/topbanner"
-
 import Footer from "./components/banner/footer";
 import Navbar from "./components/navbar/navbar";
-const raleway = Raleway({ 
-  subsets: ['latin'], 
-  weight: ['400', '700'] 
-});
-
+import { CartProvider } from "./components/cart/CartContext";
 
 export const metadata: Metadata = {
   title: "Atlantic Compressor",
@@ -26,12 +18,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${raleway.className} antialiased`}
+        className={`antialiased`}
       >
-        <TopBanner />
-        <Navbar />
-        {children}
-        <Footer />
+        <CartProvider>
+          <TopBanner />
+          <Navbar />
+          {children}
+          <Footer />
+        </CartProvider>
       </body>
     </html>
   );
