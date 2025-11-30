@@ -1,6 +1,6 @@
+
 import React from "react";
-import ProductViewer from "../components/products/viewer/productviewer";
-import PopularProductsBanner from "../components/banner/products/popularproductsbanner";
+import ProductPageClient from "../components/products/ProductPageClient";
 async function getProducts() {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/products`, {
     cache: "no-store"
@@ -28,11 +28,8 @@ export default async function ProductsPage() {
   const categories = await getCategories();
   const orders = await getOrders();
   // console.log("Orders:", orders);
-  // console.log("Products:", products);
+  //console.log("Products:", products);
   return (
-    <>
-      <PopularProductsBanner product={products}/>
-      <ProductViewer product={products} categories={categories}/>
-    </>
+    <ProductPageClient products={products} categories={categories} />
   );
 }

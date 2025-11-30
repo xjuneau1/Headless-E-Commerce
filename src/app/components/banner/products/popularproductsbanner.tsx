@@ -1,9 +1,8 @@
-"use client"
 import Image from "next/image";
 import React, { useState, useEffect, useCallback } from "react";
 export default function PopularProductsBanner({ product }: { product: any }) {
     const allProducts = product?.data || [];
-    const mostPopular = allProducts.filter((product: any) => product.view_count >= 200);
+    const mostPopular = allProducts.filter((product: any) => product.view_count >= 200); // Adjust the threshold as needed
     const [current, setCurrent] = useState(0);
 
     const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % mostPopular.length); }, []);

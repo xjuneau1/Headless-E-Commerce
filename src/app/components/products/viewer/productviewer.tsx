@@ -1,16 +1,12 @@
 "use client";
 import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
-import Image from "next/image";
 import { useState } from "react";
+import { addToCart } from "@/app/lib/cartClient";
+import Image from "next/image";
 import FilterBar from "./filterbar";
 import Featured from "./featured";
-import { useCart } from "../../cart/CartContext";
 export default function ProductViewer({ product, categories }: { product: any, categories: any }) {
-    const {addToCart, cart} = useCart();
-    const addToCartAndLog = (product: any) => {
-        addToCart(product, 1)
-        console.log("Current Cart", cart)
-    }
+   
     const [filteredProducts, setFilteredProducts] = useState(product?.data || []);
 
     const [currentIndices, setCurrentIndices] = useState<{ [key: string]: number }>({});
@@ -131,7 +127,7 @@ export default function ProductViewer({ product, categories }: { product: any, c
                                             </button>
                                         </div>
                                         <p className="mt-3 text-gray-600 ">${product.price}</p>
-                                        <div onClick={()=> addToCartAndLog(product)} className="hover:cursor-pointer text-blue-600">Add to Cart</div>
+                                        <div onClick={() => addToCart({ productId, quantity: 1 })} className="hover:cursor-pointer text-blue-600">Add to Cart</div>
                                     </div>
                                 );
                             })

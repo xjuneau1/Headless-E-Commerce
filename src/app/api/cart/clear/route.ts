@@ -1,0 +1,48 @@
+// src/app/api/cart/clear/route.ts
+import { NextResponse } from "next/server";
+
+export async function POST(req: Request) {
+  try {
+    const { cartId } = await req.json();
+
+    if (!cartId) {
+      return NextResponse.json(
+        { error: "Missing cartId" },
+        { status: 400 }
+      );
+    }
+
+    // Fetch the current cart to get all line item IDs
+    const cartRes = await fetch(`/api/cart/get?cartId=${cartId}`);
+    if (!cartRes.ok) throw new Error("Failed to fetch cart");
+
+    const cartData = await cartRes.json();
+    const allItems = [
+      ...(cartData.data.line_items.physical_items || []),
+      ...(cartData.data.line_items.digital_items || []),
+    ];
+
+    // Remove each line item
+    const removePromises = allItems.map((item: any) =>
+      fetch(`/api/cart/update`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cartId,
+          lineItemId: item.id,
+          quantity: 0, // Setting quantity to 0 removes the item
+        }),
+      })
+    );
+
+    await Promise.all(removePromises);
+
+    return NextResponse.json({ message: "Cart cleared" });
+  } catch (err: any) {
+    console.error("CLEAR CART ERROR:", err);
+    return NextResponse.json(
+      { error: "Failed to clear cart" },
+      { status: 500 }
+    );
+  }
+}

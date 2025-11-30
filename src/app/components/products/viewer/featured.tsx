@@ -29,12 +29,12 @@ export default function Featured({ featured }: any) {
             )}
 
 
-            {featured.length > 1 && featured.length < 3 && ( 
-                    <div className="flex flex-col md:flex-row p-4 gap-8 justify-center">
-                        {featured.map((product: any) => (
-                            <FeaturedCard key={product.id} product={product} size="small" />
-                        ))}
-                    </div>
+            {featured.length > 1 && featured.length < 3 && (
+                <div className="flex flex-col md:flex-row p-4 gap-8 justify-center">
+                    {featured.map((product: any) => (
+                        <FeaturedCard key={product.id} product={product} size="small" />
+                    ))}
+                </div>
             )}
 
             {featured.length >= 3 && (
