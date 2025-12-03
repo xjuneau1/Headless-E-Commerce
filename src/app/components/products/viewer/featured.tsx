@@ -1,29 +1,14 @@
-export default function Featured({ featured }: any) {
+"use client"
+export default function Featured({ featured, handleShowModal }: { featured: any[], handleShowModal: (show: boolean, id: number) => void }) {
     if (!featured || featured.length === 0) return null;
-
-
-    let leftColumn: any[] = [];
-    let rightColumn: any[] = [];
-
-    if (featured.length >= 3) {
-
-        const indices = [...Array(featured.length).keys()];
-        indices.sort(() => Math.random() - 0.5);
-
-
-        leftColumn = [featured[indices[0]], featured[indices[1]]];
-
-
-        const remaining = featured.filter((p: any) => !leftColumn.includes(p));
-        rightColumn = [remaining[Math.floor(Math.random() * remaining.length)]];
-    }
+    
     return (
         <>
 
             {featured.length === 1 && (
                 <div className="flex flex-col md:flex-row p-4 justify-center">
                     {featured.map((product: any) => (
-                        <FeaturedCard key={product.id} product={product} size="small" />
+                        <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="small" />
                     ))}
                 </div>
             )}
@@ -32,22 +17,17 @@ export default function Featured({ featured }: any) {
             {featured.length > 1 && featured.length < 3 && (
                 <div className="flex flex-col md:flex-row p-4 gap-8 justify-center">
                     {featured.map((product: any) => (
-                        <FeaturedCard key={product.id} product={product} size="small" />
+                        <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="small" />
                     ))}
                 </div>
             )}
 
             {featured.length >= 3 && (
-                <div className="flex flex-col justify-center md:flex-row gap-8 p-6 w-full mx-auto">
-                    <div className="flex flex-col w-full md:w-1/3 gap-6">
-                        {leftColumn.map((product: any) => (
-                            <FeaturedCard key={product.id} product={product} size="small" />
-                        ))}
-                    </div>
-                    <div className="flex w-full md:w-1/2 justify-center items-center">
-                        {rightColumn.map((product: any) => (
-                            <FeaturedCard key={product.id} product={product} size="large" />
-                        ))}
+                <div className="flex flex-col justify-center p-2 w-full">
+                    <div className="flex flex-row justify-center w-full gap-6">
+                        {featured.map((product: any) => (
+                        <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="large" />
+                    ))}
                     </div>
                 </div>
             )}
@@ -56,11 +36,11 @@ export default function Featured({ featured }: any) {
 }
 
 
-function FeaturedCard({ product, size }: { product: any; size: "small" | "large" }) {
+function FeaturedCard({ product, size, handleShowModal }: { product: any; size: "small" | "large", handleShowModal: (show: boolean, id: number) => void }) {
     const imgSize = size === "small" ? 200 : 300;
     const padding = size === "small" ? "p-6" : "p-8";
-    const textSize = size === "small" ? "text-lg" : "text-2xl";
-
+    const textSize = size === "small" ? "text-md" : "text-lg";
+    const productId = product.id;
     return (
         <div
             className={`flex flex-col items-center justify-between border rounded-2xl ${padding} shadow-sm bg-white hover:shadow-md transition-shadow w-full h-full`}
@@ -82,7 +62,7 @@ function FeaturedCard({ product, size }: { product: any; size: "small" | "large"
                 </div>
             )}
             <p className="mt-3 text-gray-600">${product.price.toFixed(2)}</p>
-            <div className="text-gray-500">Add to Cart</div>
+            <div onClick={() => handleShowModal( true, productId )} className="text-blue-600 hover:cursor-pointer">View Product</div>
         </div>
     );
 }

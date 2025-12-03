@@ -14,9 +14,9 @@ export async function GET(req: Request) {
       );
     }
 
-    const { searchParams } = new URL(req.url)
+    const { searchParams } = new URL(req.url);
 
-    //Query Params
+    // Query Params
     const keyword = searchParams.get("keyword") || "";
     const category = searchParams.get("category") || "";
     const minPrice = searchParams.get("min_price") || "";
@@ -25,17 +25,17 @@ export async function GET(req: Request) {
     const limit = searchParams.get("limit") || "12";
 
     const params: Record<string, string> = {
-      include: "images",
+      include: "images,variants",   // <-- UPDATED LINE
       page,
-      limit
-    }
+      limit,
+    };
 
     if (keyword) params["keyword"] = keyword;
     if (category) params["category"] = category;
     if (minPrice) params["price:min"] = minPrice;
     if (maxPrice) params["price:max"] = maxPrice;
 
-    const apiUrl = `https://api.bigcommerce.com/stores/${storeHash}/v3/catalog/products?include=images`;
+    const apiUrl = `https://api.bigcommerce.com/stores/${storeHash}/v3/catalog/products`;
 
     const { data } = await axios.get(apiUrl, {
       headers: {

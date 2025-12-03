@@ -28,7 +28,7 @@ export default async function ProductsPage() {
   const categories = await getCategories();
   const orders = await getOrders();
   // console.log("Orders:", orders);
-  //console.log("Products:", products);
+  console.log("Products:", products);
   return (
     <ProductPageClient products={products} categories={categories} />
   );

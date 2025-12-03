@@ -1,6 +1,6 @@
 import Image from "next/image";
 import React, { useState, useEffect, useCallback } from "react";
-export default function PopularProductsBanner({ product }: { product: any }) {
+export default function PopularProductsBanner({ product, handleShowModal }: { product: any, handleShowModal: (show: boolean, id: number) => void }) {
     const allProducts = product?.data || [];
     const mostPopular = allProducts.filter((product: any) => product.view_count >= 200); // Adjust the threshold as needed
     const [current, setCurrent] = useState(0);
@@ -67,7 +67,7 @@ export default function PopularProductsBanner({ product }: { product: any }) {
                                             >
                                                 {product.description?.replace(/<[^>]+>/g, '').slice(0, 200).concat("...")}
                                             </p>
-                                            <button className="bg-[#ffb923] text-white px-4 py-2 rounded hover:bg-[#e6a317] transition duration-300 text-sm md:text-base">
+                                            <button onClick={() => handleShowModal( true, product.id )} className="bg-[#ffb923] text-white px-4 py-2 rounded hover:bg-[#e6a317] transition duration-300 text-sm md:text-base">
                                                 Shop Now
                                             </button>
                                         </div>

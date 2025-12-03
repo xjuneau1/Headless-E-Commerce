@@ -1,11 +1,11 @@
 "use client";
 import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
 import { useState } from "react";
-import { addToCart } from "@/app/lib/cartClient";
+
 import Image from "next/image";
 import FilterBar from "./filterbar";
 import Featured from "./featured";
-export default function ProductViewer({ product, categories }: { product: any, categories: any }) {
+export default function ProductViewer({ product, categories, handleShowModal }: { product: any, categories: any, handleShowModal: (show: boolean, id: number) => void }) {
    
     const [filteredProducts, setFilteredProducts] = useState(product?.data || []);
 
@@ -43,7 +43,7 @@ export default function ProductViewer({ product, categories }: { product: any, c
                 <div className="flex flex-col justify-center w-full p-8 gap-8">
 
                     <div className="w-full">
-                        <Featured featured={featured} />
+                        <Featured featured={featured} handleShowModal={handleShowModal}/>
                     </div>
 
                     <div className="flex flex-wrap justify-center gap-8">
@@ -75,7 +75,7 @@ export default function ProductViewer({ product, categories }: { product: any, c
                                 <div className="text-gray-500">Add to Cart</div>
                             </div>
                         ) : (
-                            filteredProducts.map((product: any) => {
+                            filteredProducts.map((product: any, i : any) => {
                                 const productId = product.id;
                                 const currentIndex = currentIndices[productId] || 0;
                                 const hasValidImage =
@@ -127,7 +127,7 @@ export default function ProductViewer({ product, categories }: { product: any, c
                                             </button>
                                         </div>
                                         <p className="mt-3 text-gray-600 ">${product.price}</p>
-                                        <div onClick={() => addToCart({ productId, quantity: 1 })} className="hover:cursor-pointer text-blue-600">Add to Cart</div>
+                                        <div onClick={() => handleShowModal( true, productId )} className="hover:cursor-pointer text-blue-600">View Product</div>
                                     </div>
                                 );
                             })
