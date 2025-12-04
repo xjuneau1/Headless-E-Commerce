@@ -53,11 +53,11 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const { cartId, lineItemId, quantity } = await req.json();
+    const { cartId, lineItemId, quantity, product_id, variant_id } = await req.json();
 
-    if (!cartId || !lineItemId || quantity == null) {
+    if (!cartId || !lineItemId || quantity == null || !product_id) {
       return NextResponse.json(
-        { error: "Missing required fields: cartId, lineItemId, quantity" },
+        { error: "Missing required fields: cartId, lineItemId, quantity, product_id" },
         { status: 400 }
       );
     }
@@ -71,7 +71,13 @@ export async function PUT(req: Request) {
           Accept: "application/json",
           "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
         },
-        body: JSON.stringify({ line_item: { quantity: Number(quantity) } }),
+        body: JSON.stringify({
+          line_item: {
+            quantity: Number(quantity),
+            product_id,
+            variant_id: variant_id || undefined,
+          }
+        }),
       }
     );
 

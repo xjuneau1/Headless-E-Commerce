@@ -55,10 +55,24 @@ export default function CartPageClient() {
         fetchCart();
     }, []);
 
-    // Update quantity
-    const updateQuantity = async (lineItemId: string, quantity: number) => {
-        if (!cart) return;
 
+
+
+    const updateCartOnServer = async (lineItemId: string, quantity: number) => {
+        if (!cart) return;
+        const allItems = [
+            ...(cart.line_items.physical_items || []),
+            ...(cart.line_items.digital_items || []),
+        ];
+
+        const item = allItems.find(i => i.id === lineItemId);
+
+        if (!item) {
+            console.error("Line item not found in cart");
+            return;
+        }
+
+        const { product_id, variant_id } = item;
         try {
             const res = await fetch("/api/cart/update", {
                 method: "PUT",
@@ -67,6 +81,8 @@ export default function CartPageClient() {
                     cartId: cart.id,
                     lineItemId,
                     quantity,
+                    product_id,
+                    variant_id,
                 }),
             });
 
@@ -74,9 +90,47 @@ export default function CartPageClient() {
             const updatedCart = await res.json();
             setCart(updatedCart.data);
         } catch (err: any) {
-            console.error(err);
+            console.error("BC UPDATE LINE ITEM ERROR:", err);
         }
     };
+
+    // Update quantity
+    const quantityUpdateTimers: Record<string, NodeJS.Timeout> = {};
+    const updateQuantity = (lineItemId: string, quantity: number) => {
+        if (!cart) return;
+
+        // Local UI update
+        setCart(() => {
+            const updatedItems = [
+                ...(cart.line_items.physical_items || []),
+                ...(cart.line_items.digital_items || []),
+            ].map(item =>
+                item.id === lineItemId ? { ...item, quantity } : item
+            );
+
+            return {
+                ...cart,
+                line_items: {
+                    ...cart.line_items,
+                    physical_items: updatedItems.filter(i => i.variant_id),
+                    digital_items: updatedItems.filter(i => !i.variant_id),
+                }
+            };
+        });
+
+        // Debounce server update per item
+        if (quantityUpdateTimers[lineItemId]) {
+            clearTimeout(quantityUpdateTimers[lineItemId]);
+        }
+
+        quantityUpdateTimers[lineItemId] = setTimeout(() => {
+            updateCartOnServer(lineItemId, quantity);
+        }, 400); // delay between 300-500ms ideal
+    };
+
+    const handleSubmitCart = async () => {
+        // Implement checkout logic here
+    }
 
     if (loading) return <p>Loading cart...</p>;
     // if (error) return <p className="text-red-600">Error: {error}</p>;
