@@ -27,7 +27,7 @@ export default function ProductPageClient({ products, categories }: { products: 
 
   return (
     <>
-      {showModal && <ProductModal currentProduct={currentProduct} handleCloseModal={handleCloseModal}/>}
+      {showModal && <ProductModal products={products} currentProduct={currentProduct} setCurrentProduct={setCurrentProduct} handleCloseModal={handleCloseModal}/>}
       <PopularProductsBanner product={products} handleShowModal={handleShowModal}/>
       <ProductViewer product={allProducts} categories={categories} handleShowModal={handleShowModal} />
     </>

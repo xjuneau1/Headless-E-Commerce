@@ -55,31 +55,53 @@ export async function PUT(req: Request) {
   try {
     const { cartId, lineItemId, quantity, product_id, variant_id } = await req.json();
 
-    if (!cartId || !lineItemId || quantity == null || !product_id) {
+    if (!cartId || !lineItemId || !product_id) {
       return NextResponse.json(
-        { error: "Missing required fields: cartId, lineItemId, quantity, product_id" },
+        { error: "Missing required fields: cartId, lineItemId, product_id" },
         { status: 400 }
       );
     }
 
-    const response = await fetch(
-      `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts/${cartId}/items/${lineItemId}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-        },
-        body: JSON.stringify({
-          line_item: {
-            quantity: Number(quantity),
-            product_id,
-            variant_id: variant_id || undefined,
-          }
-        }),
-      }
-    );
+    let response;
+    if (quantity === 0) {
+      // DELETE the item instead of PUT quantity:0
+      response = await fetch(
+        `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts/${cartId}/items/${lineItemId}`,
+        {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+          },
+        }
+      );
+    } else {
+      // Normal update
+      response = await fetch(
+        `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts/${cartId}/items/${lineItemId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+          },
+          body: JSON.stringify({
+            line_item: {
+              quantity: Number(quantity),
+              product_id,
+              variant_id: variant_id || undefined,
+            },
+          }),
+        }
+      );
+    }
+
+    // Handle empty responses from DELETE
+    if (response.status === 204) {
+      return NextResponse.json({ data: null }, { status: 200 });
+    }
 
     const text = await response.text();
     let json;
@@ -101,6 +123,7 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json(json, { status: response.status });
+
   } catch (err: any) {
     console.error("UPDATE ITEM ERROR:", err);
     return NextResponse.json(
@@ -109,3 +132,5 @@ export async function PUT(req: Request) {
     );
   }
 }
+
+

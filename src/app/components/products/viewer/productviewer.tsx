@@ -48,31 +48,8 @@ export default function ProductViewer({ product, categories, handleShowModal }: 
 
                     <div className="flex flex-wrap justify-center gap-8">
                         {filteredProducts.length === 0 ? (
-
-                            <div className="flex flex-col items-center justify-between w-full sm:w-[300px] md:w-[320px] lg:w-[350px] border rounded-lg p-6 shadow-sm">
-                                <h2 className="text-lg text-center font-semibold">No Products Found</h2>
-                                <div className="w-[200px] h-[200px] mt-4 rounded-lg bg-gray-200 flex items-center justify-center text-sm text-gray-500 overflow-hidden">
-                                    No image
-                                </div>
-                                <div className="mt-4">
-                                    <span className="text-gray-600 font-semibold">Unavailable</span>
-                                </div>
-                                <div className="flex flex-row mt-3">
-                                    <button
-                                        className="m-2 p-2 text-sm text-gray-400 cursor-not-allowed"
-                                        disabled
-                                    >
-                                        <FaArrowLeft />
-                                    </button>
-                                    <button
-                                        className="m-2 p-2 text-sm text-gray-400 cursor-not-allowed"
-                                        disabled
-                                    >
-                                        <FaArrowRight />
-                                    </button>
-                                </div>
-                                <p className="mt-3 text-gray-600">$0.00</p>
-                                <div className="text-gray-500">Add to Cart</div>
+                            <div className="flex flex-col items-center justify-center w-full border rounded-lg p-6 shadow-sm">
+                                <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
                             </div>
                         ) : (
                             filteredProducts.map((product: any, i : any) => {
