@@ -1,4 +1,5 @@
 "use client"
+import { Product } from "@/interfaces/Product";
 export default function Featured({ featured, handleShowModal }: { featured: any[], handleShowModal: (show: boolean, id: number) => void }) {
     if (!featured || featured.length === 0) return null;
     
@@ -7,7 +8,7 @@ export default function Featured({ featured, handleShowModal }: { featured: any[
 
             {featured.length === 1 && (
                 <div className="flex flex-col md:flex-row p-4 justify-center">
-                    {featured.map((product: any) => (
+                    {featured.map((product: Product) => (
                         <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="small" />
                     ))}
                 </div>
@@ -16,7 +17,7 @@ export default function Featured({ featured, handleShowModal }: { featured: any[
 
             {featured.length > 1 && featured.length < 3 && (
                 <div className="flex flex-col md:flex-row p-4 gap-8 justify-center">
-                    {featured.map((product: any) => (
+                    {featured.map((product: Product) => (
                         <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="small" />
                     ))}
                 </div>
@@ -25,7 +26,7 @@ export default function Featured({ featured, handleShowModal }: { featured: any[
             {featured.length >= 3 && (
                 <div className="flex flex-col justify-center p-2 w-full">
                     <div className="flex flex-row justify-center w-full gap-6">
-                        {featured.map((product: any) => (
+                        {featured.map((product: Product) => (
                         <FeaturedCard key={product.id} product={product} handleShowModal={handleShowModal} size="large" />
                     ))}
                     </div>
@@ -36,7 +37,7 @@ export default function Featured({ featured, handleShowModal }: { featured: any[
 }
 
 
-function FeaturedCard({ product, size, handleShowModal }: { product: any; size: "small" | "large", handleShowModal: (show: boolean, id: number) => void }) {
+function FeaturedCard({ product, size, handleShowModal }: { product: Product; size: "small" | "large", handleShowModal: (show: boolean, id: number) => void }) {
     const imgSize = size === "small" ? 200 : 300;
     const padding = size === "small" ? "p-6" : "p-8";
     const textSize = size === "small" ? "text-md" : "text-lg";

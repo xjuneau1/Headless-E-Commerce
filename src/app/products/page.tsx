@@ -1,4 +1,3 @@
-
 import React from "react";
 import ProductPageClient from "../components/products/ProductPageClient";
 async function getProducts() {
@@ -27,7 +26,7 @@ export default async function ProductsPage() {
   const products = await getProducts();
   const categories = await getCategories();
   const orders = await getOrders();
-  // console.log("Orders:", orders);
+ console.log("Categories:", categories);
   console.log("Products:", products);
   return (
     <ProductPageClient products={products} categories={categories} />

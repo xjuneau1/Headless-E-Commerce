@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 type LineItem = {
@@ -353,13 +354,11 @@ export default function CartPageClient() {
             ) : (
                 <div className="flex flex-col gap-6">
                     {allCartItems.map(item => {
-                        console.log("Rendering item:", item); // <- DEBUG
                         const price = getItemPrice(item);
-                        console.log("Price calculated:", price); // <- DEBUG
                         return (
                             <div key={item.id} className="flex items-center justify-between border rounded-lg p-4 shadow-sm">
                                 <div className="flex items-center gap-4">
-                                    {item.image_url && <img src={item.image_url} alt={item.name} className="w-20 h-20 object-cover rounded" />}
+                                    {item.image_url && <Image src={item.image_url} alt={item.name} width={200} height={200} className="w-20 h-20 object-cover rounded" />}
                                     <div>
                                         <a href={item.url || "#"} className="font-semibold hover:underline">{item.name}</a>
                                         <p className="text-gray-600 text-sm">SKU: {item.sku}</p>

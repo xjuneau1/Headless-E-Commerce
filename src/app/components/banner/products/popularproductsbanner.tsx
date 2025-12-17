@@ -5,7 +5,7 @@ export default function PopularProductsBanner({ product, handleShowModal }: { pr
     const mostPopular = allProducts.filter((product: any) => product.view_count >= 200); // Adjust the threshold as needed
     const [current, setCurrent] = useState(0);
 
-    const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % mostPopular.length); }, []);
+    const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % mostPopular.length); }, [mostPopular.length]);
     const prevSlide = () =>
         setCurrent((prev) => (prev - 1 + mostPopular.length) % mostPopular.length);
     useEffect(() => {

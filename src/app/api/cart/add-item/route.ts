@@ -2,12 +2,10 @@ import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   try {
-    console.log("➡️ ADD-ITEM ROUTE HIT");
 
     let body;
     try {
       body = await req.json();
-      console.log("📦 Parsed body:", body);
     } catch (err) {
       console.error("❌ Failed to parse JSON body:", err);
       return NextResponse.json(
@@ -48,10 +46,7 @@ export async function POST(req: Request) {
       }),
     });
 
-    console.log("📬 BC Status:", response.status);
-
     const text = await response.text();
-    console.log("📨 RAW BC ADD ITEM RESPONSE:", text);
 
     let json;
     try {

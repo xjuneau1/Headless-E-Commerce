@@ -1,7 +1,7 @@
 "use client";
 import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
 import { useState } from "react";
-
+import { Product } from "../../../../interfaces/Product";
 import Image from "next/image";
 import FilterBar from "./filterbar";
 import Featured from "./featured";
@@ -10,9 +10,9 @@ export default function ProductViewer({ product, categories, handleShowModal }: 
     const [filteredProducts, setFilteredProducts] = useState(product?.data || []);
 
     const [currentIndices, setCurrentIndices] = useState<{ [key: string]: number }>({});
-    const nextImage = (productId: string) => {
+    const nextImage = (productId: number) => {
         const currentIndex = currentIndices[productId] || 0;
-        const product = filteredProducts.find((p: any) => p.id === productId);
+        const product = filteredProducts.find((p: Product) => p.id === productId);
         if (!product || !product.images || product.images.length === 0) return;
 
         const totalImages = product.images.length;
@@ -20,20 +20,20 @@ export default function ProductViewer({ product, categories, handleShowModal }: 
         setCurrentIndices((prev) => ({ ...prev, [productId]: newIndex }));
     };
 
-    const prevImage = (productId: string) => {
+    const prevImage = (productId: number) => {
         const currentIndex = currentIndices[productId] || 0;
-        const product = filteredProducts.find((p: any) => p.id === productId);
+        const product = filteredProducts.find((p: Product) => p.id === productId);
         if (!product || !product.images || product.images.length === 0) return;
 
         const totalImages = product.images.length;
         const newIndex = (currentIndex - 1 + totalImages) % totalImages;
         setCurrentIndices((prev) => ({ ...prev, [productId]: newIndex }));
     }
-    const showByCategory = (id: any) => {
-        const filtered = product.data.filter((product: any) => product.categories?.some((catId: any) => catId === id));
+    const showByCategory = (id: number) => {
+        const filtered = product.data.filter((product: Product) => product.categories?.some((catId: number) => catId === id));
         setFilteredProducts(filtered);
     }
-    const featured = product.data.filter((product: any) => product.is_featured);
+    const featured = product.data.filter((product: Product) => product.is_featured);
 
     return (
         <div className="flex flex-col w-full h-full border-t border-black">
@@ -52,7 +52,7 @@ export default function ProductViewer({ product, categories, handleShowModal }: 
                                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
                             </div>
                         ) : (
-                            filteredProducts.map((product: any, i : any) => {
+                            filteredProducts.map((product: Product) => {
                                 const productId = product.id;
                                 const currentIndex = currentIndices[productId] || 0;
                                 const hasValidImage =

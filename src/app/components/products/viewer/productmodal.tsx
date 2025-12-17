@@ -4,6 +4,7 @@ import Link from "next/link";
 import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { Product, Variant, OptionValue } from "@/interfaces/Product";
 
 export default function ProductModal({
     products,
@@ -12,14 +13,14 @@ export default function ProductModal({
     setCurrentProduct
 }: {
     products: any;
-    currentProduct: any;
+    currentProduct: Product;
     handleCloseModal: () => void;
-    setCurrentProduct: (product: any) => void;
+    setCurrentProduct: (product: Product) => void;
 }) {
     const optionGroups = useMemo(() => {
         const groups: any = {};
-        currentProduct?.variants?.forEach((variant: any) => {
-            variant.option_values.forEach((ov: any) => {
+        currentProduct?.variants?.forEach((variant: Variant) => {
+            variant.option_values.forEach((ov: OptionValue) => {
                 if (!groups[ov.option_display_name]) {
                     groups[ov.option_display_name] = new Set();
                 }
@@ -34,7 +35,7 @@ export default function ProductModal({
 
     const [selectedOptions, setSelectedOptions] = useState<any>({});
     const handleSelectChange = (optionName: string, value: string) => {
-        setSelectedOptions((prev: any) => ({
+        setSelectedOptions((prev: OptionValue) => ({
             ...prev,
             [optionName]: value,
         }));
@@ -42,8 +43,8 @@ export default function ProductModal({
 
     const matchedVariant = useMemo(() => {
         if (!currentProduct?.variants) return null;
-        return currentProduct.variants.find((variant: any) =>
-            variant.option_values.every((ov: any) =>
+        return currentProduct.variants.find((variant: Variant) =>
+            variant.option_values.every((ov: OptionValue) =>
                 selectedOptions[ov.option_display_name] === ov.label
             )
         );
@@ -76,7 +77,7 @@ export default function ProductModal({
         setStep("product");
     }
     const handleSelectNewProduct = (id: number) => {
-        const product = products.data.find((p: any) => p.id === id);
+        const product = products.data.find((p: Product) => p.id === id);
         if (product) {
             setStep("product");
             setCurrentProduct(product);
@@ -94,10 +95,10 @@ export default function ProductModal({
         document.addEventListener("click", handleClickOutside);
         return () => document.removeEventListener("click", handleClickOutside);
     }, [handleCloseModal]);
-    const [relatedProducts, setRelatedProducts] = useState<any>([]);
+    const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
     
     function handleSetRelatedProducts(id: any) {
-        const filtered = products.data.filter((product: any) => product.categories?.some((catId: any) => catId === id));
+        const filtered = products.data.filter((product: Product) => product.categories?.some((catId: number) => catId === id));
         setRelatedProducts(filtered);
     }
     return (
@@ -124,7 +125,7 @@ export default function ProductModal({
                                 <div className="mt-8 w-full px-8">
                                     <h3 className="text-xl font-semibold mb-4">You might also like</h3>
                                     <div className="flex flex-wrap gap-4">
-                                        {relatedProducts.slice(0, 4).map((product: any) => (
+                                        {relatedProducts.slice(0, 4).map((product: Product) => (
                                             <div key={product.id} className="w-40 flex flex-col items-center">
                                                 {product.images && product.images.length > 0 ? (
                                                     <Image

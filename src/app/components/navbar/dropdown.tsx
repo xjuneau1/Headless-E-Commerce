@@ -1,4 +1,5 @@
 "use client"
+import Link from "next/link"
 import { useState, useEffect, useRef } from "react"
 import { FaBars } from "react-icons/fa"
 
@@ -36,19 +37,19 @@ export default function Dropdown() {
         <div className="absolute right-0 mt-2 w-40 border border-gray-300 rounded bg-white shadow-lg z-50">
           <ul className="flex flex-col gap-2 text-black p-3">
             <li className="hover:underline">
-              <a href="/">Home</a>
+              <Link href="/">Home</Link>
             </li>
             <li className="hover:underline">
-              <a href="/products">Products</a>
+              <Link href="/products">Products</Link>
             </li>
             <li className="hover:underline">
-              <a href="/contact">Contact Us</a>
+              <Link href="/contLinkct">Contact Us</Link>
             </li>
             <li className="hover:underline">
-              <a href="/login">Login</a>
+              <Link href="/login">Login</Link>
             </li>
             <li className="hover:underline">
-              <a href="/cart">Cart</a>
+              <Link href="/cart">CLinkrt</Link>
             </li>
           </ul>
         </div>
