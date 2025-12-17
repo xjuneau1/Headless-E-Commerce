@@ -45,6 +45,9 @@ export default function Dropdown() {
               <a href="/contact">Contact Us</a>
             </li>
             <li className="hover:underline">
+              <a href="/login">Login</a>
+            </li>
+            <li className="hover:underline">
               <a href="/cart">Cart</a>
             </li>
           </ul>

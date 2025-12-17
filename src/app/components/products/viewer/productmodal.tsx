@@ -198,14 +198,14 @@ export default function ProductModal({
                                         <span className="block mb-1 font-semibold">Quantity:</span>
                                         <div className="flex items-center gap-2">
                                             <button
-                                                className="px-4 py-2 border rounded"
+                                                className="px-4 py-2 border rounded hover:cursor-pointer"
                                                 onClick={() => handleQuantityChange(quantity - 1)}
                                             >
                                                 -
                                             </button>
                                             <div className="px-4 py-2 border rounded">{quantity}</div>
                                             <button
-                                                className="px-4 py-2 border rounded"
+                                                className="px-4 py-2 border rounded hover:cursor-pointer"
                                                 onClick={() => handleQuantityChange(quantity + 1)}
                                             >
                                                 +
@@ -217,7 +217,7 @@ export default function ProductModal({
                                         <div key={optionName}>
                                             <label className="block mb-1 font-semibold">{optionName}:</label>
                                             <select
-                                                className="w-full border rounded px-3 py-2"
+                                                className="w-full border rounded px-3 py-2 hover:cursor-pointer"
                                                 onChange={e => handleSelectChange(optionName, e.target.value)}
                                             >
                                                 <option value="">Select {optionName}</option>
