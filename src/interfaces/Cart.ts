@@ -25,7 +25,6 @@ export interface Cart {
     line_items: CartLineItems;
     created_time?: string;
     updated_time?: string;
-    [key: string]: any;
 }
 
 export interface CartResponse {

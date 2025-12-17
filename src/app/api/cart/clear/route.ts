@@ -1,4 +1,5 @@
 // src/app/api/cart/clear/route.ts
+import { CartLineItem } from "@/interfaces/Cart";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     ];
 
     // Remove each line item
-    const removePromises = allItems.map((item: any) =>
+    const removePromises = allItems.map((item: CartLineItem) =>
       fetch(`/api/cart/update`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

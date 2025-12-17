@@ -43,7 +43,7 @@ export interface Product {
     availability: string;
     availability_description: string;
     gift_wrapping_options_type: string;
-    gift_wrapping_options_list: any[];
+    gift_wrapping_options_list: string[];
     sort_order: number;
     condition: string;
     is_condition_shown: boolean;
@@ -128,7 +128,7 @@ export interface ProductImage {
 
 export interface ProductPageClientProps {
   products: { data: Product[] };
-  categories: Category[];
+  categories: {data: Category[]};
 }
 
 export interface ProductModalProps {

@@ -1,6 +1,6 @@
 "use client"
 import { Category } from "@/interfaces/Category"
-export default function FilterBar({ categories, showByCategory }: { categories: {data: Category[]}, showByCategory: (id: number) => void }) {
+export default function FilterBar({ categories, showByCategory }: { categories: {data:Category[]}, showByCategory: (id: number) => void }) {
     return (
         <div className="flex flex-col w-full md:w-1/6 border-r border-t border-l rounded-lg p-4">
             {categories?.data?.map((category: Category) => (

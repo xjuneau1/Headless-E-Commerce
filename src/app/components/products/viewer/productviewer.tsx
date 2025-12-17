@@ -5,7 +5,8 @@ import { Product } from "../../../../interfaces/Product";
 import Image from "next/image";
 import FilterBar from "./filterbar";
 import Featured from "./featured";
-export default function ProductViewer({ product, categories, handleShowModal }: { product: any, categories: any, handleShowModal: (show: boolean, id: number) => void }) {
+import { Category } from "@/interfaces/Category";
+export default function ProductViewer({ product, categories, handleShowModal }: { product: {data: Product[]}, categories: {data: Category[]}, handleShowModal: (show: boolean, id: number) => void }) {
    
     const [filteredProducts, setFilteredProducts] = useState(product?.data || []);
 
