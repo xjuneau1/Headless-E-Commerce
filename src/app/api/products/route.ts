@@ -6,6 +6,7 @@ export async function GET(req: Request) {
   try {
     const storeHash = process.env.BIGCOMMERCE_STORE_HASH;
     const accessToken = process.env.BIGCOMMERCE_ACCESS_TOKEN;
+    const clientId = process.env.BIGCOMMERCE_CLIENT_ID;
 
     if (!storeHash || !accessToken) {
       return NextResponse.json(
@@ -40,6 +41,7 @@ export async function GET(req: Request) {
     const { data } = await axios.get(apiUrl, {
       headers: {
         "X-Auth-Token": accessToken,
+        "X-Auth-Client": clientId || "",
         "Accept": "application/json",
       },
       params,
