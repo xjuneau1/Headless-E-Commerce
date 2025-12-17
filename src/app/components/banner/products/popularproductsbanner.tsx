@@ -1,8 +1,9 @@
 import Image from "next/image";
 import React, { useState, useEffect, useCallback } from "react";
-export default function PopularProductsBanner({ product, handleShowModal }: { product: any, handleShowModal: (show: boolean, id: number) => void }) {
+import { Product } from "../../../../interfaces/Product";
+export default function PopularProductsBanner({ product, handleShowModal }: { product: {data: Product[]}, handleShowModal: (show: boolean, id: number) => void }) {
     const allProducts = product?.data || [];
-    const mostPopular = allProducts.filter((product: any) => product.view_count >= 200); // Adjust the threshold as needed
+    const mostPopular = allProducts.filter((product: Product) => product.view_count >= 200);
     const [current, setCurrent] = useState(0);
 
     const nextSlide = useCallback(() => { setCurrent((prev) => (prev + 1) % mostPopular.length); }, [mostPopular.length]);
@@ -17,12 +18,12 @@ export default function PopularProductsBanner({ product, handleShowModal }: { pr
 
     const minSwipeDistance = 50;
 
-    const handleTouchStart = (e : any) => {
+    const handleTouchStart = (e : React.TouchEvent<HTMLDivElement>) => {
         setTouchEnd(0);
         setTouchStart(e.targetTouches[0].clientX);
     };
 
-    const handleTouchMove = (e : any) => {
+    const handleTouchMove = (e : React.TouchEvent<HTMLDivElement>) => {
         setTouchEnd(e.targetTouches[0].clientX);
     };
 
@@ -50,7 +51,7 @@ export default function PopularProductsBanner({ product, handleShowModal }: { pr
                     onTouchEnd={handleTouchEnd}
                 >
                     {mostPopular.length > 0 &&
-                        mostPopular.map((product: any) => (
+                        mostPopular.map((product: Product) => (
                             <div
                                 key={product.id}
                                 className="w-full h-full flex-shrink-0 py-3 md:py-8"

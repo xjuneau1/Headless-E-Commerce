@@ -38,10 +38,18 @@ export async function POST(req: Request) {
     await Promise.all(removePromises);
 
     return NextResponse.json({ message: "Cart cleared" });
-  } catch (err: any) {
-    console.error("CLEAR CART ERROR:", err);
+  } catch (err: unknown) {
+    console.error("Unexpected ADD ITEM ERROR:", err);
+
+    const message =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : "Unknown error";
+
     return NextResponse.json(
-      { error: "Failed to clear cart" },
+      { error: message},
       { status: 500 }
     );
   }

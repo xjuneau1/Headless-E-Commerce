@@ -1,6 +1,6 @@
 "use client"
 import { Product } from "@/interfaces/Product";
-export default function Featured({ featured, handleShowModal }: { featured: any[], handleShowModal: (show: boolean, id: number) => void }) {
+export default function Featured({ featured, handleShowModal }: { featured: Product[], handleShowModal: (show: boolean, id: number) => void }) {
     if (!featured || featured.length === 0) return null;
     
     return (

@@ -60,8 +60,17 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(json, { status: response.status });
-  } catch (err: any) {
-    console.error("🔥 Unexpected ADD ITEM ERROR:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("Unexpected ADD ITEM ERROR:", err);
+
+    // Extract message safely
+    const message =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : "Unknown error";
+    
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

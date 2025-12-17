@@ -1,3 +1,4 @@
+import { Category } from "./Category";
 export interface Product {
     id: number;
     name: string;
@@ -123,4 +124,16 @@ export interface ProductImage {
     url_thumbnail: string;
     url_tiny: string;
     date_modified: string;
+}
+
+export interface ProductPageClientProps {
+  products: { data: Product[] };
+  categories: Category[];
+}
+
+export interface ProductModalProps {
+  products: { data: Product[] };
+  currentProduct: Product;
+  setCurrentProduct: React.Dispatch<React.SetStateAction<Product | null>>;
+  handleCloseModal: () => void;
 }

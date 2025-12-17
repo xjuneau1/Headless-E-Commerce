@@ -4,21 +4,17 @@ import Link from "next/link";
 import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Product, Variant, OptionValue } from "@/interfaces/Product";
+import { Product, Variant, OptionValue, ProductModalProps } from "@/interfaces/Product";
 
 export default function ProductModal({
     products,
     currentProduct,
+    setCurrentProduct,
     handleCloseModal,
-    setCurrentProduct
-}: {
-    products: any;
-    currentProduct: Product;
-    handleCloseModal: () => void;
-    setCurrentProduct: (product: Product) => void;
-}) {
-    const optionGroups = useMemo(() => {
-        const groups: any = {};
+}: ProductModalProps) {
+    const optionGroups = useMemo<Record<string, string[]>>(() => {
+        const groups: Record<string, Set<string>> = {};
+
         currentProduct?.variants?.forEach((variant: Variant) => {
             variant.option_values.forEach((ov: OptionValue) => {
                 if (!groups[ov.option_display_name]) {
@@ -27,15 +23,18 @@ export default function ProductModal({
                 groups[ov.option_display_name].add(ov.label);
             });
         });
-        Object.keys(groups).forEach(key => {
-            groups[key] = Array.from(groups[key]);
+
+        const result: Record<string, string[]> = {};
+        Object.keys(groups).forEach((key) => {
+            result[key] = Array.from(groups[key]);
         });
-        return groups;
+
+        return result;
     }, [currentProduct]);
 
-    const [selectedOptions, setSelectedOptions] = useState<any>({});
+    const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
     const handleSelectChange = (optionName: string, value: string) => {
-        setSelectedOptions((prev: OptionValue) => ({
+        setSelectedOptions((prev) => ({
             ...prev,
             [optionName]: value,
         }));
@@ -96,8 +95,8 @@ export default function ProductModal({
         return () => document.removeEventListener("click", handleClickOutside);
     }, [handleCloseModal]);
     const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
-    
-    function handleSetRelatedProducts(id: any) {
+
+    function handleSetRelatedProducts(id: number) {
         const filtered = products.data.filter((product: Product) => product.categories?.some((catId: number) => catId === id));
         setRelatedProducts(filtered);
     }
@@ -113,7 +112,7 @@ export default function ProductModal({
                             exit={{ opacity: 0 }}
                             className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white"
                         >
-                            <div onClick={()=> handleGoBack()} className="absolute top-1 left-1 px-2 mt-4 mx-4 font-semibold border-b hover:border-b-2 hover:cursor-pointer">Go Back</div>
+                            <div onClick={() => handleGoBack()} className="absolute top-1 left-1 px-2 mt-4 mx-4 font-semibold border-b hover:border-b-2 hover:cursor-pointer">Go Back</div>
                             <h2 className="text-2xl font-bold mb-4">Added to Cart</h2>
                             <Link
                                 href="/cart"
@@ -134,7 +133,7 @@ export default function ProductModal({
                                                         width={150}
                                                         height={150}
                                                         className="rounded-lg object-contain hover:cursor-pointer"
-                                                        onClick={()=> handleSelectNewProduct(product.id)}
+                                                        onClick={() => handleSelectNewProduct(product.id)}
                                                     />
                                                 ) : (
                                                     <div className="w-40 h-40 bg-gray-200 flex items-center justify-center rounded-lg">

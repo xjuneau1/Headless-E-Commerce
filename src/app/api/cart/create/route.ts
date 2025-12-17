@@ -26,8 +26,16 @@ export async function POST() {
     }
 
     return NextResponse.json(data);
-  } catch (err: any) {
-    console.error("CREATE CART ERROR:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("Unexpected ADD ITEM ERROR:", err);
+
+    const message =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : "Unknown error";
+
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

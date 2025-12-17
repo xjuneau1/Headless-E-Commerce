@@ -1,12 +1,16 @@
 export interface CartLineItem {
-    id: string;                
-    product_id: number;         
-    variant_id?: number;        
-    name?: string;
-    sku?: string;
+    id: string;
+    product_id: number;
+    variant_id?: number;
+    name: string;
+    sku: string;
     quantity: number;
-    price?: number;
-    [key: string]: any;
+    price: number | string | null;
+    calculated_price: number | string | null;
+    sale_price: number | string | null;
+    list_price: number | string | null;
+    image_url?: string;
+    url?: string;
 }
 
 

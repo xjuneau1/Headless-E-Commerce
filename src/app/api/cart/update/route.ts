@@ -124,10 +124,18 @@ export async function PUT(req: Request) {
 
     return NextResponse.json(json, { status: response.status });
 
-  } catch (err: any) {
-    console.error("UPDATE ITEM ERROR:", err);
+  } catch (err: unknown) {
+    console.error("Unexpected ADD ITEM ERROR:", err);
+
+    const message =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : "Unknown error";
+
     return NextResponse.json(
-      { error: "Internal server error" },
+      { error: message },
       { status: 500 }
     );
   }
