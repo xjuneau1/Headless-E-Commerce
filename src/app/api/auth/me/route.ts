@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET!;
+export async function GET(req: Request) {
+  const cookieHeader = req.headers.get("cookie") || "";
+  const tokenMatch = cookieHeader.match(/auth_token=([^;]+)/);
+  const token = tokenMatch?.[1];
 
-export async function GET() {
+  if (!token) return NextResponse.json({ user: null });
+
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("auth_token")?.value; // ✅ use cookies() here
-
-    if (!token) {
-      return NextResponse.json({ loggedIn: false });
-    }
-
-    const user = jwt.verify(token, JWT_SECRET);
-    return NextResponse.json({ loggedIn: true, user });
+    const user = jwt.verify(token, process.env.JWT_SECRET!);
+    return NextResponse.json({ user });
   } catch {
-    return NextResponse.json({ loggedIn: false });
+    return NextResponse.json({ user: null });
   }
 }
