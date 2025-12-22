@@ -27,27 +27,30 @@ export default function LoginForm() {
       if (res.ok && data.success) {
         setSuccess("Login successful!");
         setError("");
-        router.refresh(); // refresh RootLayout to pick up the new user
-        setTimeout(() => router.push("/account"), 1000); // redirect after 1s
+
+        // Refresh RootLayout to pick up user from cookie
+        router.refresh();
+
+        // Redirect after 1 second
+        setTimeout(() => router.push("/products"), 1000);
       } else {
-        setError(data.error || "Login failed");
+        setError(data.error || "Invalid email or password");
         setSuccess("");
       }
     } catch (err) {
+      console.error(err);
       setError("Server error");
       setSuccess("");
-      console.error(err);
     }
   };
 
   return (
     <div className="max-w-md mx-auto p-6 bg-white shadow rounded">
       <h2 className="text-2xl font-bold mb-4">Login</h2>
-      
-      {/* Success / Error messages */}
+
       {success && <p className="text-green-600 mb-4">{success}</p>}
       {error && <p className="text-red-600 mb-4">{error}</p>}
-      
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <label htmlFor="email" className="block font-semibold mb-1">Email</label>
