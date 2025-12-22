@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     {
       method: "POST",
       headers: {
-        "X-Auth-Token": process.env.BIGCOMMERCE_API_TOKEN!,
+        "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
