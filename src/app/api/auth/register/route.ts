@@ -1,4 +1,3 @@
-// app/api/auth/register/route.ts
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { v4 as uuidv4 } from "uuid";
@@ -15,8 +14,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1️⃣ Create the customer in BigCommerce
-    const bcRes = await fetch(
+    /* ---------------------------
+       1. Create BC customer
+    ---------------------------- */
+    const bcCreateRes = await fetch(
       `https://api.bigcommerce.com/stores/${process.env.BIGCOMMERCE_STORE_HASH}/v3/customers`,
       {
         method: "POST",
@@ -30,25 +31,31 @@ export async function POST(req: Request) {
             email,
             first_name,
             last_name,
-            authentication: { force_password_reset: false, new_password: password },
+            authentication: {
+              force_password_reset: false,
+              new_password: password,
+            },
           },
         ]),
       }
     );
 
-    const bcJson = await bcRes.json();
+    const bcCreateJson = await bcCreateRes.json();
 
-    if (!bcRes.ok || !Array.isArray(bcJson.data)) {
+    if (!bcCreateRes.ok || !Array.isArray(bcCreateJson.data)) {
+      console.error("BC customer create failed:", bcCreateJson);
       return NextResponse.json(
         { error: "Failed creating BC customer" },
         { status: 400 }
       );
     }
 
-    const customer = bcJson.data[0];
+    const customer = bcCreateJson.data[0];
 
-    // 2️⃣ Generate BC login token (optional)
-    const bcLoginPayload = {
+    /* ---------------------------
+       2. Create BC login token
+    ---------------------------- */
+    const loginPayload = {
       iss: process.env.BIGCOMMERCE_CLIENT_ID!,
       iat: Math.floor(Date.now() / 1000),
       jti: uuidv4(),
@@ -57,38 +64,61 @@ export async function POST(req: Request) {
       customer_id: customer.id,
     };
 
-    const bcLoginJwt = jwt.sign(bcLoginPayload, process.env.BIGCOMMERCE_CLIENT_SECRET!, {
-      algorithm: "HS256",
-      expiresIn: 30, // seconds
-    });
+    const bcLoginJwt = jwt.sign(
+      loginPayload,
+      process.env.BIGCOMMERCE_CLIENT_SECRET!,
+      {
+        algorithm: "HS256",
+        expiresIn: 30,
+      }
+    );
 
     const bcLoginUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/login/token/${bcLoginJwt}`;
 
-    // 3️⃣ Generate your app's JWT for UI session
-    const appToken = jwt.sign(
-      { customer_id: customer.id, email, first_name, last_name },
+    /* ---------------------------
+       3. Create YOUR app JWT
+    ---------------------------- */
+    const appJwt = jwt.sign(
+      {
+        customer_id: customer.id,
+        email,
+        first_name,
+        last_name,
+      },
       process.env.JWT_SECRET!,
       { expiresIn: "7d" }
     );
 
-    // 4️⃣ Set HTTP-only cookie
-    const res = NextResponse.redirect("/account"); // redirect to your account page
+    /* ---------------------------
+       4. Redirect to homepage
+    ---------------------------- */
+    const siteUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      `https://${req.headers.get("host")}`;
+
+    const res = NextResponse.redirect(`${siteUrl}/`, { status: 302 });
+
     res.cookies.set({
       name: "auth_token",
-      value: appToken,
+      value: appJwt,
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
     });
 
-    // Optional: if you want to auto-log in to BC storefront, uncomment below:
-    return NextResponse.redirect(bcLoginUrl);
+    /* ---------------------------
+       5. ALSO log into BigCommerce
+    ---------------------------- */
+    res.headers.set("Location", bcLoginUrl);
 
-    //return res;
+    return res;
   } catch (err) {
     console.error("Registration error:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Server error during registration" },
+      { status: 500 }
+    );
   }
 }

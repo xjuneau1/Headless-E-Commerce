@@ -35,7 +35,7 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         setSuccess("");
       } else {
         setSuccess("Registration successful!");
-        setError("");
+        onClose()
         
         // Close the modal after a short delay to show success
         setTimeout(() => {
