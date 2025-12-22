@@ -41,7 +41,7 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         setTimeout(() => {
           onClose();
           router.refresh(); // refresh RootLayout to detect new user via cookie
-          router.push("/account"); // redirect to account page
+          router.push("/"); // redirect to home page
         }, 800);
       }
     } catch (err) {
