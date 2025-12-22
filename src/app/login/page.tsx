@@ -1,13 +1,29 @@
-export default function LoginPage() {
+// app/page.tsx
+"use client";
+
+import { useState } from "react";
+import LoginForm from "../components/login/LoginForm";
+import RegisterForm from "../components/login/RegisterForm";
+import { useAuth } from "../components/auth/AuthContext";
+
+export default function Page() {
+  const { user } = useAuth();
+  const [showRegister, setShowRegister] = useState(false);
+
+  if (user) {
+    return <p>Welcome, {user.first_name} {user.last_name}!</p>;
+  }
+
   return (
-    <div>
-        <h1>Click below to login to your BigCommerce Account</h1>    
-        <a
-          href={`https://store-${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/login.php?redirect_to=/account`}
-          className="hover:cursor-pointer"
-        >
-          Log in
-        </a>
+    <div className="p-6">
+      <LoginForm />
+      <p className="mt-4 text-center">
+        Don't have an account?{" "}
+        <button className="text-blue-600 underline" onClick={() => setShowRegister(true)}>
+          Register
+        </button>
+      </p>
+      {showRegister && <RegisterForm onClose={() => setShowRegister(false)} />}
     </div>
   );
 }
