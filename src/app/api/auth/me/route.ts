@@ -1,17 +1,21 @@
-// app/api/auth/me.ts
-import type { NextApiRequest, NextApiResponse } from "next";
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const token = req.cookies.auth_token;
+const JWT_SECRET = process.env.JWT_SECRET!;
 
-  if (!token) return res.status(200).json({ user: null });
-
+export async function GET() {
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
-    const { email, first_name, last_name } = decoded;
-    res.status(200).json({ user: { email, first_name, last_name } });
-  } catch (err) {
-    res.status(200).json({ user: null });
+    const cookieStore = await cookies();
+    const token = cookieStore.get("auth_token")?.value; // ✅ use cookies() here
+
+    if (!token) {
+      return NextResponse.json({ loggedIn: false });
+    }
+
+    const user = jwt.verify(token, JWT_SECRET);
+    return NextResponse.json({ loggedIn: true, user });
+  } catch {
+    return NextResponse.json({ loggedIn: false });
   }
 }

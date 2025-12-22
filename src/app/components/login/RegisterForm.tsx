@@ -1,88 +1,125 @@
-// app/components/RegisterForm.tsx
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "../auth/AuthContext";
+import { useRouter } from "next/navigation";
 
-interface Props {
-  onClose: () => void;
+interface RegisterFormProps {
+  onClose?: () => void;
 }
 
-export default function RegisterForm({ onClose }: Props) {
-  const { setUser } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+export default function RegisterForm({ onClose }: RegisterFormProps) {
+  const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSuccess("");
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, first_name: firstName, last_name: lastName }),
-    });
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName, email, password }),
+      });
 
-    const data = await res.json();
-    if (res.ok) {
-      setUser(data.user);
-      onClose();
-    } else {
-      setError(data.error || "Registration failed");
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setSuccess("Account created successfully!");
+        setError("");
+
+        if (onClose) {
+          setTimeout(onClose, 1000); // Close modal after 1s
+        }
+
+        router.refresh(); // update root layout with new user info
+        setTimeout(() => router.push("/account"), 1000); // optional redirect
+      } else {
+        setError(data.error || "Registration failed");
+        setSuccess("");
+      }
+    } catch (err) {
+      setError("Server error");
+      setSuccess("");
+      console.error(err);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white p-6 rounded shadow-lg w-full max-w-md">
-        <h2 className="text-lg font-bold mb-4">Register</h2>
-        {error && <p className="text-red-600">{error}</p>}
-        <form onSubmit={handleSubmit} className="space-y-3">
+    <div className="flex flex-col gap-4">
+      {success && <p className="text-green-600">{success}</p>}
+      {error && <p className="text-red-600">{error}</p>}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div>
+          <label htmlFor="firstName" className="block font-semibold mb-1">
+            First Name
+          </label>
           <input
             type="text"
-            placeholder="First Name"
+            id="firstName"
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded"
             required
-            className="w-full border rounded px-3 py-2"
           />
+        </div>
+
+        <div>
+          <label htmlFor="lastName" className="block font-semibold mb-1">
+            Last Name
+          </label>
           <input
             type="text"
-            placeholder="Last Name"
+            id="lastName"
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded"
             required
-            className="w-full border rounded px-3 py-2"
           />
+        </div>
+
+        <div>
+          <label htmlFor="email" className="block font-semibold mb-1">
+            Email
+          </label>
           <input
             type="email"
-            placeholder="Email"
+            id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded"
             required
-            className="w-full border rounded px-3 py-2"
           />
+        </div>
+
+        <div>
+          <label htmlFor="password" className="block font-semibold mb-1">
+            Password
+          </label>
           <input
             type="password"
-            placeholder="Password"
+            id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded"
             required
-            className="w-full border rounded px-3 py-2"
           />
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="px-3 py-1 border rounded">
-              Cancel
-            </button>
-            <button type="submit" className="px-3 py-1 bg-blue-600 text-white rounded">
-              Register
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+
+        <button
+          type="submit"
+          className="bg-green-600 text-white font-semibold p-2 rounded hover:bg-green-700 transition"
+        >
+          Create Account
+        </button>
+      </form>
     </div>
   );
 }

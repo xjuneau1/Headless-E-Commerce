@@ -2,8 +2,10 @@
 import Link from "next/link"
 import { useState, useEffect, useRef } from "react"
 import { FaBars } from "react-icons/fa"
-
-export default function Dropdown() {
+interface DropdownProps {
+  user: { first_name?: string; last_name?: string; email?: string } | null;
+}
+export default function Dropdown({ user }: DropdownProps) {
   const [showMenu, setShowMenu] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
