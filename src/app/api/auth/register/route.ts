@@ -31,7 +31,8 @@ export async function POST(req: Request) {
   );
 
   const bcCreateJson = await bcCreateRes.json();
-
+  console.log("BC Response status:", bcCreateRes.status);
+  console.log("BC Response body:", JSON.stringify(bcCreateJson, null, 2));
   if (!bcCreateRes.ok || !Array.isArray(bcCreateJson.data)) {
     return NextResponse.json({ error: "Failed creating BC customer" }, { status: 400 });
   }
