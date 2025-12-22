@@ -1,12 +1,14 @@
 // RegisterForm.tsx
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 interface RegisterFormProps {
   onClose: () => void;
 }
 
 export default function RegisterForm({ onClose }: RegisterFormProps) {
+  const router = useRouter();
   const [first_name, setFirstName] = useState("");
   const [last_name, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,25 +32,39 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
 
       if (!res.ok) {
         setError(data.error || "Registration failed");
+        setSuccess("");
       } else {
         setSuccess("Registration successful!");
-        onClose(); // close modal
+        setError("");
+        
+        // Close the modal after a short delay to show success
+        setTimeout(() => {
+          onClose();
+          router.refresh(); // refresh RootLayout to detect new user via cookie
+          router.push("/account"); // redirect to account page
+        }, 800);
       }
     } catch (err) {
       console.error(err);
       setError("Server error");
+      setSuccess("");
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && <p className="text-red-600">{error}</p>}
-      {success && <p className="text-green-600">{success}</p>}
+    <form
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-4 p-4 bg-white rounded shadow-md max-w-md mx-auto"
+    >
+      {error && <p className="text-red-600 font-medium">{error}</p>}
+      {success && <p className="text-green-600 font-medium">{success}</p>}
+
       <input
         type="text"
         placeholder="First Name"
         value={first_name}
         onChange={(e) => setFirstName(e.target.value)}
+        className="border p-2 rounded"
         required
       />
       <input
@@ -56,6 +72,7 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         placeholder="Last Name"
         value={last_name}
         onChange={(e) => setLastName(e.target.value)}
+        className="border p-2 rounded"
         required
       />
       <input
@@ -63,6 +80,7 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         placeholder="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
+        className="border p-2 rounded"
         required
       />
       <input
@@ -70,9 +88,14 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         placeholder="Password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
+        className="border p-2 rounded"
         required
       />
-      <button type="submit" className="bg-blue-600 text-white p-2 rounded">
+
+      <button
+        type="submit"
+        className="bg-blue-600 text-white font-semibold p-2 rounded hover:bg-blue-700 transition"
+      >
         Register
       </button>
     </form>
