@@ -1,6 +1,6 @@
 import Dropdown from "./dropdown";
 import Link from "next/link";
-import LogoutButton from "../login/Logout";
+import LogoutButton from "../login/LogoutButton";
 
 interface NavbarProps {
   user: { first_name?: string; last_name?: string; email?: string } | null;

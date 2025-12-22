@@ -4,15 +4,10 @@ import { useState } from "react";
 import LoginForm from "../components/login/LoginForm";
 import RegisterForm from "../components/login/RegisterForm";
 import RegisterModal from "../components/login/RegisterModal";
-import { useAuth } from "../components/auth/AuthContext";
+
 
 export default function Page() {
-  const { user } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
-
-  if (user) {
-    return <p>Welcome, {user.first_name} {user.last_name}!</p>;
-  }
 
   return (
     <div className="p-6">
