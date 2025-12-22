@@ -1,0 +1,40 @@
+/* public/css/login-custom.css */
+body.page-login, body.login {
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+}
+.login {
+  max-width: 420px;
+  margin: 10vh auto;
+  padding: 2.5rem;
+  background: #020617;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+}
+.login h1 {
+  color: #f8fafc;
+  font-size: 1.75rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+.login input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid #334155;
+  background: #020617;
+  color: #f8fafc;
+}
+.login button, .login .button {
+  width: 100%;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: #6366f1;
+  border: none;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login button:hover, .login .button:hover {
+  background: #4f46e5;
+}

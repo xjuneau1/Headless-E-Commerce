@@ -49,7 +49,7 @@ export default function Dropdown() {
               <Link href="/login">Login</Link>
             </li>
             <li className="hover:underline">
-              <Link href="/cart">CLinkrt</Link>
+              <Link href="/cart">Cart</Link>
             </li>
           </ul>
         </div>
