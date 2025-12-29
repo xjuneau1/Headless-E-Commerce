@@ -1,7 +1,7 @@
+// app/components/auth/UserProvider.tsx
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import jwt from "jsonwebtoken";
 
 interface User {
   customer_id: number;
@@ -10,43 +10,41 @@ interface User {
   last_name?: string;
 }
 
-interface UserContextType {
+interface AuthContextType {
   user: User | null;
   setUser: (user: User | null) => void;
+  refreshUser: () => void;
 }
 
-const UserContext = createContext<UserContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const UserProvider = ({ children }: { children: ReactNode }) => {
+export function UserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
 
-  useEffect(() => {
-    const cookieString = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("auth_token="));
-    if (!cookieString) return;
-
-    const token = cookieString.split("=")[1];
-    if (!token) return;
-
+  const fetchUser = async () => {
     try {
-      const decoded = jwt.decode(token) as User;
-      if (decoded) setUser(decoded);
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = await res.json();
+      setUser(data.user);
     } catch (err) {
-      console.error("Failed to decode auth_token:", err);
+      console.error("Failed to fetch user:", err);
+      setUser(null);
     }
+  };
+
+  useEffect(() => {
+    fetchUser();
   }, []);
 
   return (
-    <UserContext.Provider value={{ user, setUser }}>
+    <AuthContext.Provider value={{ user, setUser, refreshUser: fetchUser }}>
       {children}
-    </UserContext.Provider>
+    </AuthContext.Provider>
   );
-};
+}
 
-// Custom hook for consuming user context
-export const useUser = () => {
-  const context = useContext(UserContext);
-  if (!context) throw new Error("useUser must be used within UserProvider");
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within a UserProvider");
   return context;
 };

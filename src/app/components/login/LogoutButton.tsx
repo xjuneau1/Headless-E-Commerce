@@ -1,21 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useUser } from "../login/UserContext"
+import { useAuth } from "../login/UserContext"
 
 export default function LogoutButton() {
-  const router = useRouter();
-  const { setUser } = useUser();
+  const { refreshUser } = useAuth();
 
   const handleLogout = async () => {
     try {
-      
-      const res = await fetch("/api/auth/logout", { method: "POST" });
-      if (!res.ok) throw new Error("Logout failed");
-
-      setUser(null);
-
-      router.push("/");
+      await fetch("/api/auth/logout", { method: "POST" });
+      refreshUser();
     } catch (err) {
       console.error("Logout failed:", err);
     }

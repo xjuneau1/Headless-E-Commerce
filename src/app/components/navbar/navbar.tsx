@@ -1,21 +1,18 @@
-"use client";
-
+// app/components/navbar/navbar.tsx
 import Dropdown from "./dropdown";
 import Link from "next/link";
 import LogoutButton from "../login/LogoutButton";
-import { useUser } from "../login/UserContext"
+import { useAuth } from "../login/UserContext"
 
 export default function Navbar() {
-  const { user } = useUser();
+  const { user } = useAuth();
 
   return (
     <header className="flex justify-between items-center w-full p-4 bg-[#F5F7FA] border-b border-gray-100">
-      
       <div className="text-2xl font-bold text-black">
         <Link href="/">Atlantic Compressor</Link>
       </div>
 
-      
       <nav className="hidden md:flex gap-8 font-semibold text-black">
         <Link href="/" className="hover:underline">Home</Link>
         <Link href="/products" className="hover:underline">Products</Link>
@@ -23,13 +20,10 @@ export default function Navbar() {
         <Link href="/cart" className="hover:underline">Cart</Link>
       </nav>
 
-      
       <div className="hidden md:flex items-center gap-4 font-semibold text-black">
         {user ? (
           <>
-            <span>
-              Welcome, {user.first_name || user.email} {user.last_name || ""}
-            </span>
+            <span>Welcome, {user.first_name || user.email} {user.last_name || ""}</span>
             <LogoutButton />
           </>
         ) : (
@@ -37,7 +31,6 @@ export default function Navbar() {
         )}
       </div>
 
-      
       <div className="md:hidden">
         <Dropdown user={user} />
       </div>
