@@ -1,6 +1,4 @@
-// app/components/auth/UserProvider.tsx
 "use client";
-
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
 interface User {

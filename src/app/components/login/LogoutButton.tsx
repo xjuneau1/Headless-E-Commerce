@@ -1,5 +1,4 @@
 "use client";
-
 import { useAuth } from "../login/UserContext"
 
 export default function LogoutButton() {

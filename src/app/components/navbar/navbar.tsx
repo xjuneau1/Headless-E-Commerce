@@ -1,4 +1,4 @@
-// app/components/navbar/navbar.tsx
+"use client"
 import Dropdown from "./dropdown";
 import Link from "next/link";
 import LogoutButton from "../login/LogoutButton";
