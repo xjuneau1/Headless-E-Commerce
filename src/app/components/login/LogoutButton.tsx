@@ -1,4 +1,3 @@
-// app/components/LogoutButton.tsx
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -8,8 +7,19 @@ export default function LogoutButton() {
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
-      router.refresh(); // refresh RootLayout to pick up the user as null
+      const res = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      const data = await res.json();
+
+      if (data?.bcLogoutUrl) {
+        
+        window.location.href = data.bcLogoutUrl;
+        return;
+      }
+
+      router.refresh();
     } catch (err) {
       console.error("Logout failed:", err);
     }

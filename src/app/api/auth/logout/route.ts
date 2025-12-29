@@ -1,8 +1,19 @@
 import { NextResponse } from "next/server";
 
-export async function POST() {
-  const response = NextResponse.json({ success: true });
-  response.cookies.set({
+export async function POST(req: Request) {
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    `https://${req.headers.get("host")}`;
+
+  const bcLogoutUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/logout.php?redirect_to=${encodeURIComponent(siteUrl)}`;
+
+  const res = NextResponse.json({
+    success: true,
+    bcLogoutUrl,
+  });
+
+  // Clear YOUR app auth
+  res.cookies.set({
     name: "auth_token",
     value: "",
     httpOnly: true,
@@ -11,5 +22,6 @@ export async function POST() {
     path: "/",
     maxAge: 0,
   });
-  return response;
+
+  return res;
 }
