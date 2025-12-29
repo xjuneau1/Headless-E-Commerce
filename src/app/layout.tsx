@@ -6,6 +6,7 @@ import Footer from "./components/banner/footer";
 import TopBanner from "./components/banner/topbanner";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
+import { UserProvider } from "./components/login/UserContext";
 
 export const metadata: Metadata = {
   title: "Atlantic Compressor",
@@ -33,10 +34,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="antialiased">
-        <TopBanner />
-        <Navbar user={user} />
-        {children}
-        <Footer />
+        <UserProvider>
+          <TopBanner />
+          <Navbar />
+          {children}
+          <Footer />
+        </UserProvider>
       </body>
     </html>
   );
