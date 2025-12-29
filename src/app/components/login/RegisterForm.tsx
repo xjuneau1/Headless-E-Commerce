@@ -26,28 +26,27 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ first_name, last_name, email, password }),
+        redirect: "follow",
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        setError(data.error || "Registration failed");
-        setSuccess("");
-      } else {
-        setSuccess("Registration successful!");
-        onClose()
-        
-        // Close the modal after a short delay to show success
-        setTimeout(() => {
-          onClose();
-          router.refresh(); // refresh RootLayout to detect new user via cookie
-          router.push("/"); // redirect to home page
-        }, 800);
+        const text = await res.text();
+        setError(text || "Registration failed");
+        return;
       }
+
+      
+      setSuccess("Registration successful!");
+      onClose();
+
+      
+      setTimeout(() => {
+        router.refresh();
+        window.location.href = "/";
+      }, 300);
     } catch (err) {
-      console.error(err);
+      console.error("Registration error:", err);
       setError("Server error");
-      setSuccess("");
     }
   };
 
