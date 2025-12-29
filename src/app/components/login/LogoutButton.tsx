@@ -1,10 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 export default function LogoutButton() {
-  const router = useRouter();
-
   const handleLogout = async () => {
     try {
       const res = await fetch("/api/auth/logout", {
@@ -14,12 +10,8 @@ export default function LogoutButton() {
       const data = await res.json();
 
       if (data?.bcLogoutUrl) {
-        
         window.location.href = data.bcLogoutUrl;
-        return;
       }
-
-      router.refresh();
     } catch (err) {
       console.error("Logout failed:", err);
     }
