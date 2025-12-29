@@ -2,19 +2,14 @@
 
 export default function LogoutButton() {
   const handleLogout = async () => {
-    try {
-      const res = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
+    await fetch("/api/auth/logout", { method: "POST" });
 
-      const data = await res.json();
+    fetch(
+      `https://${process.env.NEXT_PUBLIC_BIGCOMMERCE_DOMAIN}/logout.php`,
+      { mode: "no-cors" }
+    );
 
-      if (data?.bcLogoutUrl) {
-        window.location.href = data.bcLogoutUrl;
-      }
-    } catch (err) {
-      console.error("Logout failed:", err);
-    }
+    window.location.href = "/";
   };
 
   return (

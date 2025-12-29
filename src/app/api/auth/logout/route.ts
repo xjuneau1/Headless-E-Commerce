@@ -1,18 +1,7 @@
 import { NextResponse } from "next/server";
 
 export async function POST() {
-  const bcDomain = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com`;
-
-  const redirectTarget = `${bcDomain}/logout-redirect`;
-
-  const bcLogoutUrl =
-    `${bcDomain}/logout.php?redirect_to=` +
-    encodeURIComponent(redirectTarget);
-
-  const res = NextResponse.json({
-    success: true,
-    bcLogoutUrl,
-  });
+  const res = NextResponse.json({ success: true });
 
   res.cookies.set({
     name: "auth_token",
