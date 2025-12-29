@@ -1,15 +1,16 @@
 "use client";
+import { useRouter } from "next/navigation";
 
 export default function LogoutButton() {
+  const router = useRouter();
+
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-
-    fetch(
-      `https://${process.env.NEXT_PUBLIC_BIGCOMMERCE_DOMAIN}/logout.php`,
-      { mode: "no-cors" }
-    );
-
-    window.location.href = "/";
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/logout-redirect"); // redirect user to the logout handler page
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
   };
 
   return (
