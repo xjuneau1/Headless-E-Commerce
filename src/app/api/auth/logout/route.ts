@@ -5,7 +5,7 @@ export async function POST(req: Request) {
     process.env.NEXT_PUBLIC_SITE_URL ||
     `https://${req.headers.get("host")}`;
 
-  const bcLogoutUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/logout.php`;
+  const bcLogoutUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/logout.php?redirect_to=/logout-redirect`;
 
   const res = NextResponse.json({
     success: true,
