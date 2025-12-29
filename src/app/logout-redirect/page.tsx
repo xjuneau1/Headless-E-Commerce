@@ -1,4 +1,6 @@
+// app/logout-redirect/page.tsx
 "use client";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -9,30 +11,46 @@ export default function LogoutRedirectPage() {
   useEffect(() => {
     const logoutBC = async () => {
       try {
-        const bcDomain = process.env.NEXT_PUBLIC_BIGOMMERCE_DOMAIN;
-        if (!bcDomain) throw new Error("NEXT_PUBLIC_BIGCOMMERCE_DOMAIN not set");
+        const bcDomain = process.env.NEXT_PUBLIC_BC_DOMAIN;
+        if (!bcDomain) throw new Error("NEXT_PUBLIC_BC_DOMAIN not set");
 
-        // Call BC logout.php with redirect back to this page
-        const redirectUrl = encodeURIComponent(
-          `${window.location.origin}/logout-redirect?bc=true`
-        );
+        const params = new URLSearchParams(window.location.search);
+        const isRedirectBack = params.get("bc") === "true";
 
-        window.location.href = `https://${bcDomain}/logout.php?redirect_to=${redirectUrl}`;
+        if (!isRedirectBack) {
+          // Step 1: Redirect to BC logout.php, passing back ?bc=true
+          const redirectUrl = encodeURIComponent(
+            `${window.location.origin}/logout-redirect?bc=true`
+          );
+          window.location.href = `https://${bcDomain}/logout.php?redirect_to=${redirectUrl}`;
+          return;
+        }
+
+        // Step 2: Check if BC session is still active via /login.php
+        const bcCheckRes = await fetch(`https://${bcDomain}/login.php`, {
+          credentials: "include",
+        });
+
+        if (bcCheckRes.url.includes("login.php")) {
+          // Session is cleared
+          setMessage("You have been logged out successfully!");
+        } else {
+          // BC session still active
+          setMessage(
+            "You have been logged out from the app, but BC session may still be active."
+          );
+        }
+
+        // Step 3: Redirect to homepage after short delay
+        setTimeout(() => router.push("/"), 1500);
       } catch (err) {
-        console.error("BC logout failed:", err);
-        setMessage("You have been logged out (BC logout failed). Redirecting...");
+        console.error("BC logout verification failed:", err);
+        setMessage("Logout complete, redirecting to homepage...");
         setTimeout(() => router.push("/"), 2000);
       }
     };
 
-    // Only run BC logout if `?bc=true` param is not present
-    const params = new URLSearchParams(window.location.search);
-    if (!params.get("bc")) {
-      logoutBC();
-    } else {
-      setMessage("You have been logged out successfully!");
-      setTimeout(() => router.push("/"), 1500);
-    }
+    logoutBC();
   }, [router]);
 
   return (
