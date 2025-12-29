@@ -92,11 +92,15 @@ export async function POST(req: Request) {
     /* ---------------------------
        4. Redirect to homepage
     ---------------------------- */
-    const siteUrl =
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      `https://${req.headers.get("host")}`;
-
-    const res = NextResponse.redirect(`${siteUrl}/`, { status: 302 });
+    const res = NextResponse.json({
+      success: true,
+      bcLoginUrl,
+      customer: {
+        first_name,
+        last_name,
+        email,
+      },
+    });
 
     res.cookies.set({
       name: "auth_token",
@@ -108,12 +112,8 @@ export async function POST(req: Request) {
       maxAge: 60 * 60 * 24 * 7,
     });
 
-    /* ---------------------------
-       5. ALSO log into BigCommerce
-    ---------------------------- */
-    res.headers.set("Location", bcLoginUrl);
-
     return res;
+
   } catch (err) {
     console.error("Registration error:", err);
     return NextResponse.json(

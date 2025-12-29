@@ -28,18 +28,30 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         body: JSON.stringify({ first_name, last_name, email, password }),
         redirect: "follow",
       });
-
+      const data = await res.json();
       if (!res.ok) {
-        const text = await res.text();
-        setError(text || "Registration failed");
-        return;
+        setError(data.error || "Registration failed");
+      } else {
+        setSuccess("Registration successful!");
+
+        setTimeout(() => {
+          onClose();
+          router.refresh();
+
+          // 🔐 Log into BigCommerce
+          if (data.bcLoginUrl) {
+            window.location.href = data.bcLoginUrl;
+          } else {
+            router.push("/");
+          }
+        }, 800);
       }
 
-      
+
       setSuccess("Registration successful!");
       onClose();
 
-      
+
       setTimeout(() => {
         router.refresh();
         window.location.href = "/";
