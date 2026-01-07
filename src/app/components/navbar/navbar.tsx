@@ -2,6 +2,7 @@
 import Dropdown from "./dropdown";
 import Link from "next/link";
 import LogoutButton from "../login/LogoutButton";
+import DashboardButton from "../dashboard/DashboardButton";
 import { useAuth } from "../login/UserContext"
 
 export default function Navbar() {
@@ -23,7 +24,8 @@ export default function Navbar() {
       <div className="hidden md:flex items-center gap-4 font-semibold text-black">
         {user ? (
           <>
-            <span>Welcome, {user.first_name || user.email} {user.last_name || ""}</span>
+            <span>Welcome {!user.firstName || !user.lastName ? "Valued Customer":`${user.firstName} ${user.lastName}`}</span>
+            <DashboardButton />
             <LogoutButton />
           </>
         ) : (

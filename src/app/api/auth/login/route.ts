@@ -1,73 +1,46 @@
 import { NextResponse } from "next/server";
+import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { v4 as uuidv4 } from "uuid";
+import { prisma } from "@/app/lib/prisma";
 
 export async function POST(req: Request) {
   try {
-    const { email } = await req.json();
+    const { email, password } = await req.json();
 
-    if (!email) {
+    if (!email || !password) {
       return NextResponse.json(
-        { error: "Email is required" },
+        { error: "Email and password required" },
         { status: 400 }
       );
     }
 
-    /* ---------------------------
-       1. Find BC customer
-    ---------------------------- */
-    const findRes = await fetch(
-      `https://api.bigcommerce.com/stores/${process.env.BIGCOMMERCE_STORE_HASH}/v3/customers?email=${encodeURIComponent(email)}`,
-      {
-        headers: {
-          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-          Accept: "application/json",
-        },
-      }
-    );
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
 
-    const findJson = await findRes.json();
-    const customer = Array.isArray(findJson.data) && findJson.data[0];
-
-    if (!customer) {
+    if (!user) {
       return NextResponse.json(
-        { error: "Account not found" },
-        { status: 404 }
+        { error: "Invalid email or password" },
+        { status: 401 }
       );
     }
 
-    /* ---------------------------
-       2. Create BC login token
-    ---------------------------- */
-    const loginPayload = {
-      iss: process.env.BIGCOMMERCE_CLIENT_ID!,
-      iat: Math.floor(Date.now() / 1000),
-      jti: uuidv4(),
-      operation: "customer_login",
-      store_hash: process.env.BIGCOMMERCE_STORE_HASH!,
-      customer_id: customer.id,
-    };
+    const isValid = await bcrypt.compare(password, user.password);
 
-    const bcLoginJwt = jwt.sign(
-      loginPayload,
-      process.env.BIGCOMMERCE_CLIENT_SECRET!,
+    if (!isValid) {
+      return NextResponse.json(
+        { error: "Invalid email or password" },
+        { status: 401 }
+      );
+    }
+
+    const token = jwt.sign(
       {
-        algorithm: "HS256",
-        expiresIn: 30,
-      }
-    );
-
-    const bcLoginUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/login/token/${bcLoginJwt}`;
-
-    /* ---------------------------
-       3. Create YOUR app JWT
-    ---------------------------- */
-    const appJwt = jwt.sign(
-      {
-        customer_id: customer.id,
-        email: customer.email,
-        first_name: customer.first_name,
-        last_name: customer.last_name,
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        bcCustomerId: user.bcCustomerId
       },
       process.env.JWT_SECRET!,
       { expiresIn: "7d" }
@@ -75,12 +48,17 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       success: true,
-      bcLoginUrl,
+      user: {
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      },
     });
+
 
     res.cookies.set({
       name: "auth_token",
-      value: appJwt,
+      value: token,
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
@@ -91,9 +69,7 @@ export async function POST(req: Request) {
     return res;
   } catch (err) {
     console.error("Login error:", err);
-    return NextResponse.json(
-      { error: "Server error during login" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
+

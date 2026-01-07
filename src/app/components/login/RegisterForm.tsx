@@ -33,29 +33,17 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         setError(data.error || "Registration failed");
       } else {
         setSuccess("Registration successful!");
-
-        setTimeout(() => {
-          onClose();
-          router.refresh();
-
-          // 🔐 Log into BigCommerce
-          if (data.bcLoginUrl) {
-            window.location.href = data.bcLoginUrl;
-          } else {
-            router.push("/");
-          }
-        }, 800);
       }
 
 
       setSuccess("Registration successful!");
       onClose();
+      router.refresh()
 
-
-      setTimeout(() => {
-        router.refresh();
-        window.location.href = "/";
-      }, 300);
+      // setTimeout(() => {
+      //   router.refresh();
+      //   window.location.href = "/";
+      // }, 300);
     } catch (err) {
       console.error("Registration error:", err);
       setError("Server error");
@@ -102,7 +90,7 @@ export default function RegisterForm({ onClose }: RegisterFormProps) {
         className="border p-2 rounded"
         required
       />
-
+      <p className="text-center md:text-md">Passwords must be at least 7 characters and contain both alphabetic and numeric characters.</p>
       <button
         type="submit"
         className="bg-blue-600 text-white font-semibold p-2 rounded hover:bg-blue-700 transition"

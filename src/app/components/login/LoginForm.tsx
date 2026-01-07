@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-
+import {useAuth} from "@/app/components/login/UserContext"
 export default function LoginForm() {
   const router = useRouter();
+  const {refreshUser} = useAuth()
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -14,7 +15,7 @@ export default function LoginForm() {
     e.preventDefault();
     setError("");
     setSuccess("");
-
+    
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -26,13 +27,9 @@ export default function LoginForm() {
 
       if (res.ok && data.success) {
         setSuccess("Login successful!");
-        setError("");
-
-        // Refresh RootLayout to pick up user from cookie
-        router.refresh();
-
-        // Redirect after 1 second
-        setTimeout(() => router.push("/products"), 1000);
+        setError(""); 
+        await refreshUser()
+        router.push("/products")
       } else {
         setError(data.error || "Invalid email or password");
         setSuccess("");

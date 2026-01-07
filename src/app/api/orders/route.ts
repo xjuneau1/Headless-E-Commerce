@@ -1,38 +1,30 @@
-// app/api/orders/route.ts
 import { NextResponse } from "next/server";
-import axios, { AxiosError } from "axios";
-
+import { cookies } from "next/headers";
+import jwt from "jsonwebtoken";
 export async function GET() {
+  const cookieStore = await cookies()
+  const token = cookieStore.get("auth_token")?.value;
+  if (!token) return NextResponse.json({ orders: [] });
+
   try {
-    const storeHash = process.env.BIGCOMMERCE_STORE_HASH;
-    const accessToken = process.env.BIGCOMMERCE_ACCESS_TOKEN;
+    const payload: any = jwt.verify(token, process.env.JWT_SECRET!);
+    const bcCustomerId = payload.bcCustomerId;
+    if (!bcCustomerId) return NextResponse.json({ orders: [] });
 
-    if (!storeHash || !accessToken) {
-      return NextResponse.json(
-        { error: "Missing BigCommerce environment variables" },
-        { status: 500 }
-      );
-    }
-
-    const ordersUrl = `https://api.bigcommerce.com/stores/${storeHash}/v2/orders`;
-
-    const { data } = await axios.get(ordersUrl, {
-      headers: {
-        "X-Auth-Token": accessToken,
-        Accept: "application/json",
-      },
-      params: {
-        limit: 20
-      },
-    });
-
-    return NextResponse.json(data);
-  } catch (err: unknown) {
-    const error = err as AxiosError;
-    console.error("Error fetching orders:", error.response?.data || error.message);
-    return NextResponse.json(
-      { error: "Failed to fetch orders" },
-      { status: 500 }
+    const res = await fetch(
+      `${process.env.BIGCOMMERCE_API_BASE_URL}/v2/orders?customer_id=${bcCustomerId}&sort=date_created:desc`,
+      {
+        headers: {
+          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+          Accept: "application/json",
+        },
+      }
     );
+
+    const orders = await res.json();
+    return NextResponse.json({ orders });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ orders: [] });
   }
 }

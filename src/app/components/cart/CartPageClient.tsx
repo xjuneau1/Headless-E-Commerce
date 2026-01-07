@@ -58,7 +58,30 @@ export default function CartPageClient() {
   useEffect(() => {
     fetchCart();
   }, []);
+  //----- Checkout User -----//
+  const handleCheckout = async () => {
+    if (!cart?.data?.id) return;
 
+    try {
+      const res = await fetch("/api/cart/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cartId: cart.data.id }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.checkoutUrl) {
+        window.location.href = data.checkoutUrl; // redirect user to BigCommerce checkout
+      } else {
+        console.error("Checkout error:", data.error);
+        alert("Failed to start checkout. Please try again.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Server error starting checkout.");
+    }
+  };
   // ----- Update item on server -----
   const updateCartOnServer = async (lineItemId: string, quantity: number): Promise<void> => {
     if (!cart) return;
@@ -320,6 +343,12 @@ export default function CartPageClient() {
           })}
 
           <div className="text-right text-xl font-bold mt-4">Total: ${totalPrice.toFixed(2)}</div>
+          <button
+            className="mt-4 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+            onClick={handleCheckout}
+          >
+            Proceed to Checkout
+          </button>
         </div>
       )}
     </div>

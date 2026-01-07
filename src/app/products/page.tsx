@@ -14,20 +14,20 @@ async function getCategories(){
   if (!res.ok) throw new Error("Failed to fetch categorires");
   return res.json();
 }
-async function getOrders(){
-  const res = await fetch(`${baseUrl}/api/orders`, {
-    cache: "no-store"
-  });
-  if (!res.ok) throw new Error("Failed to fetch orders");
-  return res.json();
-}
+// async function getOrders(){
+//   const res = await fetch(`${baseUrl}/api/orders`, {
+//     cache: "no-store"
+//   });
+//   if (!res.ok) throw new Error("Failed to fetch orders");
+//   return res.json();
+// }
 
 export default async function ProductsPage() {
   const [products, categories] = await Promise.all([
     getProducts(),
     getCategories()
   ]);
-  const orders = await getOrders();
+  //const orders = await getOrders();
   //console.log("Categories:", categories);
   //console.log("Products:", products);
   return (

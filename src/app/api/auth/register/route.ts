@@ -1,124 +1,65 @@
 import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/app/lib/prisma";
 import jwt from "jsonwebtoken";
-import { v4 as uuidv4 } from "uuid";
+import { cookies } from "next/headers";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { first_name, last_name, email, password } = body;
+    const { email, password, first_name, last_name } = await req.json();
 
-    if (!first_name || !last_name || !email || !password) {
-      return NextResponse.json(
-        { error: "Missing registration fields" },
-        { status: 400 }
-      );
+    if (!email || !password || !first_name || !last_name) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    /* ---------------------------
-       1. Create BC customer
-    ---------------------------- */
-    const bcCreateRes = await fetch(
-      `https://api.bigcommerce.com/stores/${process.env.BIGCOMMERCE_STORE_HASH}/v3/customers`,
-      {
-        method: "POST",
-        headers: {
-          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify([
-          {
-            email,
-            first_name,
-            last_name,
-            authentication: {
-              force_password_reset: false,
-              new_password: password,
-            },
-          },
-        ]),
-      }
-    );
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) return NextResponse.json({ error: "Account already exists" }, { status: 409 });
 
-    const bcCreateJson = await bcCreateRes.json();
-
-    if (!bcCreateRes.ok || !Array.isArray(bcCreateJson.data)) {
-      console.error("BC customer create failed:", bcCreateJson);
-      return NextResponse.json(
-        { error: "Failed creating BC customer" },
-        { status: 400 }
-      );
-    }
-
-    const customer = bcCreateJson.data[0];
-
-    /* ---------------------------
-       2. Create BC login token
-    ---------------------------- */
-    const loginPayload = {
-      iss: process.env.BIGCOMMERCE_CLIENT_ID!,
-      iat: Math.floor(Date.now() / 1000),
-      jti: uuidv4(),
-      operation: "customer_login",
-      store_hash: process.env.BIGCOMMERCE_STORE_HASH!,
-      customer_id: customer.id,
-    };
-
-    const bcLoginJwt = jwt.sign(
-      loginPayload,
-      process.env.BIGCOMMERCE_CLIENT_SECRET!,
-      {
-        algorithm: "HS256",
-        expiresIn: 30,
-      }
-    );
-
-    const bcLoginUrl = `https://${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/login/token/${bcLoginJwt}`;
-
-    /* ---------------------------
-       3. Create YOUR app JWT
-    ---------------------------- */
-    const appJwt = jwt.sign(
-      {
-        customer_id: customer.id,
-        email,
-        first_name,
-        last_name,
+    const bcRes = await fetch(`${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers`, {
+      method: "POST",
+      headers: {
+        "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+        "Content-Type": "application/json",
+        Accept: "application/json",
       },
-      process.env.JWT_SECRET!,
-      { expiresIn: "7d" }
-    );
+      body: JSON.stringify([{ email, first_name, last_name }]),
+    });
 
-    /* ---------------------------
-       4. Redirect to homepage
-    ---------------------------- */
-    const res = NextResponse.json({
-      success: true,
-      bcLoginUrl,
-      customer: {
-        first_name,
-        last_name,
+    const bcJson = await bcRes.json();
+    if (!bcRes.ok || !Array.isArray(bcJson.data)) {
+      console.error("BC error:", bcJson);
+      return NextResponse.json({ error: "Failed to create BigCommerce customer" }, { status: 500 });
+    }
+
+    const bcCustomerId = bcJson.data[0].id;
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await prisma.user.create({
+      data: {
         email,
+        password: passwordHash,
+        firstName: first_name,
+        lastName: last_name,
+        bcCustomerId,
       },
     });
 
-    res.cookies.set({
+    // Generate JWT
+    const token = jwt.sign({ userId: user.id, bcCustomerId }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+
+    // Set cookie
+    const cookieStore = await cookies();
+    cookieStore.set({
       name: "auth_token",
-      value: appJwt,
+      value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });
 
-    return res;
-
+    return NextResponse.json({ success: true, user: { email: user.email, firstName: user.firstName, lastName: user.lastName } });
   } catch (err) {
     console.error("Registration error:", err);
-    return NextResponse.json(
-      { error: "Server error during registration" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Server error during registration" }, { status: 500 });
   }
 }
