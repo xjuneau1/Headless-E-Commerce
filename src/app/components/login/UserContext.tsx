@@ -8,24 +8,24 @@ import {
   ReactNode,
 } from "react";
 
-// BigCommerce customer type
+
 interface BCCustomer {
-  id: number;
   email: string;
   first_name: string;
   last_name: string;
+  bcCustomerId: number;
 }
 
-// User type
+
 interface User {
   id: string;
   email: string;
   firstName?: string;
   lastName?: string;
-  bcCustomer: BCCustomer | null; // always set (null if none)
+  bcCustomer: BCCustomer | null;
 }
 
-// Auth context type
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
@@ -39,7 +39,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Fetch user data from /api/auth/me
   const fetchUser = async () => {
     setIsLoading(true);
     try {
@@ -55,15 +54,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
       }
 
       const data: { user: Partial<User> | null } = await res.json();
-
-      // Validate required fields
+      console.log("Fetched user data:", data);
+      
       const userData = data.user;
       if (!userData || !userData.id || !userData.email) {
         setUser(null);
         return;
       }
 
-      // Set user with bcCustomer defaulted to null
+      
       setUser({
         id: userData.id,
         email: userData.email,
@@ -71,6 +70,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         lastName: userData.lastName ?? "",
         bcCustomer: userData.bcCustomer ?? null,
       });
+      console.log("User", user);
     } catch (err) {
       console.error("Failed to fetch user:", err);
       setUser(null);
@@ -112,7 +112,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook to use auth
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {

@@ -5,12 +5,11 @@ import { useAuth } from "@/app/components/login/UserContext";
 import { Address } from "@/interfaces/Address";
 
 export default function AddressSection() {
-    const { refreshUser } = useAuth();
+    const { user, refreshUser } = useAuth();
     const [addresses, setAddresses] = useState<Address[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
-
     const [form, setForm] = useState({
         firstName: "",
         lastName: "",
@@ -20,6 +19,7 @@ export default function AddressSection() {
         zip: "",
         country: "US",
         phone: "",
+        customer_id: user?.bcCustomer?.bcCustomerId || "",
     });
 
     // Load addresses
@@ -55,7 +55,7 @@ export default function AddressSection() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(form),
             });
-
+            
             const data = await res.json();
 
             if (!res.ok || data.error) {
@@ -76,6 +76,7 @@ export default function AddressSection() {
                 zip: "",
                 country: "US",
                 phone: "",
+                customer_id: user?.bcCustomer?.bcCustomerId || "",
             });
 
             // Reload addresses & refresh user

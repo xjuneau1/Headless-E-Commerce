@@ -12,7 +12,7 @@ export async function GET() {
         let payload: any;
         try {
             payload = jwt.verify(token, process.env.JWT_SECRET!);
-            console.log("customer ID from token:", payload.bcCustomerId)
+            
         } catch {
             return NextResponse.json({ addresses: [] });
         }
@@ -58,12 +58,13 @@ export async function POST(req: Request) {
 
         const payload: any = jwt.verify(token, process.env.JWT_SECRET!);
         const bcCustomerId = payload.bcCustomerId;
+
         if (!bcCustomerId) return NextResponse.json({ error: "Missing BC customer ID" }, { status: 400 });
 
         const body = await req.json();
 
         const res = await fetch(
-            `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers/${bcCustomerId}/addresses`,
+            `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers/addresses`,
             {
                 method: "POST",
                 headers: {
@@ -71,19 +72,35 @@ export async function POST(req: Request) {
                     "Content-Type": "application/json",
                     Accept: "application/json",
                 },
-                body: JSON.stringify({
-                    first_name: body.firstName,
-                    last_name: body.lastName,
-                    address1: body.address1,
-                    city: body.city,
-                    state_or_province: body.state,
-                    postal_code: body.zip,
-                    country_code: body.country,
-                    phone: body.phone,
-                }),
+                body: `
+                    [
+                        {
+                            "first_name":${body.first_name},
+                            "last_name":${body.last_name},
+                            "address1":${body.address1},
+                            "address2":${body.address2},
+                            "state_or_province":${body.state},
+                            "postal_code":${body.zip},
+                            "country_code":${body.country},
+                            "phone":${body.phone},
+                            "address_type":${body.address_type},
+                            "customer_id":${bcCustomerId},
+                        }
+                    ]
+                      `,
             }
         );
-
+        // body: JSON.stringify({
+                //     customer_id: bcCustomerId,
+                //     first_name: body.firstName,
+                //     last_name: body.lastName,
+                //     address1: body.address1,
+                //     city: body.city,
+                //     state_or_province: body.state,
+                //     postal_code: body.zip,
+                //     country_code: body.country,
+                //     phone: body.phone,
+                // }),
         const text = await res.text();
         let data;
         try {
