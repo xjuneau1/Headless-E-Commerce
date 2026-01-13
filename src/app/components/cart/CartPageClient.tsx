@@ -66,7 +66,7 @@ export default function CartPageClient() {
       const res = await fetch("/api/cart/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cartId: cart.data.id }),
+        body: JSON.stringify({ cartEntityId: cart.data.id }),
       });
 
       const data = await res.json();

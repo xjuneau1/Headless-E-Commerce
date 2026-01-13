@@ -1,51 +1,92 @@
 import { NextResponse } from "next/server";
+async function createStorefrontToken() {
+    const res = await fetch(
+        `https://api.bigcommerce.com/stores/${process.env.BIGCOMMERCE_STORE_HASH}/v3/storefront/api-token`,
+        {
+            method: "POST",
+            headers: {
+                "X-Auth-Token": `${process.env.BIGCOMMERCE_ACCESS_TOKEN}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                channel_id: Number(process.env.BIGCOMMERCE_CHANNEL_ID),
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
+                resources: ["cart", "checkout"],
+            }),
+        }
+    );
+
+    if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Failed to create storefront token: ${text}`);
+    }
+
+    const json = await res.json();
+    return json.data.token;
+}
+const GRAPHQL_ENDPOINT = `https://store-${process.env.BIGCOMMERCE_STORE_HASH}.mybigcommerce.com/graphql`;
 
 export async function POST(req: Request) {
     try {
-        const { cartId } = await req.json();
-
-        if (!cartId) {
-            return NextResponse.json({ error: "cartId required" }, { status: 400 });
+        const { cartEntityId } = await req.json();
+        if (!cartEntityId) {
+            return NextResponse.json({ error: "cartEntityId required" }, { status: 400 });
         }
 
-        const res = await fetch(`${process.env.BIGCOMMERCE_API_BASE_URL}/v3/checkouts`, {
+        // 1️⃣ Generate storefront token
+        const storefrontToken = await createStorefrontToken();
+
+        // 2️⃣ Call GraphQL checkout redirect mutation
+        const res = await fetch(GRAPHQL_ENDPOINT, {
             method: "POST",
             headers: {
-                "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
                 "Content-Type": "application/json",
-                Accept: "application/json",
+                "Authorization": `Bearer ${storefrontToken}`,
             },
-            body: JSON.stringify({ cart_id: cartId }),
+            body: JSON.stringify({
+                query: `
+                    mutation CreateCartRedirectUrls($cartEntityId: String!) {
+                        cart {
+                            createCartRedirectUrls(input: { cartEntityId: $cartEntityId }) {
+                                redirectUrls {
+                                    redirectedCheckoutUrl
+                                }
+                                errors {
+                                    __typename
+                                    ... on Error {
+                                        message
+                                    }
+                                    ... on NotFoundError {
+                                        message
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                `,
+                variables: { cartEntityId },
+            }),
         });
 
-        const text = await res.text();
-        console.log("BC checkout raw response:", text);
+        const json = await res.json();
 
-        let data;
-        try {
-            data = JSON.parse(text);
-        } catch (err) {
-            console.error("Failed to parse BC checkout response as JSON:", err);
-            return NextResponse.json({ error: "BC response invalid JSON", raw: text }, { status: 500 });
+        
+        const payload = json?.data?.cart?.createCartRedirectUrls;
+
+        if (!res.ok || payload?.errors?.length) {
+            return NextResponse.json(
+                { error: "Checkout creation failed", details: payload?.errors },
+                { status: 500 }
+            );
         }
 
+        return NextResponse.json({
+            checkoutUrl: payload.redirectUrls.redirectedCheckoutUrl,
+        });
 
-
-        if (!res.ok) {
-            console.error("Checkout creation failed:", data);
-            return NextResponse.json({ error: "Failed to create checkout" }, { status: 500 });
-        }
-
-        // BigCommerce returns checkout URL
-        const checkoutUrl = data?.data?.checkout_url;
-
-        if (!checkoutUrl) {
-            return NextResponse.json({ error: "No checkout URL returned" }, { status: 500 });
-        }
-
-        return NextResponse.json({ checkoutUrl });
     } catch (err) {
         console.error(err);
-        return NextResponse.json({ error: "Server error creating checkout" }, { status: 500 });
+        return NextResponse.json({ error: "Server error" }, { status: 500 });
     }
 }

@@ -70,7 +70,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
         lastName: userData.lastName ?? "",
         bcCustomer: userData.bcCustomer ?? null,
       });
-      console.log("User", user);
     } catch (err) {
       console.error("Failed to fetch user:", err);
       setUser(null);

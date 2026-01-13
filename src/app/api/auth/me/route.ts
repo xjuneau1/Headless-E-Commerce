@@ -48,15 +48,17 @@ export async function GET() {
 
         if (bcRes.ok) {
           const bcJson = await bcRes.json();
-          const data = bcJson.data;
-          //data not being logged
-          console.log("Fetched BC customer data:", data);
-          bcCustomer = {
-            email: data.email,
-            first_name: data.first_name,
-            last_name: data.last_name,
-            bcCustomerId: data.id,
-          };
+          const customer = bcJson.data?.[0];
+
+          if (customer) {
+            bcCustomer = {
+              email: customer.email,
+              first_name: customer.first_name,
+              last_name: customer.last_name,
+              bcCustomerId: customer.id,
+            };
+          }
+
         } else {
           console.error("BigCommerce fetch failed:", await bcRes.text());
         }

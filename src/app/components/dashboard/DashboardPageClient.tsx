@@ -13,11 +13,7 @@ export default function DashboardPageClient() {
             .then((data) => setOrders(data.orders))
             .catch(console.error);
     }, [user]);
-    const handleClick = async () => {
-        const res1 = await fetch("/api/customer/getallcustomers")
-        const data1 = await res1.json();
-        console.log("All customers:", data1);
-    }
+    
     return (
         <>
             <div>
@@ -37,7 +33,6 @@ export default function DashboardPageClient() {
                 <div>{orders.length === 0 ? <div>You have no orders.</div> : <></>}</div>
             </div>
             <div>
-                <button onClick={()=> handleClick()}>Click</button>
                 <AddressSection />
             </div>
         </>

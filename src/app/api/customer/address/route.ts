@@ -12,16 +12,16 @@ export async function GET() {
         let payload: any;
         try {
             payload = jwt.verify(token, process.env.JWT_SECRET!);
-            
+
         } catch {
             return NextResponse.json({ addresses: [] });
         }
-        
+
         const bcCustomerId = payload.bcCustomerId;
         if (!bcCustomerId) return NextResponse.json({ addresses: [] });
 
         const res = await fetch(
-            `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers/${bcCustomerId}/addresses`,
+            `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers/addresses?customer_id:in=${bcCustomerId}`,
             {
                 headers: {
                     "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
@@ -48,6 +48,59 @@ export async function GET() {
         return NextResponse.json({ addresses: [] });
     }
 }
+export async function DELETE(req: Request) {
+    try {
+        const cookieStore = await cookies();
+        const token = cookieStore.get("auth_token")?.value;
+
+        if (!token) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        jwt.verify(token, process.env.JWT_SECRET!);
+
+        const { addressId } = await req.json();
+
+        if (!addressId) {
+            return NextResponse.json({ error: "Missing address ID" }, { status: 400 });
+        }
+
+        const res = await fetch(
+            `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers/addresses?id:in=${addressId}`,
+            {
+                method: "DELETE",
+                headers: {
+                    "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+                    Accept: "application/json",
+                },
+            }
+        );
+        
+        if (res.status === 204) {
+            return NextResponse.json({ success: true });
+        }
+
+        const text = await res.text();
+        let data;
+        try {
+            data = text ? JSON.parse(text) : null;
+        } catch {
+            data = text;
+        }
+
+        return NextResponse.json(
+            { error: data || "Failed to delete address" },
+            { status: res.status }
+        );
+    } catch (err) {
+        console.error("ADDRESS DELETE ERROR:", err);
+        return NextResponse.json(
+            { error: "Server error deleting address" },
+            { status: 500 }
+        );
+    }
+}
+
 
 export async function POST(req: Request) {
     try {
@@ -72,35 +125,23 @@ export async function POST(req: Request) {
                     "Content-Type": "application/json",
                     Accept: "application/json",
                 },
-                body: `
-                    [
-                        {
-                            "first_name":${body.first_name},
-                            "last_name":${body.last_name},
-                            "address1":${body.address1},
-                            "address2":${body.address2},
-                            "state_or_province":${body.state},
-                            "postal_code":${body.zip},
-                            "country_code":${body.country},
-                            "phone":${body.phone},
-                            "address_type":${body.address_type},
-                            "customer_id":${bcCustomerId},
-                        }
-                    ]
-                      `,
+                body: JSON.stringify([
+                    {
+                        customer_id: bcCustomerId,
+                        first_name: body.firstName,
+                        last_name: body.lastName,
+                        address1: body.address1,
+                        city: body.city,
+                        state_or_province: body.state,
+                        postal_code: body.zip,
+                        country_code: body.country,
+                        phone: body.phone,
+                        address_type: "residential",
+                    },
+                ]),
             }
         );
-        // body: JSON.stringify({
-                //     customer_id: bcCustomerId,
-                //     first_name: body.firstName,
-                //     last_name: body.lastName,
-                //     address1: body.address1,
-                //     city: body.city,
-                //     state_or_province: body.state,
-                //     postal_code: body.zip,
-                //     country_code: body.country,
-                //     phone: body.phone,
-                // }),
+
         const text = await res.text();
         let data;
         try {
