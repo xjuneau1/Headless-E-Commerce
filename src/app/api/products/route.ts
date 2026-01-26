@@ -1,59 +1,206 @@
 import { NextResponse } from "next/server";
-import axios from "axios";
-import { AxiosError } from "axios";
+import { storefrontGraphQL } from "../../lib/storefront";
 
 export async function GET(req: Request) {
   try {
-    const storeHash = process.env.BIGCOMMERCE_STORE_HASH;
-    const accessToken = process.env.BIGCOMMERCE_ACCESS_TOKEN;
-    const clientId = process.env.BIGCOMMERCE_CLIENT_ID;
+    const { searchParams } = new URL(req.url);
 
-    if (!storeHash || !accessToken) {
+    const keyword = (searchParams.get("keyword") || "").trim();
+    const category = (searchParams.get("category") || "").trim(); // numeric id string
+    const minPrice = (searchParams.get("min_price") || "").trim();
+    const maxPrice = (searchParams.get("max_price") || "").trim();
+
+    const limit = Number(searchParams.get("limit") || "12");
+    const after = searchParams.get("after") || null;
+
+    const hasAnyFilter = !!keyword || !!category || !!minPrice || !!maxPrice;
+
+    // ✅ 1) FILTERED SEARCH (requires at least one filter)
+    if (hasAnyFilter) {
+      const QUERY_SEARCH = `
+        query ProductsSearch($filters: SearchProductsFiltersInput!, $first: Int, $after: String) {
+          site {
+            search {
+              searchProducts(filters: $filters) {
+                products(first: $first, after: $after) {
+                  pageInfo { hasNextPage endCursor }
+                  edges {
+                    node {
+                      entityId
+                      name
+                      path
+                      sku
+                      plainTextDescription
+                      addToCartUrl
+                      height 
+                      width 
+                      depth
+                      productOptions{
+                        edges {
+                          node {
+                            entityId
+                            displayName
+                            isRequired
+                            optionValues {
+                              edges {
+                                node {
+                                  label
+                                  entityId
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                      
+                      defaultImage { url(width: 640) altText }
+                      images(first: 10) {
+                        edges {
+                          node {
+                            url(width: 640)
+                            altText
+                            isDefault
+                          }
+                        }
+                      }
+                      prices { price { value currencyCode } salePrice { value currencyCode } }
+                      availabilityV2 { status description }
+                      categories { edges { node { entityId name } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      `;
+
+      const filters: any = {};
+      if (keyword) filters.searchTerm = keyword;
+      if (category) filters.categoryEntityId = Number(category);
+
+      // Price filter object (if your schema supports it)
+      if (minPrice || maxPrice) {
+        filters.price = {
+          ...(minPrice ? { minPrice: Number(minPrice) } : {}),
+          ...(maxPrice ? { maxPrice: Number(maxPrice) } : {}),
+        };
+      }
+
+      const json = await storefrontGraphQL(QUERY_SEARCH, {
+        filters,
+        first: limit,
+        after,
+      });
+
+      if (json?.errors?.length) {
+        console.error("STOREFRONT GRAPHQL ERROR:", JSON.stringify(json, null, 2));
+        return NextResponse.json(
+          { error: "Storefront GraphQL request failed", details: json.errors },
+          { status: 500 }
+        );
+      }
+
+      const productsConn = json?.data?.site?.search?.searchProducts?.products;
+      const products = (productsConn?.edges ?? []).map((e: any) => e.node);
+
       return NextResponse.json(
-        { error: "BigCommerce environment variables are missing" },
+        { products, pageInfo: productsConn?.pageInfo ?? null, mode: "search" },
+        { status: 200 }
+      );
+    }
+
+    // ✅ 2) UNFILTERED BROWSE (no filters provided)
+    const QUERY_BROWSE = `
+      query ProductsBrowse($first: Int, $after: String) {
+        site {
+          products(first: $first, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            edges {
+              node {
+                entityId
+                name
+                path
+
+                options{
+                  edges {
+                    node {
+                      entityId
+                      displayName
+                      isRequired
+                      values {
+                        edges {
+                          node{
+                            label
+                            entityId
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+
+                productOptions{
+                  edges {
+                      node {
+                        entityId
+                        displayName
+                        isRequired
+                      }
+                  }
+                }
+
+                defaultImage { url(width: 640) }
+                images(first: 10) {
+                edges {
+                  node {
+                    url(width: 640)
+                    altText
+                    isDefault
+                  }
+                }
+              }
+                prices { price { value currencyCode } }
+
+                
+                availabilityV2 {
+                  status
+                  description
+                }
+
+                
+                categories {
+                  edges { node { entityId name } }
+                }
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    const json = await storefrontGraphQL(QUERY_BROWSE, {
+      first: limit,
+      after,
+    });
+
+    if (json?.errors?.length) {
+      console.error("STOREFRONT GRAPHQL ERROR:", JSON.stringify(json, null, 2));
+      return NextResponse.json(
+        { error: "Storefront GraphQL request failed", details: json.errors },
         { status: 500 }
       );
     }
 
-    const { searchParams } = new URL(req.url);
+    const productsConn = json?.data?.site?.products;
+    const products = (productsConn?.edges ?? []).map((e: any) => e.node);
 
-    // Query Params
-    const keyword = searchParams.get("keyword") || "";
-    const category = searchParams.get("category") || "";
-    const minPrice = searchParams.get("min_price") || "";
-    const maxPrice = searchParams.get("max_price") || "";
-    const page = searchParams.get("page") || "1";
-    const limit = searchParams.get("limit") || "12";
-
-    const params: Record<string, string> = {
-      include: "images,variants",   // <-- UPDATED LINE
-      page,
-      limit,
-    };
-
-    if (keyword) params["keyword"] = keyword;
-    if (category) params["category"] = category;
-    if (minPrice) params["price:min"] = minPrice;
-    if (maxPrice) params["price:max"] = maxPrice;
-
-    const apiUrl = `https://api.bigcommerce.com/stores/${storeHash}/v3/catalog/products`;
-
-    const { data } = await axios.get(apiUrl, {
-      headers: {
-        "X-Auth-Token": accessToken,
-        "X-Auth-Client": clientId || "",
-        "Accept": "application/json",
-      },
-      params,
-    });
-
-    return NextResponse.json(data);
-  } catch (err: unknown) {
-    const error = err as AxiosError;
-    console.error("Error fetching products:", error.response?.data || error.message);
     return NextResponse.json(
-      { error: "Failed to fetch products" },
-      { status: 500 }
+      { products, pageInfo: productsConn?.pageInfo ?? null, mode: "browse" },
+      { status: 200 }
     );
+  } catch (err) {
+    console.error("PRODUCTS GRAPHQL ERROR:", err);
+    return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
   }
 }

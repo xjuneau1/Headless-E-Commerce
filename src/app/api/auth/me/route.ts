@@ -28,12 +28,11 @@ export async function GET() {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET!) as JWTPayload;
-    //customer id logs correctly
-    console.log("customer ID from token:", payload.bcCustomerId)
+    
     let bcCustomer: BCCustomer | null = null;
 
     if (payload.bcCustomerId) {
-      console.log("Fetching BC customer with ID:", payload.bcCustomerId);
+      
       try {
         const bcRes = await fetch(
           `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers?id:in=${payload.bcCustomerId}`,

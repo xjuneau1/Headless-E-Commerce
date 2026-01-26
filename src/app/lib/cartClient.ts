@@ -1,4 +1,9 @@
-import { CartLineItem, Cart, CartResponse } from "@/interfaces/Cart";
+import type { CartResponse } from "@/interfaces/Cart";
+
+function isNumericCartEntityId(value: string) {
+  // GraphQL cart entityId should be numeric (stored as a string in localStorage)
+  return /^[0-9]+$/.test(value.trim());
+}
 
 export async function addToCart({
   productId,
@@ -9,92 +14,98 @@ export async function addToCart({
   quantity?: number;
   variantId?: number;
 }) {
-  if (!productId) throw new Error("productId is required");
+  if (!Number.isFinite(productId)) throw new Error("productId is required");
+  const qty = Math.max(1, Number(quantity) || 1);
 
   try {
-    const existingCartId = localStorage.getItem("cartId");
-    let cartData: CartResponse | null = null;
+    if (typeof window === "undefined") throw new Error("addToCart must run in the browser");
 
-    //  Load existing cart
-    if (existingCartId) {
-      const getRes = await fetch(`/api/cart/get?cartId=${existingCartId}`);
-      if (getRes.ok) {
-        cartData = (await getRes.json()) as CartResponse;
-      }
+    let existingCartId = window.localStorage.getItem("cartId");
+
+    // ✅ If we accidentally stored a REST UUID, purge it
+    if (existingCartId && !isNumericCartEntityId(existingCartId)) {
+      console.warn("Non-numeric cartId found (likely REST UUID). Clearing:", existingCartId);
+      window.localStorage.removeItem("cartId");
+      existingCartId = null;
     }
 
-    //  Create a new cart if none exists
-    if (!cartData?.data?.id) {
-      const newCartRes = await fetch(`/api/cart/create`, { method: "POST" });
-      if (!newCartRes.ok) throw new Error("Failed to create new cart");
-      cartData = (await newCartRes.json()) as CartResponse;
-      localStorage.setItem("cartId", cartData.data.id);
-    }
-
-    const cartId = cartData.data.id;
-
-    //  Flatten all line items
-    const physical = cartData.data.line_items.physical_items ?? [];
-    const digital = cartData.data.line_items.digital_items ?? [];
-    const allItems: CartLineItem[] = [...physical, ...digital];
-
-    //  Check if the product+variant already exists
-    const existingItem = allItems.find((item) => {
-      const sameProduct = item.product_id === productId;
-      const sameVariant = variantId ? item.variant_id === variantId : !item.variant_id;
-      return sameProduct && sameVariant;
-    });
-
-    //  Update quantity if it exists
-    if (existingItem) {
-      const updatedQuantity = Number(existingItem.quantity) + Number(quantity);
-
-      if (!cartId || !existingItem.id || !existingItem.product_id) {
-        throw new Error("Missing required fields to update cart item");
-      }
-
-      const updateRes = await fetch(`/api/cart/update`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cartId,
-          lineItemId: existingItem.id,
-          quantity: updatedQuantity,
-          product_id: existingItem.product_id,
-          variant_id: existingItem.variant_id || undefined,
-        }),
-      });
-
-      if (!updateRes.ok) {
-        const errorText = await updateRes.text();
-        console.error("Update line item failed:", errorText);
-        throw new Error("Failed to update line item");
-      }
-
-      return await updateRes.json();
-    }
-
-    // Add as a new item if not existing
-    const addRes = await fetch(`/api/cart/add-item`, {
+    // Attempt 1: use cartId if we have it
+    let addRes = await fetch(`/api/cart/add-item`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        cartId,
+        ...(existingCartId ? { cartId: existingCartId } : {}),
         productId,
-        quantity: Number(quantity),
-        variantId,
+        quantity: qty,
+        ...(variantId ? { variantId } : {}),
       }),
     });
 
-    if (!addRes.ok) {
-      const errorText = await addRes.text();
-      console.error("Add new item failed:", errorText);
-      throw new Error("Failed to add item to cart");
+    let json = await addRes.json().catch(() => null);
+
+    // If server rejects cartId because it's invalid/mismatched, retry without cartId
+    if (!addRes.ok && existingCartId) {
+      const msg = String(json?.error || "");
+      const looksLikeCartIdProblem =
+        msg.toLowerCase().includes("invalid cartid") ||
+        msg.toLowerCase().includes("cartentityid") ||
+        msg.toLowerCase().includes("cart not found");
+
+      if (looksLikeCartIdProblem) {
+        window.localStorage.removeItem("cartId");
+
+        addRes = await fetch(`/api/cart/add-item`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productId,
+            quantity: qty,
+            ...(variantId ? { variantId } : {}),
+          }),
+        });
+
+        json = await addRes.json().catch(() => null);
+      }
     }
 
-    return await addRes.json();
+    if (!addRes.ok) {
+      console.error("Add item failed:", json);
+      throw new Error(json?.error || "Failed to add item to cart");
+    }
+
+    // ✅ Store ONLY numeric cart entityId
+    const returnedCartId: string | undefined = json?.cartId ? String(json.cartId) : undefined;
+
+    if (returnedCartId && typeof window !== "undefined") {
+      window.localStorage.setItem("cartId", returnedCartId);
+    }
+
+    return json;
   } catch (err) {
     console.error("addToCart error:", err);
     throw err;
   }
+}
+
+/**
+ * Fetch cart (expects numeric cart entityId).
+ */
+export async function getCart() {
+  const cartId =
+    typeof window !== "undefined" ? window.localStorage.getItem("cartId") : null;
+
+  if (!cartId) return null;
+
+  const res = await fetch(`/api/cart/get?cartId=${encodeURIComponent(cartId)}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    console.error("getCart failed:", json);
+    return null;
+  }
+
+  return json as { cart: any | null };
 }

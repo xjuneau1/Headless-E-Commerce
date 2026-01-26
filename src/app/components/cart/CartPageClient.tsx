@@ -1,55 +1,93 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { CartResponse, CartLineItem, Cart } from "@/interfaces/Cart";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getCart } from "@/app/lib/cartClient";
+
+type UIItem = {
+  id: string;
+  quantity: number;
+  name: string;
+  image_url?: string;
+
+  sku?: string;              // ✅ needed for updates
+  productEntityId?: number;
+  variantEntityId?: number;
+  extendedSalePrice?: { value: number; currencyCode: string };
+  extendedListPrice?: { value: number; currencyCode: string };
+};
 
 export default function CartPageClient() {
-  const [cart, setCart] = useState<CartResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingRemovalItem, setPendingRemovalItem] = useState<CartLineItem | null>(null);
+  const [cart, setCart] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [pendingRemovalItem, setPendingRemovalItem] = useState<UIItem | null>(null);
   const [previousQuantity, setPreviousQuantity] = useState<number | null>(null);
-  const [confirmClearCart, setConfirmClearCart] = useState<boolean>(false);
+  const [confirmClearCart, setConfirmClearCart] = useState(false);
 
-  const quantityUpdateTimers: Record<string, NodeJS.Timeout> = {};
+  const timers = useRef<Record<string, any>>({});
 
-  // ---- Utility to get numeric price ----
-  const getItemPrice = (item: CartLineItem): number => {
-    const priceRaw =
-      item.calculated_price ?? item.price ?? item.sale_price ?? item.list_price ?? 0;
+  const patchQty = (prevCart: any, lineItemId: string, qty: number) => {
+    const patch = (arr: any[]) =>
+      (arr ?? []).map((i: any) => (String(i.entityId) === lineItemId ? { ...i, quantity: qty } : i));
 
-    const price = typeof priceRaw === "string" ? parseFloat(priceRaw) : priceRaw;
-    return isNaN(price) ? 0 : price;
+    return {
+      ...prevCart,
+      lineItems: {
+        ...prevCart.lineItems,
+        physicalItems: patch(prevCart.lineItems?.physicalItems),
+        digitalItems: patch(prevCart.lineItems?.digitalItems),
+      },
+    };
   };
 
-  const allCartItems: CartLineItem[] = cart
-    ? [...(cart.data.line_items.physical_items || []), ...(cart.data.line_items.digital_items || [])]
-    : [];
+  const removeItem = (prevCart: any, lineItemId: string) => {
+    const filt = (arr: any[]) => (arr ?? []).filter((i: any) => String(i.entityId) !== lineItemId);
+    return {
+      ...prevCart,
+      lineItems: {
+        ...prevCart.lineItems,
+        physicalItems: filt(prevCart.lineItems?.physicalItems),
+        digitalItems: filt(prevCart.lineItems?.digitalItems),
+      },
+    };
+  };
 
-  const totalPrice: number = allCartItems.reduce(
-    (sum, item) => sum + getItemPrice(item) * item.quantity,
-    0
-  );
+  const allCartItems: UIItem[] = useMemo(() => {
+    if (!cart) return [];
 
-  // ----- Fetch cart -----
-  const fetchCart = async (): Promise<void> => {
-    const cartId = localStorage.getItem("cartId");
-    if (!cartId) {
-      setError("No cart found");
-      setLoading(false);
-      return;
-    }
+    const physical = cart?.lineItems?.physicalItems ?? [];
+    const digital = cart?.lineItems?.digitalItems ?? [];
 
+    const mapItem = (i: any): UIItem => ({
+      id: String(i.entityId),
+      quantity: Number(i.quantity) || 0,
+      name: String(i.name ?? ""),
+      image_url: i.imageUrl ?? undefined,
+
+      sku: i.sku ?? undefined,                       // ✅ keep sku
+      productEntityId: i.productEntityId ?? undefined,
+      variantEntityId: i.variantEntityId ?? undefined,
+      extendedSalePrice: i.extendedSalePrice ?? undefined,
+      extendedListPrice: i.extendedListPrice ?? undefined,
+    });
+
+    return [...physical.map(mapItem), ...digital.map(mapItem)];
+  }, [cart]);
+
+  const getItemPrice = (item: UIItem) => {
+    if (item.extendedSalePrice?.value != null) return Number(item.extendedSalePrice.value) || 0;
+    if (item.extendedListPrice?.value != null) return Number(item.extendedListPrice.value) || 0;
+    return 0;
+  };
+
+  const totalPrice = allCartItems.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0);
+
+  const fetchCart = async () => {
+    setLoading(true);
     try {
-      const res = await fetch(`/api/cart/get?cartId=${cartId}`);
-      const text = await res.text();
-      const data: CartResponse | null = text ? JSON.parse(text) : null;
-
-      setCart(data?.data ? { data: data.data } : null);
-    } catch (err: unknown) {
-      console.error("Error fetching cart:", err);
-      if (err instanceof Error) setError(err.message);
+      const res = await getCart();
+      setCart((res as any)?.cart ?? null);
     } finally {
       setLoading(false);
     }
@@ -58,220 +96,139 @@ export default function CartPageClient() {
   useEffect(() => {
     fetchCart();
   }, []);
-  //----- Checkout User -----//
-  const handleCheckout = async () => {
-    if (!cart?.data?.id) return;
 
-    try {
-      const res = await fetch("/api/cart/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cartEntityId: cart.data.id }),
-      });
+  const scheduleServerUpdate = (lineItemId: string, qty: number) => {
+    if (!cart?.entityId) return;
 
-      const data = await res.json();
+    const item = allCartItems.find((x) => x.id === lineItemId);
+    if (!item?.productEntityId || !item?.variantEntityId) {
+      console.error("Missing product identity");
+      return;
+    }
 
-      if (res.ok && data.checkoutUrl) {
-        window.location.href = data.checkoutUrl; // redirect user to BigCommerce checkout
-      } else {
-        console.error("Checkout error:", data.error);
-        alert("Failed to start checkout. Please try again.");
+    if (timers.current[lineItemId]) clearTimeout(timers.current[lineItemId]);
+
+    timers.current[lineItemId] = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/cart/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cartId: String(cart.entityId),
+            lineItemId: String(lineItemId),
+            quantity: qty,
+            productEntityId: item.productEntityId,
+            variantEntityId: item.variantEntityId,
+            sku: item.sku, // ✅ REQUIRED
+          }),
+        });
+
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok) {
+          console.error("Update failed:", json);
+          fetchCart(); // rollback by refetch only on error
+        }
+      } catch (e) {
+        console.error("Update failed:", e);
+        fetchCart();
+      } finally {
+        delete timers.current[lineItemId];
       }
-    } catch (err) {
-      console.error(err);
-      alert("Server error starting checkout.");
-    }
-  };
-  // ----- Update item on server -----
-  const updateCartOnServer = async (lineItemId: string, quantity: number): Promise<void> => {
-    if (!cart) return;
-
-    const allItems = [...(cart.data.line_items.physical_items || []), ...(cart.data.line_items.digital_items || [])];
-    const item = allItems.find((i) => i.id === lineItemId);
-    if (!item) return;
-
-    try {
-      const res = await fetch("/api/cart/update", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cartId: cart.data.id,
-          lineItemId,
-          quantity,
-          product_id: item.product_id,
-          variant_id: item.variant_id,
-        }),
-      });
-
-      if (!res.ok) throw new Error("Failed to update item");
-
-      const updatedCart: CartResponse = await res.json();
-      setCart(updatedCart);
-    } catch (err: unknown) {
-      console.error("UPDATE ITEM ERROR:", err);
-    }
+    }, 350);
   };
 
-  // ----- Update quantity ----- //
-  const updateQuantity = (lineItemId: string, quantity: number): void => {
-    if (!cart) return;
+  const updateQuantity = (lineItemId: string, nextQty: number) => {
+    // ✅ Always allow the "confirm remove" modal to open
+    if (nextQty < 1) {
+      const item = allCartItems.find((x) => x.id === lineItemId);
+      if (!item) return;
 
-    const allItems = [...(cart.data.line_items.physical_items || []), ...(cart.data.line_items.digital_items || [])];
-    const item = allItems.find((i) => i.id === lineItemId);
-    if (!item) return;
-
-    if (quantity === 0) {
       setPendingRemovalItem(item);
       setPreviousQuantity(item.quantity);
-      if (quantityUpdateTimers[lineItemId]) {
-        clearTimeout(quantityUpdateTimers[lineItemId]);
-        delete quantityUpdateTimers[lineItemId];
+
+      // cancel any pending debounce for this item
+      if (timers.current[lineItemId]) {
+        clearTimeout(timers.current[lineItemId]);
+        delete timers.current[lineItemId];
       }
       return;
     }
 
-    // Update UI immediately
-    setCart((prev) => {
-      if (!prev) return prev;
+    // ✅ From here on, we need a cart id to update BC
+    if (!cart?.entityId) return;
 
-      const updatedItems = allItems.map((i) => (i.id === lineItemId ? { ...i, quantity } : i));
+    // optimistic UI update
+    setCart((prev: any) => (prev ? patchQty(prev, lineItemId, nextQty) : prev));
 
-      return {
-        ...prev,
-        data: {
-          ...prev.data,
-          line_items: {
-            physical_items: updatedItems.filter((i) => i.variant_id),
-            digital_items: updatedItems.filter((i) => !i.variant_id),
-          },
-        },
-      };
-    });
-
-    // Debounce server update
-    if (quantityUpdateTimers[lineItemId]) clearTimeout(quantityUpdateTimers[lineItemId]);
-    quantityUpdateTimers[lineItemId] = setTimeout(() => {
-      updateCartOnServer(lineItemId, quantity);
-      delete quantityUpdateTimers[lineItemId];
-    }, 400);
+    // debounced server update
+    scheduleServerUpdate(lineItemId, nextQty);
   };
 
-  // ----- Confirm removal -----
-  const confirmRemoveItem = async (): Promise<void> => {
-    if (!pendingRemovalItem || !cart) return;
+
+  const confirmRemoveItem = async () => {
+    if (!pendingRemovalItem) return;
+    if (!cart?.entityId) return;
+
+    const lineItemId = pendingRemovalItem.id;
+
+    // ✅ cancel pending updates for this item
+    if (timers.current[lineItemId]) {
+      clearTimeout(timers.current[lineItemId]);
+      delete timers.current[lineItemId];
+    }
+
+    // optimistic remove
+    setCart((prev: any) => (prev ? removeItem(prev, lineItemId) : prev));
 
     try {
       const res = await fetch("/api/cart/update", {
-        method: "PUT",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cartId: cart.data.id,
-          lineItemId: pendingRemovalItem.id,
+          cartId: String(cart.entityId),
+          lineItemId: String(lineItemId),
           quantity: 0,
-          product_id: pendingRemovalItem.product_id,
-          variant_id: pendingRemovalItem.variant_id || undefined,
         }),
       });
 
-      if (!res.ok && res.status !== 204) {
-        const text = await res.text();
-        console.error("Failed to remove item:", text);
-        throw new Error("Failed to remove item from cart");
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        console.error("Remove failed:", json);
+        fetchCart(); // rollback
+      } else {
+        // if cart becomes empty, clear stored cartId
+        const remainingAfter =
+          (cart?.lineItems?.physicalItems?.length ?? 0) +
+          (cart?.lineItems?.digitalItems?.length ?? 0);
+
+        if (remainingAfter <= 1) localStorage.removeItem("cartId");
       }
-
-      setCart((prev) => {
-        if (!prev) return prev;
-
-        const physical = prev.data.line_items.physical_items.filter((i) => i.id !== pendingRemovalItem.id);
-        const digital = prev.data.line_items.digital_items.filter((i) => i.id !== pendingRemovalItem.id);
-
-        if (physical.length === 0 && digital.length === 0) {
-          localStorage.removeItem("cartId");
-          return null;
-        }
-
-        return { ...prev, data: { ...prev.data, line_items: { physical_items: physical, digital_items: digital } } };
-      });
-    } catch (err: unknown) {
-      console.error("REMOVE ITEM ERROR:", err);
     } finally {
       setPendingRemovalItem(null);
       setPreviousQuantity(null);
     }
   };
 
-  // ----- Cancel removal -----
-  const cancelRemoveItem = (): void => {
-    if (!cart || !pendingRemovalItem || previousQuantity === null) return;
+
+  const cancelRemoveItem = () => {
+    if (!pendingRemovalItem || previousQuantity == null) return;
 
     const lineItemId = pendingRemovalItem.id;
-
-    if (quantityUpdateTimers[lineItemId]) {
-      clearTimeout(quantityUpdateTimers[lineItemId]);
-      delete quantityUpdateTimers[lineItemId];
-    }
-
-    setCart((prev) => {
-      if (!prev) return prev;
-
-      const allItems = [...prev.data.line_items.physical_items, ...prev.data.line_items.digital_items];
-      const updatedItems = allItems.map((i) =>
-        i.id === lineItemId ? { ...i, quantity: previousQuantity } : i
-      );
-
-      return {
-        ...prev,
-        data: {
-          ...prev.data,
-          line_items: {
-            physical_items: updatedItems.filter((i) => i.variant_id),
-            digital_items: updatedItems.filter((i) => !i.variant_id),
-          },
-        },
-      };
-    });
+    setCart((prev: any) => (prev ? patchQty(prev, lineItemId, previousQuantity) : prev));
 
     setPendingRemovalItem(null);
     setPreviousQuantity(null);
   };
 
-  // ----- Clear cart -----
-  const handleClearCart = async (): Promise<void> => {
-    if (!cart) return;
-
-    const allItems = [...cart.data.line_items.physical_items, ...cart.data.line_items.digital_items];
-
-    try {
-      for (const item of allItems) {
-        if (!item.id || !item.product_id) continue;
-
-        const res = await fetch("/api/cart/update", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            cartId: cart.data.id,
-            lineItemId: item.id,
-            quantity: 0,
-            product_id: item.product_id,
-            variant_id: item.variant_id || undefined,
-          }),
-        });
-
-        if (!res.ok && res.status !== 204) {
-          const text = await res.text();
-          console.error("Failed to remove item:", text);
-          throw new Error("Failed to clear cart");
-        }
-      }
-
-      setCart(null);
-      localStorage.removeItem("cartId");
-    } catch (err: unknown) {
-      console.error("Clear cart error:", err);
-    }
+  const handleClearCart = async () => {
+    localStorage.removeItem("cartId");
+    setCart(null);
   };
 
   if (loading) return <p>Loading cart...</p>;
+
   if (!cart)
     return (
       <div className="flex flex-col items-center w-full h-screen">
@@ -284,57 +241,62 @@ export default function CartPageClient() {
 
   return (
     <div className="flex flex-col p-8">
-      {/* ... confirmClearCart & pendingRemovalItem modals remain unchanged ... */}
+      {pendingRemovalItem && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg shadow-lg max-w-sm w-full">
+            <h2 className="text-lg font-bold mb-4">Remove Item?</h2>
+            <p className="mb-6">
+              Are you sure you want to remove{" "}
+              <strong>{pendingRemovalItem.name}</strong> from your cart?
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                className="px-4 py-2 border rounded hover:cursor-pointer"
+                onClick={cancelRemoveItem}
+              >
+                Cancel
+              </button>
+
+              {/* 🔥 THIS was missing / disconnected */}
+              <button
+                className="px-4 py-2 bg-red-600 text-white rounded hover:cursor-pointer"
+                onClick={confirmRemoveItem}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       <h1 className="text-2xl font-bold mb-6">Your Cart</h1>
-
-      {allCartItems.length > 0 && (
-        <button
-          className="mb-4 px-4 py-2 border rounded max-w-max hover:cursor-pointer"
-          onClick={() => setConfirmClearCart(true)}
-        >
-          Clear Cart
-        </button>
-      )}
 
       {allCartItems.length === 0 ? (
         <p className="w-full text-center">Your cart is empty.</p>
       ) : (
         <div className="flex flex-col gap-6">
-          {allCartItems.map((item: CartLineItem) => {
+          {allCartItems.map((item) => {
             const price = getItemPrice(item);
             return (
               <div key={item.id} className="flex items-center justify-between border rounded-lg p-4 shadow-sm">
                 <div className="flex items-center gap-4">
                   {item.image_url && (
-                    <Image
-                      src={item.image_url}
-                      alt={item.name}
-                      width={200}
-                      height={200}
-                      className="w-20 h-20 object-cover rounded"
-                    />
+                    <Image src={item.image_url} alt={item.name} width={200} height={200} className="w-20 h-20 object-cover rounded" />
                   )}
                   <div>
-                    <a href={item.url || "#"} className="font-semibold hover:underline">
-                      {item.name}
-                    </a>
-                    <p className="text-gray-600 text-sm">SKU: {item.sku}</p>
+                    <div className="font-semibold">{item.name}</div>
                     <p className="text-gray-800 font-semibold">${price.toFixed(2)}</p>
                   </div>
                 </div>
+
                 <div className="flex items-center gap-2">
-                  <button
-                    className="px-2 py-1 border rounded hover:cursor-pointer"
-                    onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                  >
+                  <button className="px-2 py-1 border rounded hover:cursor-pointer" onClick={() => updateQuantity(item.id, item.quantity - 1)}>
                     -
                   </button>
                   <span>{item.quantity}</span>
-                  <button
-                    className="px-2 py-1 border rounded hover:cursor-pointer"
-                    onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                  >
+                  <button className="px-2 py-1 border rounded hover:cursor-pointer" onClick={() => updateQuantity(item.id, item.quantity + 1)}>
                     +
                   </button>
                 </div>
@@ -343,12 +305,6 @@ export default function CartPageClient() {
           })}
 
           <div className="text-right text-xl font-bold mt-4">Total: ${totalPrice.toFixed(2)}</div>
-          <button
-            className="mt-4 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-            onClick={handleCheckout}
-          >
-            Proceed to Checkout
-          </button>
         </div>
       )}
     </div>

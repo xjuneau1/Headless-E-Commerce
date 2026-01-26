@@ -1,26 +1,28 @@
 "use client";
 import { useState, useEffect } from "react";
 import ProductViewer from "../products/viewer/productviewer";
-import PopularProductsBanner from "../banner/products/popularproductsbanner";
 import ProductModal from "./viewer/productmodal";
-import { Product, ProductPageClientProps } from "@/interfaces/Product";
+import Featured from "../products/viewer/featured";
+import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
+import type { CategoryNode } from "@/interfaces/CategoryNode";
 
 export default function ProductPageClient({
   products,
   categories,
-}: ProductPageClientProps) {
-  const [allProducts, setProducts] = useState<{ data: Product[] }>(products);
-  const [currentProduct, setCurrentProduct] = useState<Product | null>(null);
+  featured
+}: {
+  products: StorefrontProduct[];
+  categories: CategoryNode[];
+  featured: StorefrontProduct[];
+}) {
+  const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
+  const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
-
-  const setProductsData = (data: { data: Product[] }) => {
-    setProducts(data);
-  };
 
   const handleShowModal = (show: boolean, id: number) => {
     setShowModal(show);
-    const product = allProducts.data.find((p) => p.id === id) || null;
-    setCurrentProduct(product);
+    const p = allProducts.find((x) => x.entityId === id) || null;
+    setCurrentProduct(p);
   };
 
   const handleCloseModal = () => {
@@ -29,7 +31,7 @@ export default function ProductPageClient({
   };
 
   useEffect(() => {
-    setProductsData(products);
+    setProducts(products);
   }, [products]);
 
   return (
@@ -42,12 +44,12 @@ export default function ProductPageClient({
           handleCloseModal={handleCloseModal}
         />
       )}
-      <PopularProductsBanner
-        product={allProducts}
-        handleShowModal={handleShowModal}
-      />
+
+      {/* PopularProductsBanner also must be updated */}
+      {/* <PopularProductsBanner product={allProducts} handleShowModal={handleShowModal} /> */}
+      <Featured handleShowModal={handleShowModal} featured={featured}/>
       <ProductViewer
-        product={allProducts}
+        products={allProducts}
         categories={categories}
         handleShowModal={handleShowModal}
       />

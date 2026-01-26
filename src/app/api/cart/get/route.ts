@@ -1,27 +1,53 @@
 import { NextResponse } from "next/server";
+import { storefrontGraphQL } from "../../../lib/storefront";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const cartId = url.searchParams.get("cartId");
-
   if (!cartId) return NextResponse.json({ error: "cartId missing" }, { status: 400 });
 
   try {
-    const response = await fetch(
-      `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts/${cartId}`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-        },
+    const query = `
+      query Cart($cartId: String!) {
+        site {
+          cart(entityId: $cartId) {
+            entityId
+            currencyCode
+            lineItems {
+              physicalItems {
+                entityId
+                quantity
+                name
+                sku
+                productEntityId
+                variantEntityId
+                imageUrl
+                extendedSalePrice { value currencyCode }
+                extendedListPrice { value currencyCode }
+              }
+              digitalItems {
+                entityId
+                quantity
+                name
+                sku
+                productEntityId
+                variantEntityId
+                imageUrl
+                extendedSalePrice { value currencyCode }
+                extendedListPrice { value currencyCode }
+              }
+            }
+          }
+        }
       }
-    );
+    `;
 
-    const data = await response.json();
-    return NextResponse.json(data, { status: response.status });
+    const json = await storefrontGraphQL(query, { cartId });
+    const cart = json?.data?.site?.cart ?? null;
+
+    return NextResponse.json({ cart }, { status: 200 });
   } catch (err) {
-    console.error(err);
+    console.error("GET CART ERROR:", err);
     return NextResponse.json({ error: "Failed to fetch cart" }, { status: 500 });
   }
 }

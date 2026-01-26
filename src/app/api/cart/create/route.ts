@@ -1,48 +1,64 @@
 import { NextResponse } from "next/server";
-import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
+import { storefrontGraphQL } from "../../../lib/storefront"; // adjust path to match your project
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("auth_token")?.value;
+    const body = await req.json().catch(() => null);
+    if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
-    let customerId: number | undefined;
+    const {
+      productId,
+      variantId,
+      quantity,
+    } = body as {
+      productId?: number;
+      variantId?: number;
+      quantity?: number;
+    };
 
-    if (token) {
-      const payload: any = jwt.verify(token, process.env.JWT_SECRET!);
-      customerId = payload.bcCustomerId;
+    // BigCommerce createCart REQUIRES lineItems or giftCertificates
+    if (!productId || !quantity) {
+      return NextResponse.json(
+        { error: "productId and quantity required to create a cart" },
+        { status: 400 }
+      );
     }
 
-    const response = await fetch(
-      `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts`,
-      {
-        method: "POST",
-        headers: {
-          "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          customer_id: customerId,
-          line_items: [],
-        }),
+    const mutation = `
+      mutation CreateCart($input: CreateCartInput!) {
+        cart {
+          createCart(input: $input) {
+            cart { entityId }
+          }
+        }
       }
-    );
+    `;
 
-    const data = await response.json();
+    const variables = {
+      input: {
+        lineItems: [
+          {
+            productEntityId: productId,
+            ...(variantId ? { variantEntityId: variantId } : {}),
+            quantity,
+          },
+        ],
+      },
+    };
 
-    if (!response.ok) {
-      console.error("BC CREATE CART ERROR:", data);
-      return NextResponse.json({ error: data }, { status: response.status });
+    const json = await storefrontGraphQL(mutation, variables);
+    const cartId = json?.data?.cart?.createCart?.cart?.entityId;
+
+    if (!cartId) {
+      return NextResponse.json(
+        { error: "Cart ID missing from response", details: json },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json({ cartId }, { status: 200 });
   } catch (err) {
     console.error("CREATE CART ERROR:", err);
-    return NextResponse.json(
-      { error: "Failed to create cart" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to create cart" }, { status: 500 });
   }
 }
