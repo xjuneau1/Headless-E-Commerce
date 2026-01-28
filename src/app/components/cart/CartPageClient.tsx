@@ -249,11 +249,43 @@ export default function CartPageClient() {
 
 
   const handleCheckout = async () => {
-    const cartId = window.localStorage.getItem("cartId") || String(cart?.entityId);
-    setCheckoutLoading(true);
-    if (!cartId || !cart?.entityId) return;
-    
-    router.push(`/checkout?checkoutId=${encodeURIComponent(String(cartId))}`);
+    try {
+      const cartId = cart?.entityId;
+      if (!cartId) return;
+
+      setCheckoutLoading(true);
+      const res = await fetch("/api/cart/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cartId: String(cartId) }),
+      });
+      
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        console.error("Checkout failed:", json);
+        throw new Error(json?.error || "Failed to start checkout");
+      }
+      
+      const redirectUrls = json?.redirectUrls;
+      
+      if (!redirectUrls) {
+        throw new Error("Missing redirectUrls in checkout response");
+      }
+      const checkoutUrl = redirectUrls?.cartUrl || redirectUrls?.checkout_url;
+      if (!checkoutUrl) {
+        throw new Error("Missing checkoutUrl or checkout_url in redirectUrls");
+      } 
+
+      if (checkoutUrl){
+        window.location.href = checkoutUrl;
+      }
+      
+      
+    } catch (error: Error | any) {
+      throw new Error("Checkout error", error);
+    }
+
   };
 
 
@@ -346,7 +378,7 @@ export default function CartPageClient() {
             onClick={handleCheckout}
             disabled={checkoutLoading}
           >
-            {checkoutLoading ? "Starting checkout..." : "Checkout"}
+            {checkoutLoading ? "Redirecting to checkout..." : "Checkout"}
           </button>
         </div>
       )}

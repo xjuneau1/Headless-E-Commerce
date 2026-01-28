@@ -11,5 +11,13 @@ export async function POST() {
     maxAge: 0,
   });
   
+  res.cookies.set({
+    name: "storefront_token",
+    value: "",
+    httpOnly: true,
+    path: "/",
+    maxAge: 0,
+  });
+  
   return res;
 }

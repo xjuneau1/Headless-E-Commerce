@@ -1,31 +1,29 @@
 import { NextResponse } from "next/server";
-import { STOREFRONT_API_ENDPOINT } from "../../../lib/storefront";
+
 export async function POST(req: Request) {
-    
-    try {
-        const {checkoutId} = await req.json();
+  const { cartId } = await req.json();
+  if (!cartId) return NextResponse.json({ error: "Missing cartId" }, { status: 400 });
 
-        if (!checkoutId) throw new Error("No cart ID found in local storage");
-        
-        const res = await fetch(`${STOREFRONT_API_ENDPOINT}/api/storefront/checkouts/${checkoutId}`,{
-            method: "GET",
-            headers: {
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
-        });
-
-        if (!res.ok) throw new Error(`Failed to fetch checkout: ${res.statusText}`);
-
-        const data = await res.json();
-
-        return NextResponse.json(data);
-        } catch (error) {
-            console.error("Checkout fetch error:", error);
-            return NextResponse.json(
-                { error: "Failed to load checkout" },
-                { status: 500 }
-            );
-        }
-
+  // Use your BigCommerce Storefront API credentials / config here (server-side)
+  const res = await fetch(
+    `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/carts/${cartId}/redirect_urls`,
+    {
+      method: "POST",
+      headers: {
+        "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
     }
+  );
+
+  if (!res.ok) {
+    const text = await res.text();
+    return NextResponse.json({ error: "Failed to create redirect url", details: text }, { status: 500 });
+  }
+
+  const data = await res.json();
+  console.log(data)
+  // usually data.data.checkout_url exists (naming depends on wrapper)
+  return NextResponse.json({ redirectUrls: data.data ?? data });
+}

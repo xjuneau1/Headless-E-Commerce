@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { prisma } from "@/app/lib/prisma";
+import { createStorefrontToken } from "@/app/lib/storefront";
 export const dynamic = "force-dynamic";
-
 
 interface JWTPayload {
   userId: string;
@@ -13,73 +13,81 @@ interface JWTPayload {
   bcCustomerId: number;
 }
 
-interface BCCustomer {
-  bcCustomerId: number;
-  email: string;
-  password: string;
-  first_name: string;
-  last_name: string;
-}
 
 export async function GET() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("auth_token")?.value;
+  const authToken = cookieStore.get("auth_token")?.value;
 
-  if (!token) return NextResponse.json({ user: null });
+  // We'll set cookies on this response
+  const res = NextResponse.json({ user: null });
 
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET!) as JWTPayload;
-    
-    let bcCustomer: BCCustomer | null = null;
+  let payload: JWTPayload | null = null;
 
-    if (payload.bcCustomerId) {
-      
-      try {
-        const bcRes = await fetch(
-          `${process.env.BIGCOMMERCE_API_BASE_URL}/v3/customers?id:in=${payload.bcCustomerId}`,
-          {
-            headers: {
-              "X-Auth-Token": process.env.BIGCOMMERCE_ACCESS_TOKEN!,
-              Accept: "application/json",
-              "Content-Type": "application/json",
-            },
-          }
-        );
+  // 1) Try to verify auth token -> logged in
+  if (authToken) {
+    try {
+      payload = jwt.verify(authToken, process.env.JWT_SECRET!) as JWTPayload;
 
-        if (bcRes.ok) {
-          const bcJson = await bcRes.json();
-          const customer = bcJson.data?.[0];
-          const user = await prisma.user.findUnique({ where: { id: payload.userId },
-    });
-          if (customer) {
-            bcCustomer = {
-              email: customer.email,
-              password: user?.password || "",
-              first_name: customer.first_name,
-              last_name: customer.last_name,
-              bcCustomerId: customer.id,
-            };
-          }
+      // Optional safety: ensure user still exists locally
+      const dbUser = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, bcCustomerId: true },
+      });
 
-        } else {
-          console.error("BigCommerce fetch failed:", await bcRes.text());
-        }
-      } catch (bcErr) {
-        console.error("Error fetching BC customer:", bcErr);
+      if (!dbUser) {
+        // stale token, treat as guest
+        payload = null;
+        res.cookies.set("auth_token", "", { path: "/", maxAge: 0 });
       }
+    } catch {
+      // invalid/expired token -> guest
+      payload = null;
+      res.cookies.set("auth_token", "", { path: "/", maxAge: 0 });
     }
-
-    return NextResponse.json({
-      user: {
-        id: payload.userId,
-        email: payload.email,
-        firstName: payload.firstName,
-        lastName: payload.lastName,
-        bcCustomer,
-      },
-    });
-  } catch (err) {
-    console.error("JWT verify error:", err);
-    return NextResponse.json({ user: null });
   }
+
+  // 2) Ensure storefront token exists for BOTH guest and logged-in
+  const existingStorefrontToken = cookieStore.get("storefront_token")?.value;
+
+  if (!existingStorefrontToken) {
+    try {
+      const newStorefrontToken = await createStorefrontToken(
+        payload?.bcCustomerId // undefined => guest token
+      );
+
+      res.cookies.set("storefront_token", newStorefrontToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      });
+    } catch (e) {
+      console.error("Failed to mint storefront token in /me:", e);
+      // still return user payload if present
+    }
+  }
+
+  // 3) If logged in, return user info (no fundamental changes)
+  if (payload) {
+    return NextResponse.json(
+      {
+        user: {
+          id: payload.userId,
+          email: payload.email,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          bcCustomer: payload.bcCustomerId
+            ? { bcCustomerId: payload.bcCustomerId }
+            : null,
+        },
+      },
+      {
+        headers: res.headers, // carry cookies
+      }
+    );
+  }
+
+  // guest
+  return res; // { user: null } + maybe storefront_token cookie set
 }
