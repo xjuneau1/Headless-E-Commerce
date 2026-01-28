@@ -1,41 +1,31 @@
 import { NextResponse } from "next/server";
-import { storefrontGraphQL } from "../../../lib/storefront";
-
+import { STOREFRONT_API_ENDPOINT } from "../../../lib/storefront";
 export async function POST(req: Request) {
-  try {
-    const { cartEntityId } = await req.json();
-    if (!cartEntityId) {
-      return NextResponse.json({ error: "cartEntityId required" }, { status: 400 });
-    }
+    
+    try {
+        const {checkoutId} = await req.json();
 
-    const mutation = `
-      mutation CreateCartRedirectUrls($cartEntityId: String!) {
-        cart {
-          createCartRedirectUrls(input: { cartEntityId: $cartEntityId }) {
-            redirectUrls { redirectedCheckoutUrl }
-            errors {
-              __typename
-              ... on Error { message }
-              ... on NotFoundError { message }
-            }
-          }
+        if (!checkoutId) throw new Error("No cart ID found in local storage");
+        
+        const res = await fetch(`${STOREFRONT_API_ENDPOINT}/api/storefront/checkouts/${checkoutId}`,{
+            method: "GET",
+            headers: {
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+        });
+
+        if (!res.ok) throw new Error(`Failed to fetch checkout: ${res.statusText}`);
+
+        const data = await res.json();
+
+        return NextResponse.json(data);
+        } catch (error) {
+            console.error("Checkout fetch error:", error);
+            return NextResponse.json(
+                { error: "Failed to load checkout" },
+                { status: 500 }
+            );
         }
-      }
-    `;
 
-    const json = await storefrontGraphQL(mutation, { cartEntityId });
-    const payload = json?.data?.cart?.createCartRedirectUrls;
-
-    if (!payload?.redirectUrls?.redirectedCheckoutUrl) {
-      return NextResponse.json(
-        { error: "Checkout creation failed", details: payload?.errors ?? json },
-        { status: 500 }
-      );
     }
-
-    return NextResponse.json({ checkoutUrl: payload.redirectUrls.redirectedCheckoutUrl }, { status: 200 });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
-  }
-}

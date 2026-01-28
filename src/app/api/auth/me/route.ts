@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
-
+import { prisma } from "@/app/lib/prisma";
 export const dynamic = "force-dynamic";
 
 
@@ -16,6 +16,7 @@ interface JWTPayload {
 interface BCCustomer {
   bcCustomerId: number;
   email: string;
+  password: string;
   first_name: string;
   last_name: string;
 }
@@ -48,10 +49,12 @@ export async function GET() {
         if (bcRes.ok) {
           const bcJson = await bcRes.json();
           const customer = bcJson.data?.[0];
-
+          const user = await prisma.user.findUnique({ where: { id: payload.userId },
+    });
           if (customer) {
             bcCustomer = {
               email: customer.email,
+              password: user?.password || "",
               first_name: customer.first_name,
               last_name: customer.last_name,
               bcCustomerId: customer.id,

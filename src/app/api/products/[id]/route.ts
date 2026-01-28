@@ -63,7 +63,7 @@ export async function GET(
         categories { edges { node { entityId name } } }
 
         # ✅ variants need their option selections exposed
-        variants {
+        variants(first: 100) {
           edges {
             node {
               entityId
@@ -104,6 +104,7 @@ export async function GET(
   const json = await storefrontGraphQL(QUERY, { entityId: productId });
 
   const product = json?.data?.site?.product;
+  
   if (!product) {
     return NextResponse.json({ error: "Product not found", details: json }, { status: 404 });
   }

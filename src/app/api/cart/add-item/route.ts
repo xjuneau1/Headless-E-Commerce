@@ -73,14 +73,16 @@ export async function POST(req: Request) {
 
     const variables = {
       input: {
-        cartEntityId: cartId, // ✅ UUID string
-        data: [
-          {
-            productEntityId: productId,
-            ...(variantId ? { variantEntityId: variantId } : {}),
-            quantity: qty,
-          },
-        ],
+        cartEntityId: cartId,
+        data: {
+          lineItems: [
+            {
+              productEntityId: productId,
+              ...(variantId ? { variantEntityId: variantId } : {}),
+              quantity: qty,
+            },
+          ],
+        },
       },
     };
 

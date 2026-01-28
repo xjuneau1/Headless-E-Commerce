@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@bigcommerce/checkout-sdk": "^1.238.1",
     "@prisma/client": "^6.19.1",
     "axios": "^1.11.0",
     "bcrypt": "^6.0.0",

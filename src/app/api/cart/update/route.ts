@@ -42,7 +42,6 @@ export async function POST(req: Request) {
       `;
       const delVars = { input: { cartEntityId: cartId, lineItemEntityId: lineItemId } };
       const delJson = await storefrontGraphQL(delMutation, delVars);
-
       return NextResponse.json({
         ok: true,
         removed: true,

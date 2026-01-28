@@ -7,6 +7,8 @@ const ADMIN_TOKEN = process.env.BIGCOMMERCE_ACCESS_TOKEN!; // Admin API token
 const JWT_SECRET = process.env.JWT_SECRET!;
 
 export const GRAPHQL_ENDPOINT = `https://store-${STORE_HASH}.mybigcommerce.com/graphql`;
+export const STOREFRONT_API_ENDPOINT = `https://store-${STORE_HASH}.mybigcommerce.com`;
+
 
 // --- Keep this name if your routes already use it ---
 export async function getOptionalCustomerIdFromAuthCookie(): Promise<number | undefined> {

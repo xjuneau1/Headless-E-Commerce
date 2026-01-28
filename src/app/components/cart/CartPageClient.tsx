@@ -3,16 +3,18 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCart } from "@/app/lib/cartClient";
-
+import { useRouter } from "next/navigation";
 type UIItem = {
   id: string;
   quantity: number;
   name: string;
   image_url?: string;
-
-  sku?: string;              // ✅ needed for updates
+  key: string | null;
+  sku?: string;      
+  storedLabel: string,        
   productEntityId?: number;
   variantEntityId?: number;
+  variantLabel?: string;
   extendedSalePrice?: { value: number; currencyCode: string };
   extendedListPrice?: { value: number; currencyCode: string };
 };
@@ -20,11 +22,10 @@ type UIItem = {
 export default function CartPageClient() {
   const [cart, setCart] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
-
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [pendingRemovalItem, setPendingRemovalItem] = useState<UIItem | null>(null);
   const [previousQuantity, setPreviousQuantity] = useState<number | null>(null);
-  const [confirmClearCart, setConfirmClearCart] = useState(false);
-
+  const router = useRouter();
   const timers = useRef<Record<string, any>>({});
 
   const patchQty = (prevCart: any, lineItemId: string, qty: number) => {
@@ -59,18 +60,34 @@ export default function CartPageClient() {
     const physical = cart?.lineItems?.physicalItems ?? [];
     const digital = cart?.lineItems?.digitalItems ?? [];
 
-    const mapItem = (i: any): UIItem => ({
-      id: String(i.entityId),
-      quantity: Number(i.quantity) || 0,
-      name: String(i.name ?? ""),
-      image_url: i.imageUrl ?? undefined,
 
-      sku: i.sku ?? undefined,                       // ✅ keep sku
-      productEntityId: i.productEntityId ?? undefined,
-      variantEntityId: i.variantEntityId ?? undefined,
-      extendedSalePrice: i.extendedSalePrice ?? undefined,
-      extendedListPrice: i.extendedListPrice ?? undefined,
-    });
+    const mapItem = (i: any): UIItem => {
+      const productId = i.productEntityId ?? undefined;
+      const variantId = i.variantEntityId ?? 0;
+
+      const key = productId ? `${productId}:${variantId}` : null;
+      const storedLabel =
+        typeof window !== "string" && key
+          ? localStorage.getItem(`variantLabel:${key}`) || ""
+          : "";
+
+      return {
+        id: String(i.entityId),
+        quantity: Number(i.quantity) || 0,
+        name: String(i.name ?? ""),
+        image_url: i.imageUrl ?? undefined,
+        key: key,
+        storedLabel: storedLabel,
+        sku: i.sku ?? undefined,
+        productEntityId: productId,
+        variantEntityId: i.variantEntityId ?? undefined,
+
+        variantLabel: storedLabel, // ✅
+        extendedSalePrice: i.extendedSalePrice ?? undefined,
+        extendedListPrice: i.extendedListPrice ?? undefined,
+      };
+    };
+
 
     return [...physical.map(mapItem), ...digital.map(mapItem)];
   }, [cart]);
@@ -101,8 +118,8 @@ export default function CartPageClient() {
     if (!cart?.entityId) return;
 
     const item = allCartItems.find((x) => x.id === lineItemId);
-    if (!item?.productEntityId || !item?.variantEntityId) {
-      console.error("Missing product identity");
+    if (!item?.sku) {
+      console.error("Missing sku for line item update");
       return;
     }
 
@@ -167,7 +184,7 @@ export default function CartPageClient() {
 
 
   const confirmRemoveItem = async () => {
-    if (!pendingRemovalItem) return;
+    if (!pendingRemovalItem || !cart?.entityId) return;
     if (!cart?.entityId) return;
 
     const lineItemId = pendingRemovalItem.id;
@@ -180,7 +197,14 @@ export default function CartPageClient() {
 
     // optimistic remove
     setCart((prev: any) => (prev ? removeItem(prev, lineItemId) : prev));
-
+    const variantItem = allCartItems.find((item)=> item.key === pendingRemovalItem.key && item.storedLabel === pendingRemovalItem.storedLabel);
+    if(variantItem){
+      const key = variantItem.key;
+      if(key){
+        localStorage.removeItem(`variantLabel:${key}`);
+      }
+    }
+    
     try {
       const res = await fetch("/api/cart/update", {
         method: "POST",
@@ -189,6 +213,7 @@ export default function CartPageClient() {
           cartId: String(cart.entityId),
           lineItemId: String(lineItemId),
           quantity: 0,
+          sku: pendingRemovalItem.sku,
         }),
       });
 
@@ -196,7 +221,7 @@ export default function CartPageClient() {
 
       if (!res.ok) {
         console.error("Remove failed:", json);
-        fetchCart(); // rollback
+        fetchCart();
       } else {
         // if cart becomes empty, clear stored cartId
         const remainingAfter =
@@ -222,10 +247,15 @@ export default function CartPageClient() {
     setPreviousQuantity(null);
   };
 
-  const handleClearCart = async () => {
-    localStorage.removeItem("cartId");
-    setCart(null);
+
+  const handleCheckout = async () => {
+    const cartId = window.localStorage.getItem("cartId") || String(cart?.entityId);
+    setCheckoutLoading(true);
+    if (!cartId || !cart?.entityId) return;
+    
+    router.push(`/checkout?checkoutId=${encodeURIComponent(String(cartId))}`);
   };
+
 
   if (loading) return <p>Loading cart...</p>;
 
@@ -287,6 +317,12 @@ export default function CartPageClient() {
                   )}
                   <div>
                     <div className="font-semibold">{item.name}</div>
+                    {item.variantLabel ? (
+                      <div className="text-sm text-gray-600">{item.variantLabel}</div>
+                    ) : item.variantEntityId ? (
+                      <div className="text-sm text-gray-600">Variant SKU: {item.sku}</div>
+                    ) : null}
+
                     <p className="text-gray-800 font-semibold">${price.toFixed(2)}</p>
                   </div>
                 </div>
@@ -305,6 +341,13 @@ export default function CartPageClient() {
           })}
 
           <div className="text-right text-xl font-bold mt-4">Total: ${totalPrice.toFixed(2)}</div>
+          <button
+            className="mt-4 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-60"
+            onClick={handleCheckout}
+            disabled={checkoutLoading}
+          >
+            {checkoutLoading ? "Starting checkout..." : "Checkout"}
+          </button>
         </div>
       )}
     </div>

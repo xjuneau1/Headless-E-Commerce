@@ -22,6 +22,7 @@ function stripHtml(input?: string | null) {
 type OptionGroup = {
   optionId: number;
   name: string;
+  isRequired: boolean;
   values: { valueId: number; label: string }[];
 };
 
@@ -44,6 +45,23 @@ export default function ProductModal({
   const handleSelectChange = (optionEntityId: number, valueEntityId: number) => {
     setSelectedOptions((prev) => ({ ...prev, [optionEntityId]: valueEntityId }));
   };
+  // ✅ Build variant label for display
+  function buildVariantLabel(
+    optionGroups: { optionId: number; name: string; values: { valueId: number; label: string }[] }[],
+    selectedOptions: Record<number, number>
+  ) {
+    const parts: string[] = [];
+
+    for (const g of optionGroups) {
+      const selectedValueId = selectedOptions[g.optionId];
+      if (!selectedValueId) continue;
+
+      const v = g.values.find((x) => x.valueId === selectedValueId);
+      if (v) parts.push(`${g.name}: ${v.label}`);
+    }
+
+    return parts.join(" / ");
+  }
 
   // Reset selection when switching products
   useEffect(() => {
@@ -145,6 +163,7 @@ export default function ProductModal({
       .map((opt: any) => ({
         optionId: Number(opt.entityId),
         name: String(opt.displayName ?? ""),
+        isRequired: !!opt.isRequired,
         values: (opt.values?.edges ?? [])
           .map((ve: any) => ve?.node)
           .filter(Boolean)
@@ -155,6 +174,7 @@ export default function ProductModal({
       }))
       .filter((g: OptionGroup) => Number.isFinite(g.optionId) && !!g.name && g.values.length > 0);
   }, [productDetail]);
+
 
   const hasOptions = optionGroups.length > 0;
 
@@ -170,25 +190,28 @@ export default function ProductModal({
   const matchedVariantEntityId = useMemo<number | null>(() => {
     if (!variantList.length) return null;
 
-    const requiredOptionIds = optionGroups.map((g) => g.optionId);
+    const requiredOptionIds = optionGroups
+      .filter((g) => g.isRequired)
+      .map((g) => g.optionId);
 
-    // Require all option groups selected
-    const allSelected = requiredOptionIds.every((id) => Number.isFinite(selectedOptions[id]));
-    if (!allSelected) return null;
+    // ✅ require selected valueId to be > 0 (not just finite)
+    const allRequiredSelected = requiredOptionIds.every((id) => {
+      const v = Number(selectedOptions[id]);
+      return Number.isFinite(v) && v > 0;
+    });
+
+    if (!allRequiredSelected) return null;
 
     for (const variant of variantList) {
       const vId = Number(variant?.entityId);
       if (!Number.isFinite(vId)) continue;
 
-      // Build map: optionId -> valueId for this variant
       const vMap: Record<number, number> = {};
       const vOptEdges = variant?.options?.edges ?? [];
 
       for (const oe of vOptEdges) {
         const opt = oe?.node;
         const optionId = Number(opt?.entityId);
-
-        // Your JSON shows 1 value per option in the variant
         const valueId = Number(opt?.values?.edges?.[0]?.node?.entityId);
 
         if (Number.isFinite(optionId) && Number.isFinite(valueId)) {
@@ -196,12 +219,13 @@ export default function ProductModal({
         }
       }
 
-      const matches = requiredOptionIds.every((oid) => vMap[oid] === selectedOptions[oid]);
+      const matches = requiredOptionIds.every((oid) => vMap[oid] === Number(selectedOptions[oid]));
       if (matches) return vId;
     }
 
     return null;
   }, [variantList, optionGroups, selectedOptions]);
+
 
   // ✅ Add-to-cart should require variant only when options exist
   const canAddToCart = useMemo(() => {
@@ -211,6 +235,11 @@ export default function ProductModal({
 
   const handleAddToCart = async () => {
     if (!canAddToCart) return;
+    const variantLabel = buildVariantLabel(optionGroups, selectedOptions);
+    const variantKey = `${currentProduct.entityId}:${matchedVariantEntityId ?? 0}`;
+
+    // persist for cart UI
+    localStorage.setItem(`variantLabel:${variantKey}`, variantLabel);
 
     await addToCart({
       productId: currentProduct.entityId,
@@ -385,7 +414,19 @@ export default function ProductModal({
                         <select
                           className="w-full border rounded px-3 py-2 hover:cursor-pointer"
                           value={selectedOptions[group.optionId] ?? ""}
-                          onChange={(e) => handleSelectChange(group.optionId, Number(e.target.value))}
+                          onChange={(e) => {
+                            const raw = e.target.value; // string
+                            if (raw === "") {
+                              setSelectedOptions((prev) => {
+                                const copy = { ...prev };
+                                delete copy[group.optionId]; // ✅ truly unselected
+                                return copy;
+                              });
+                              return;
+                            }
+                            handleSelectChange(group.optionId, Number(raw));
+                          }}
+
                         >
                           <option value="">Select {group.name}</option>
                           {group.values.map((v) => (
@@ -400,16 +441,17 @@ export default function ProductModal({
                   <button
                     disabled={!canAddToCart}
                     onClick={handleAddToCart}
-                    className={`w-full mt-4 px-4 py-3 rounded text-white ${
-                      canAddToCart
-                        ? "bg-blue-600 hover:bg-blue-700 hover:cursor-pointer"
-                        : "bg-gray-400 cursor-not-allowed"
-                    }`}
+                    className={`w-full mt-4 px-4 py-3 rounded text-white ${canAddToCart
+                      ? "bg-blue-600 hover:bg-blue-700 hover:cursor-pointer"
+                      : "bg-gray-400 cursor-not-allowed"
+                      }`}
                     type="button"
                   >
                     {hasOptions && !canAddToCart ? "Select Options" : "Add to Cart"}
                   </button>
-
+                  <div className="text-xs text-gray-500">
+                    matchedVariantEntityId: {String(matchedVariantEntityId)} | selections: {JSON.stringify(selectedOptions)}
+                  </div>
                   {/* Optional: link to product page if you have it */}
                   {currentProduct.path ? (
                     <Link className="text-blue-600 underline text-sm" href={currentProduct.path}>

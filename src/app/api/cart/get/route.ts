@@ -7,6 +7,7 @@ export async function GET(req: Request) {
   if (!cartId) return NextResponse.json({ error: "cartId missing" }, { status: 400 });
 
   try {
+    
     const query = `
       query Cart($cartId: String!) {
         site {
@@ -33,6 +34,7 @@ export async function GET(req: Request) {
                 productEntityId
                 variantEntityId
                 imageUrl
+                selectedOptions { name }
                 extendedSalePrice { value currencyCode }
                 extendedListPrice { value currencyCode }
               }
@@ -44,7 +46,7 @@ export async function GET(req: Request) {
 
     const json = await storefrontGraphQL(query, { cartId });
     const cart = json?.data?.site?.cart ?? null;
-
+    console.log("FETCH CART RESULT:", JSON.stringify(cart, null, 2));
     return NextResponse.json({ cart }, { status: 200 });
   } catch (err) {
     console.error("GET CART ERROR:", err);
