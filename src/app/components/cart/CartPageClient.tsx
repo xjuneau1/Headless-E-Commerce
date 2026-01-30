@@ -263,7 +263,7 @@ export default function CartPageClient() {
       if (!allowedHostnames.includes(url.host)) {
         throw new Error(`Refusing to redirect to unexpected host: ${url.host}`);
       }
-
+      window.localStorage.clear()
       window.location.href = checkoutUrl;
     } catch (error: any) {
       console.error(error);

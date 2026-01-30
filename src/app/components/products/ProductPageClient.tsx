@@ -3,13 +3,17 @@ import { useState, useEffect } from "react";
 import ProductViewer from "../products/viewer/productviewer";
 import ProductModal from "./viewer/productmodal";
 import Featured from "../products/viewer/featured";
+import FeaturedBanner from "./viewer/featuredbanner";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
+import ProductViewerBanner from "./viewer/viewerbanner";
+
+type ShowModalOpts = { startOnSuccess?: boolean };
 
 export default function ProductPageClient({
   products,
   categories,
-  featured
+  featured,
 }: {
   products: StorefrontProduct[];
   categories: CategoryNode[];
@@ -18,9 +22,12 @@ export default function ProductPageClient({
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [startOnSuccess, setStartOnSuccess] = useState(false);
 
-  const handleShowModal = (show: boolean, id: number) => {
+  const handleShowModal = (show: boolean, id: number, opts?: ShowModalOpts) => {
     setShowModal(show);
+    setStartOnSuccess(!!opts?.startOnSuccess);
+
     const p = allProducts.find((x) => x.entityId === id) || null;
     setCurrentProduct(p);
   };
@@ -28,6 +35,7 @@ export default function ProductPageClient({
   const handleCloseModal = () => {
     setShowModal(false);
     setCurrentProduct(null);
+    setStartOnSuccess(false);
   };
 
   useEffect(() => {
@@ -42,9 +50,12 @@ export default function ProductPageClient({
           currentProduct={currentProduct}
           setCurrentProduct={setCurrentProduct}
           handleCloseModal={handleCloseModal}
+          startOnSuccess={startOnSuccess}
         />
       )}
-      <Featured handleShowModal={handleShowModal} featured={featured}/>
+      <FeaturedBanner count={featured.length} />
+      <Featured featured={featured} handleShowModal={handleShowModal} />
+      
       <ProductViewer
         products={allProducts}
         categories={categories}

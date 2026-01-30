@@ -35,8 +35,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <body className="antialiased">
         <UserProvider>
-          <TopBanner />
-          <Navbar />
+          <div className="sticky top-0 z-50">
+            <TopBanner />
+            <Navbar />
+          </div>
           {children}
           <Footer />
         </UserProvider>

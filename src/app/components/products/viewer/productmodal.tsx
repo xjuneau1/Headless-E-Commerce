@@ -12,6 +12,7 @@ type ProductModalProps = {
   currentProduct: StorefrontProduct;
   setCurrentProduct: (p: StorefrontProduct | null) => void;
   handleCloseModal: () => void;
+  startOnSuccess?: boolean;
 };
 
 function stripHtml(input?: string | null) {
@@ -29,6 +30,7 @@ type OptionGroup = {
 export default function ProductModal({
   products,
   currentProduct,
+  startOnSuccess,
   setCurrentProduct,
   handleCloseModal,
 }: ProductModalProps) {
@@ -78,8 +80,8 @@ export default function ProductModal({
   useEffect(() => {
     setSelectedOptions({});
     setQuantity(1);
-    setStep("product");
-  }, [currentProduct.entityId]);
+    setStep(startOnSuccess ? "success" : "product");
+  }, [currentProduct.entityId, startOnSuccess]);
 
   const handleQuantityChange = (value: number) => {
     setQuantity(Math.max(1, value));

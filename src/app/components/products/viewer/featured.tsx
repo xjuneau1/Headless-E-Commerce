@@ -1,23 +1,26 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import {  useState } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
+import { addToCart } from "@/app/lib/cartClient";
+type ShowModalOpts = { startOnSuccess?: boolean };
 
 export default function Featured({
   featured,
   handleShowModal,
 }: {
   featured: StorefrontProduct[];
-  handleShowModal: (show: boolean, id: number) => void;
+  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
 }) {
   if (!featured || featured.length === 0) return null;
 
   return (
     <>
       {featured.length === 1 && (
-        <div className="flex flex-col md:flex-row p-4 justify-center">
+        <div className="flex flex-col md:flex-row p-4 justify-center mb-16">
+          
           {featured.map((product) => (
             <FeaturedCard
               key={product.entityId}
@@ -30,7 +33,7 @@ export default function Featured({
       )}
 
       {featured.length > 1 && featured.length < 3 && (
-        <div className="flex flex-col md:flex-row p-4 gap-8 justify-center w-full">
+        <div className="flex flex-col md:flex-row p-4 gap-8 justify-center w-full mb-16">
           {featured.map((product) => (
             <FeaturedCard
               key={product.entityId}
@@ -43,7 +46,7 @@ export default function Featured({
       )}
 
       {featured.length >= 3 && (
-        <div className="flex flex-col justify-center p-2 w-full">
+        <div className="flex flex-col justify-center p-2 w-full mb-16">
           {/* ✅ make cards horizontally scrollable on small screens */}
           <div className="flex flex-row gap-6 w-full overflow-x-auto pb-3 justify-start md:justify-center scroll-smooth">
             {featured.map((product) => (
@@ -69,7 +72,7 @@ function FeaturedCard({
 }: {
   product: StorefrontProduct;
   size: "small" | "large";
-  handleShowModal: (show: boolean, id: number) => void;
+  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
 }) {
   const frame = size === "small" ? 220 : 260; // image frame size (consistent)
   const padding = size === "small" ? "p-5" : "p-6";
@@ -90,6 +93,7 @@ function FeaturedCard({
 
   const defaultIdx = Math.max(0, normalizedImages.findIndex((img) => img.isDefault));
   const [currentIndex, setCurrentIndex] = useState(defaultIdx);
+  const [adding, setAdding] = useState(false);
 
   const total = normalizedImages.length;
   const currentImg = total ? normalizedImages[currentIndex] : null;
@@ -113,31 +117,45 @@ function FeaturedCard({
     product.prices?.price?.value ??
     null;
 
+     const quickAdd = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      setAdding(true);
+      await addToCart({ productId: product.entityId, quantity: 1 });
+      handleShowModal(true, product.entityId, { startOnSuccess: true }); // ✅ open success
+    } catch (err) {
+      console.error("Quick add failed:", err);
+      // Optional: open modal product step instead
+      handleShowModal(true, product.entityId, { startOnSuccess: false });
+    } finally {
+      setAdding(false);
+    }
+  };
+
   return (
     <div
+      onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
-        group relative w-full h-full
-        rounded-2xl ${padding}
-        border border-black/10
-        bg-gradient-to-b from-white to-gray-50
-        shadow-sm hover:shadow-xl
-        transition-all duration-200
+        group relative w-full h-full rounded-2xl ${padding}
+        border border-black/10 bg-white
+        shadow-sm hover:shadow-md transition
         flex flex-col ${minH}
+        hover:cursor-pointer
       `}
     >
-
-      {/* TITLE (fixed height for alignment) */}
+      {/* TITLE */}
       <div className="min-h-[56px] flex items-center justify-center">
-        <h2 className={`${titleSize} text-center font-semibold leading-snug line-clamp-2`}>
+        <h2 className={`${titleSize} text-center font-semibold leading-snug max-h-[3rem] overflow-hidden`}>
           {product.name}
         </h2>
       </div>
 
-      {/* IMAGE FRAME (fixed) */}
+      {/* IMAGE */}
       <div className="mt-3 w-full flex justify-center">
         <div
-          className="relative rounded-2xl bg-white border border-black/5 shadow-inner overflow-hidden"
+          className="relative rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden"
           style={{ width: frame, height: frame }}
+          onClick={(e) => e.stopPropagation()}
         >
           {currentImg?.url ? (
             <Image
@@ -155,8 +173,8 @@ function FeaturedCard({
         </div>
       </div>
 
-      {/* ARROWS ROW (reserved space even if only 1 image) */}
-      <div className="mt-3 h-[44px] flex items-center justify-center">
+      {/* ARROWS */}
+      <div className="mt-3 h-[44px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         {total > 1 ? (
           <div className="flex items-center">
             <button
@@ -168,9 +186,7 @@ function FeaturedCard({
               <FaArrowLeft />
             </button>
 
-            <span className="text-xs text-gray-500 w-[64px] text-center">
-              {`${currentIndex + 1}/${total}`}
-            </span>
+            <span className="text-xs text-gray-500 w-[64px] text-center">{`${currentIndex + 1}/${total}`}</span>
 
             <button
               onClick={nextImage}
@@ -188,8 +204,8 @@ function FeaturedCard({
         )}
       </div>
 
-      {/* THUMBNAILS (reserved space) */}
-      <div className="h-[54px] flex items-center justify-center">
+      {/* THUMBS */}
+      <div className="h-[54px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         {total > 1 ? (
           <div className="w-full overflow-x-auto">
             <div className="flex gap-2 px-1 pb-1 justify-center">
@@ -197,19 +213,16 @@ function FeaturedCard({
                 <button
                   key={img.url}
                   type="button"
-                  onClick={() => setCurrentIndex(idx)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCurrentIndex(idx);
+                  }}
                   className={`shrink-0 rounded-lg border ${
                     idx === currentIndex ? "border-black" : "border-transparent"
                   } bg-white shadow-sm hover:shadow transition`}
                   title={`Image ${idx + 1}`}
                 >
-                  <Image
-                    src={img.url}
-                    alt={img.altText ?? product.name}
-                    width={44}
-                    height={44}
-                    className="rounded-lg object-contain p-1"
-                  />
+                  <Image src={img.url} alt={img.altText ?? product.name} width={44} height={44} className="rounded-lg object-contain p-1" />
                 </button>
               ))}
             </div>
@@ -219,27 +232,25 @@ function FeaturedCard({
         )}
       </div>
 
-      {/* DESCRIPTION (fixed min height) */}
+      {/* DESCRIPTION */}
       <div className="mt-3 min-h-[72px] flex items-start justify-center">
-        <p className="text-center text-sm text-gray-600 leading-relaxed line-clamp-3">
+        <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
           {description}
-          {(product.description ?? "").replace(/<[^>]*>/g, "").length > 110 ? "..." : ""}
         </p>
       </div>
 
-      {/* BOTTOM (pinned) */}
+      {/* BOTTOM */}
       <div className="mt-auto pt-4">
         <div className="w-full flex items-center justify-between">
-          <p className="text-base font-semibold text-gray-900">
-            {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
-          </p>
+          <p className="text-base font-semibold text-gray-900">{price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}</p>
 
           <button
-            onClick={() => handleShowModal(true, product.entityId)}
-            className="px-4 py-2 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition hover:cursor-pointer"
+            onClick={quickAdd}
+            disabled={adding}
+            className="px-4 py-2 rounded-xl bg-black hover:bg-blue-600 text-white shadow-sm hover:shadow-md transition hover:scale-[1.03] disabled:opacity-60 hover:cursor-pointer"
             type="button"
           >
-            View
+            {adding ? "Adding…" : "Add to Cart"}
           </button>
         </div>
       </div>

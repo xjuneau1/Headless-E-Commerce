@@ -4,8 +4,10 @@ import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
 import { useMemo, useState, useEffect } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
+import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import FilterBar from "./filterbar";
+import ProductViewerBanner from "./viewerbanner";
 
 type ProductsProp = StorefrontProduct[] | { data: StorefrontProduct[] };
 
@@ -40,16 +42,18 @@ export default function ProductViewer({
   products: ProductsProp;
   categories: CategoryNode[];
   featuredIds?: number[];
-  handleShowModal: (show: boolean, id: number) => void;
+  handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void; // ✅ add opts
 }) {
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
 
   const [filteredProducts, setFilteredProducts] = useState<StorefrontProduct[]>(productsArray);
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
-  // ✅ 6 per page (2 rows of 3 on desktop)
   const PAGE_SIZE = 6;
   const [page, setPage] = useState(0);
+
+  // Optional: prevent double clicks while quick-adding
+  const [adding, setAdding] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     setFilteredProducts(productsArray);
@@ -91,14 +95,37 @@ export default function ProductViewer({
   const pageStart = page * PAGE_SIZE;
   const visibleProducts = filteredProducts.slice(pageStart, pageStart + PAGE_SIZE);
 
+  const handleQuickAdd = async (e: React.MouseEvent, p: StorefrontProduct) => {
+    e.stopPropagation();
+
+    const productId = p.entityId;
+    try {
+      setAdding((prev) => ({ ...prev, [productId]: true }));
+
+      // ✅ simple quick add: 1 item, no variant
+      await addToCart({ productId, quantity: 1 });
+
+      // ✅ open modal on success screen
+      handleShowModal(true, productId, { startOnSuccess: true });
+    } catch (err) {
+      console.error("Quick add failed:", err);
+      // optional: toast
+    } finally {
+      setAdding((prev) => ({ ...prev, [productId]: false }));
+    }
+  };
+
   return (
     <div className="flex flex-col w-full h-full items-center">
+      <ProductViewerBanner total={productsArray.length} filtered={filteredProducts.length}/>
       <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg border border-black/5 bg-white overflow-hidden">
         <FilterBar showByCategory={showByCategory} categories={categories} />
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
+          
           {/* top controls */}
           <div className="flex items-center justify-between gap-4">
+            
             <div className="flex flex-col">
               <h2 className="text-xl font-semibold">Products</h2>
               <p className="text-sm text-gray-500">
@@ -106,13 +133,13 @@ export default function ProductViewer({
                 {Math.min(pageStart + PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length}
               </p>
             </div>
-
+            
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
-                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 disabled:hover:shadow-sm transition"
+                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
                 title="Previous"
               >
                 <FaArrowLeft />
@@ -126,16 +153,16 @@ export default function ProductViewer({
                 type="button"
                 onClick={() => setPage((p) => Math.min(maxPage, p + 1))}
                 disabled={page >= maxPage}
-                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 disabled:hover:shadow-sm transition"
+                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
                 title="Next"
               >
                 <FaArrowRight />
               </button>
             </div>
           </div>
-
-          {/* ✅ GRID: 3 per row on lg, 2 on sm, 1 on mobile */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          
+          {/* GRID: 3 per row on lg */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
             {filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
@@ -144,44 +171,37 @@ export default function ProductViewer({
               visibleProducts.map((p) => {
                 const productId = p.entityId;
 
-                const description = (p.description ?? "")
-                  .replace(/<[^>]*>/g, "")
-                  .slice(0, 110);
+                const rawDesc = (p.description ?? "").replace(/<[^>]*>/g, "");
+                const description = rawDesc.length > 110 ? rawDesc.slice(0, 110) + "…" : rawDesc;
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
-                const currentIndex = Math.min(
-                  currentIndices[productId] || 0,
-                  Math.max(totalImages - 1, 0)
-                );
+                const currentIndex = Math.min(currentIndices[productId] || 0, Math.max(totalImages - 1, 0));
                 const currentImg = images[currentIndex] ?? null;
+
                 const price = p.prices?.salePrice?.value ?? p.prices?.price?.value ?? null;
 
                 return (
                   <div
                     key={productId}
+                    onClick={() => handleShowModal(true, productId)}
                     className="
-                      group relative
-                      w-full
-                      rounded-2xl p-5
-                      border border-black/10
-                      bg-gradient-to-b from-white to-gray-50
-                      shadow-sm
-                      transition-all duration-200
-                      flex flex-col
-                      min-h-[620px]
+                      group relative w-full rounded-2xl p-5
+                      border border-black/10 bg-white shadow-sm
+                      transition hover:shadow-md hover:cursor-pointer
+                      flex flex-col min-h-[600px]
                     "
                   >
                     {/* HEADER (fixed height) */}
                     <div className="min-h-[52px] flex items-center justify-center">
-                      <h3 className="text-lg text-center font-semibold leading-snug line-clamp-2">
+                      <h3 className="text-lg text-center font-semibold leading-snug max-h-[3rem] overflow-hidden">
                         {p.name}
                       </h3>
                     </div>
 
                     {/* IMAGE (fixed frame) */}
                     <div className="mt-3 w-full flex justify-center">
-                      <div className="relative w-[220px] h-[220px] rounded-2xl bg-white border border-black/5 shadow-inner overflow-hidden">
+                      <div className="relative w-[220px] h-[220px] rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
                         {currentImg?.url ? (
                           <Image
                             fill
@@ -201,9 +221,12 @@ export default function ProductViewer({
                     {/* ARROWS / COUNTER */}
                     <div className="mt-3 h-[44px] flex items-center justify-center">
                       {totalImages > 1 ? (
-                        <div className="flex items-center">
+                        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => prevImage(productId, totalImages)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              prevImage(productId, totalImages);
+                            }}
                             className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
                             type="button"
                             title="Previous image"
@@ -216,7 +239,10 @@ export default function ProductViewer({
                           </span>
 
                           <button
-                            onClick={() => nextImage(productId, totalImages)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              nextImage(productId, totalImages);
+                            }}
                             className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
                             type="button"
                             title="Next image"
@@ -234,15 +260,16 @@ export default function ProductViewer({
                     {/* THUMBNAILS */}
                     <div className="h-[54px] flex items-center justify-center">
                       {totalImages > 1 ? (
-                        <div className="w-full overflow-x-auto">
+                        <div className="w-full overflow-x-auto" onClick={(e) => e.stopPropagation()}>
                           <div className="flex gap-2 px-1 pb-1 justify-center">
                             {images.map((img, idx) => (
                               <button
                                 key={img.url}
                                 type="button"
-                                onClick={() =>
-                                  setCurrentIndices((prev) => ({ ...prev, [productId]: idx }))
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
+                                }}
                                 className={`shrink-0 rounded-lg border ${
                                   idx === currentIndex ? "border-black" : "border-transparent"
                                 } bg-white shadow-sm hover:shadow transition`}
@@ -266,9 +293,8 @@ export default function ProductViewer({
 
                     {/* DESCRIPTION */}
                     <div className="mt-3 min-h-[72px] flex items-start justify-center">
-                      <p className="text-center text-sm text-gray-600 leading-relaxed line-clamp-3">
+                      <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
                         {description}
-                        {(p.description ?? "").replace(/<[^>]*>/g, "").length > 110 ? "..." : ""}
                       </p>
                     </div>
 
@@ -279,12 +305,15 @@ export default function ProductViewer({
                           {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
                         </p>
 
+                        {/* ✅ Quick add button (doesn't open modal) */}
                         <button
-                          onClick={() => handleShowModal(true, productId)}
-                          className="px-4 py-2 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition hover:cursor-pointer hover:scale-105 transition"
+                          onClick={(e) => handleQuickAdd(e, p)}
+                          disabled={!!adding[productId]}
+                          className="px-4 py-2 rounded-xl bg-black hover:bg-blue-600 text-white shadow-sm hover:shadow-md transition hover:scale-[1.03] disabled:opacity-60 hover:cursor-pointer"
                           type="button"
+                          title="Add 1 to cart"
                         >
-                          View
+                          {adding[productId] ? "Adding…" : "Add to Cart"}
                         </button>
                       </div>
                     </div>
