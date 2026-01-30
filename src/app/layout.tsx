@@ -6,7 +6,7 @@ import Footer from "./components/banner/footer";
 import TopBanner from "./components/banner/topbanner";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
-import { UserProvider } from "./components/login/UserContext";
+// import { UserProvider } from "./components/login/UserContext";
 
 export const metadata: Metadata = {
   title: "Atlantic Compressor",
@@ -17,31 +17,31 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let user: { email: string } | null = null;
 
-  try {
-    // cookies() is a synchronous function in the App Router
-    const cookieStore = await cookies();
-    const token = cookieStore.get("auth_token")?.value;
+  // try {
+  //   // cookies() is a synchronous function in the App Router
+  //   const cookieStore = await cookies();
+  //   const token = cookieStore.get("auth_token")?.value;
 
-    if (token) {
-      // verify JWT
-      user = jwt.verify(token, process.env.JWT_SECRET!) as { email: string };
-    }
-  } catch (err) {
-    console.error("JWT verification failed:", err);
-    user = null;
-  }
+  //   if (token) {
+  //     // verify JWT
+  //     user = jwt.verify(token, process.env.JWT_SECRET!) as { email: string };
+  //   }
+  // } catch (err) {
+  //   console.error("JWT verification failed:", err);
+  //   user = null;
+  // }
 
   return (
     <html lang="en">
       <body className="antialiased">
-        <UserProvider>
+        {/* <UserProvider> */}
           <div className="sticky top-0 z-50">
             <TopBanner />
             <Navbar />
           </div>
           {children}
           <Footer />
-        </UserProvider>
+        {/* </UserProvider> */}
       </body>
     </html>
   );
