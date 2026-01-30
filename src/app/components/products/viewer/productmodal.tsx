@@ -596,10 +596,6 @@ function GalleryPanel({
 
   return (
     <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
-      <div className="text-sm uppercase tracking-widest text-gray-500">
-        Product images
-      </div>
-
       <div className="mt-4 flex justify-center">
         <div className="relative w-full max-w-[520px] aspect-square rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
           {current ? (

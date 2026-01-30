@@ -90,7 +90,8 @@ export default function Navbar() {
           </div>
 
           {/* mobile dropdown */}
-          <div className="md:hidden flex justify-end">
+          <div className="md:hidden col-span-3 flex justify-end">
+
             <Dropdown user={user} />
           </div>
         </div>

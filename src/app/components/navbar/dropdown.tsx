@@ -27,7 +27,8 @@ export default function Dropdown({ user }: DropdownProps) {
   }, [])
 
   return (
-    <div className="relative p-2 bg-[#F5F7FA]" ref={dropdownRef}>     
+    <div className="relative flex items-center justify-end" ref={dropdownRef}>
+
       <div
         className="text-black text-2xl hover:cursor-pointer"
         onClick={handleShowMenu}
@@ -36,24 +37,39 @@ export default function Dropdown({ user }: DropdownProps) {
       </div>
 
       {showMenu && (
-        <div className="absolute right-0 mt-2 w-40 border border-gray-300 rounded bg-white shadow-lg z-50">
-          <ul className="flex flex-col gap-2 text-black p-3">
-            <li className="hover:underline">
-              <Link href="/">Home</Link>
-            </li>
-            <li className="hover:underline">
-              <Link href="/products">Products</Link>
-            </li>
-            <li className="hover:underline">
-              <Link href="/contLinkct">Contact Us</Link>
-            </li>
-            <li className="hover:underline">
-              <Link href="/login">Login</Link>
-            </li>
-            <li className="hover:underline">
-              <Link href="/cart">Cart</Link>
-            </li>
+        <div className="
+                absolute top-full right-0 mt-3
+                w-48
+                origin-top-right
+                rounded-xl
+                border border-black/10
+                bg-white  
+                shadow-xl
+                z-50
+              ">
+
+
+          <ul className="flex flex-col divide-y divide-black/10 text-sm font-semibold">
+            <Link href="/" className="px-4 py-3 hover:bg-black/5 transition">
+              Home
+            </Link>
+            <Link href="/products" className="px-4 py-3 hover:bg-black/5 transition">
+              Products
+            </Link>
+            <Link href="/cart" className="px-4 py-3 hover:bg-black/5 transition">
+              Cart
+            </Link>
+            {user ? (
+              <Link href="/dashboard" className="px-4 py-3 hover:bg-black/5 transition">
+                Dashboard
+              </Link>
+            ) : (
+              <Link href="/login" className="px-4 py-3 hover:bg-black/5 transition">
+                Login
+              </Link>
+            )}
           </ul>
+
         </div>
       )}
     </div>
