@@ -13,33 +13,46 @@ const CHANNEL_ID = Number(CHANNEL_ID_RAW);
 export const GRAPHQL_ENDPOINT = `https://store-${STORE_HASH}.mybigcommerce.com/graphql`;
 
 async function getAllowedCorsOrigins(): Promise<string[]> {
-  const hardcoded = [
-    "https://shop.atlanticcompressor.com",
-    "https://atlanticcompressor.com",
-    "https://atlanticcompressor.mybigcommerce.com",
-    "https://test-commerce-x6.mybigcommerce.com",
-  ];
+  // BigCommerce only allows up to 2 items
+  // We'll prefer: (1) current request origin, (2) your primary production domain
 
-  const vercelUrl = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : null;
+  const PRIMARY_PROD = "https://shop.atlanticcompressor.com";
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || null;
-
-  // ✅ Next.js App Router safe
-  let runtimeHost: string | null = null;
+  // 1) Try to derive origin from the incoming request host
+  // (works on Vercel + dev)
+  let runtimeOrigin: string | null = null;
   try {
-    const h = await nextHeaders();
-    const host = h.get("host");
-    if (host) runtimeHost = `https://${host}`;
-  } catch {}
+    const h = await (await import("next/headers")).headers();
+    const host = h.get("host"); // e.g. localhost:3000 or yourapp.vercel.app
+    if (host) {
+      const isLocal = host.startsWith("localhost");
+      const proto = isLocal ? "http" : "https";
+      runtimeOrigin = `${proto}://${host}`;
+    }
+  } catch {
+    // ignore
+  }
 
-  const all = [vercelUrl, baseUrl, runtimeHost, ...hardcoded].filter(
-    (x): x is string => !!x && x.startsWith("http")
-  );
+  // 2) If Vercel sets VERCEL_URL, use it
+  const vercelOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
 
-  return Array.from(new Set(all));
+  // Build candidates in priority order, then filter & dedupe
+  const candidates = [runtimeOrigin, vercelOrigin, PRIMARY_PROD]
+    .filter((x): x is string => !!x)
+    .map((x) => x.replace(/\/+$/, "")); // remove trailing slash
+
+  // Only allow http for localhost; https for everything else
+  const cleaned = candidates.filter((o) => {
+    if (o.startsWith("http://localhost")) return true;
+    return o.startsWith("https://");
+  });
+
+  const unique = Array.from(new Set(cleaned));
+
+  // Return ONLY first 2 (BigCommerce requirement)
+  return unique.slice(0, 2);
 }
+
 
 
 // --- Keep this name if your routes already use it ---
