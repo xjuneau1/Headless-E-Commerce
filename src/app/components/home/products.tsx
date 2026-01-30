@@ -81,11 +81,11 @@ export default function Products({
                   return (
                     <Link
                       key={p.entityId}
-                      href={p.path || "/products"}
+                      href={"/products"}
                       className="
-              group rounded-2xl border border-black/10 bg-white
-              p-5 shadow-sm hover:shadow-md transition
-            "
+                        group rounded-2xl border border-black/10 bg-white
+                        p-5 shadow-sm hover:shadow-md transition
+                      "
                     >
                       <div className="relative h-[220px] rounded-2xl bg-gray-50 border border-black/5 overflow-hidden">
                         {img ? (
