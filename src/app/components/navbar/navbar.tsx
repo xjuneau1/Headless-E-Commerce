@@ -4,7 +4,7 @@ import Dropdown from "./dropdown";
 import Link from "next/link";
 import LogoutButton from "../login/LogoutButton";
 import DashboardButton from "../dashboard/DashboardButton";
-// import { useAuth } from "../login/UserContext";
+import { useAuth } from "../login/UserContext";
 
 function NavLink({
   href,
@@ -29,12 +29,12 @@ function NavLink({
 }
 
 export default function Navbar() {
-  // const { user } = useAuth();
+  const { user } = useAuth();
 
-  // const displayName =
-  //   !user?.firstName || !user?.lastName
-  //     ? "Valued Customer"
-  //     : `${user.firstName} ${user.lastName}`;
+  const displayName =
+    !user?.firstName || !user?.lastName
+      ? "Valued Customer"
+      : `${user.firstName} ${user.lastName}`;
 
   return (
     <header className="w-full bg-white border-b border-black/10">
@@ -54,7 +54,7 @@ export default function Navbar() {
           </div>
 
           {/* right auth / login */}
-          {/* <div className="hidden md:flex items-center gap-3 justify-end">
+          <div className="hidden md:flex items-center gap-3 justify-end">
             {user ? (
               <>
                 <div className="hidden lg:flex items-center">
@@ -87,11 +87,11 @@ export default function Navbar() {
                 Login
               </Link>
             )}
-          </div> */}
+          </div>
 
           {/* mobile dropdown */}
           <div className="md:hidden flex justify-end">
-            <Dropdown />
+            <Dropdown user={user} />
           </div>
         </div>
       </div>
