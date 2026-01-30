@@ -5,10 +5,14 @@ import { headers as nextHeaders } from "next/headers";
 const STORE_HASH = process.env.BIGCOMMERCE_STORE_HASH!;
 const ADMIN_TOKEN = process.env.BIGCOMMERCE_ACCESS_TOKEN!;
 const JWT_SECRET = process.env.JWT_SECRET!;
-
-// IMPORTANT: must be a real numeric channel id
+const CLIENT_ID = process.env.BIGCOMMERCE_CLIENT_ID!;
 const CHANNEL_ID_RAW = process.env.BIGCOMMERCE_CHANNEL_ID;
 const CHANNEL_ID = Number(CHANNEL_ID_RAW);
+
+if (!CLIENT_ID) throw new Error("Missing BIGCOMMERCE_CLIENT_ID");
+if (!ADMIN_TOKEN) throw new Error("Missing BIGCOMMERCE_ACCESS_TOKEN");
+if (!STORE_HASH) throw new Error("Missing BIGCOMMERCE_STORE_HASH");
+if (!Number.isFinite(CHANNEL_ID)) throw new Error("Missing/invalid BIGCOMMERCE_CHANNEL_ID");
 
 export const GRAPHQL_ENDPOINT = `https://store-${STORE_HASH}.mybigcommerce.com/graphql`;
 
@@ -81,12 +85,18 @@ export async function createStorefrontToken(customerId?: number): Promise<string
   }
 
   const allowed_cors_origins = await getAllowedCorsOrigins();
-
+  console.log("BC storefront token env", {
+    hasClientId: !!process.env.BIGCOMMERCE_CLIENT_ID,
+    hasToken: !!process.env.BIGCOMMERCE_ACCESS_TOKEN,
+    storeHash: process.env.BIGCOMMERCE_STORE_HASH,
+    channelId: process.env.BIGCOMMERCE_CHANNEL_ID,
+  });
   const res = await fetch(
     `https://api.bigcommerce.com/stores/${STORE_HASH}/v3/storefront/api-token`,
     {
       method: "POST",
       headers: {
+        "X-Auth-Client": CLIENT_ID,
         "X-Auth-Token": ADMIN_TOKEN,
         "Content-Type": "application/json",
         Accept: "application/json",

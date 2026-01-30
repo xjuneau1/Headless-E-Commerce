@@ -180,7 +180,10 @@ export async function GET(req: Request) {
         }
       }
     `;
-
+    const r = await fetch(`https://api.bigcommerce.com/stores/${process.env.BIGCOMMERCE_STORE_HASH}/v3/channels`, {
+  headers: { "X-Auth-Token": `${process.env.BIGCOMMERCE_ACCESS_TOKEN}`, Accept: "application/json" },
+});
+console.log("CHANNELS", r.status, await r.json().catch(() => null));
     const json = await storefrontGraphQL(QUERY_BROWSE, {
       first: limit,
       after,
