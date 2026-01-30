@@ -4,7 +4,8 @@ export type StorefrontProduct = {
   entityId: number;
   name: string;
   path?: string;
-
+  view_count?: number
+  description: string
   defaultImage?: { url?: string | null; altText?: string | null } | null;
 
   prices?: {

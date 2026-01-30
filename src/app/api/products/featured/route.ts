@@ -17,7 +17,7 @@ export async function GET(req: Request) {
                 entityId
                 name
                 path
-
+                description
                 defaultImage { url(width: 640) altText }
 
                 images(first: 10) {

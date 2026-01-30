@@ -45,23 +45,34 @@ export default function ProductModal({
   const handleSelectChange = (optionEntityId: number, valueEntityId: number) => {
     setSelectedOptions((prev) => ({ ...prev, [optionEntityId]: valueEntityId }));
   };
-  // ✅ Build variant label for display
+
   function buildVariantLabel(
     optionGroups: { optionId: number; name: string; values: { valueId: number; label: string }[] }[],
     selectedOptions: Record<number, number>
   ) {
     const parts: string[] = [];
-
     for (const g of optionGroups) {
       const selectedValueId = selectedOptions[g.optionId];
       if (!selectedValueId) continue;
-
       const v = g.values.find((x) => x.valueId === selectedValueId);
       if (v) parts.push(`${g.name}: ${v.label}`);
     }
-
     return parts.join(" / ");
   }
+
+  // ✅ lock background scroll while modal is mounted
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
 
   // Reset selection when switching products
   useEffect(() => {
@@ -108,12 +119,10 @@ export default function ProductModal({
       setRelatedProducts([]);
       return;
     }
-
     const filtered = products.filter((p) => {
       const edges = p.categories?.edges ?? [];
       return edges.some((e) => e?.node?.entityId === primaryCategoryId);
     });
-
     setRelatedProducts(filtered.filter((p) => p.entityId !== currentProduct.entityId));
   }, [primaryCategoryId, products, currentProduct.entityId]);
 
@@ -138,7 +147,6 @@ export default function ProductModal({
         }
 
         if (!cancelled) setProductDetail(json?.product ?? null);
-        console.log("Fetched product detail:", json);
       } catch (err) {
         console.error("PRODUCT DETAIL FETCH ERROR:", err);
         if (!cancelled) setProductDetail(null);
@@ -175,10 +183,9 @@ export default function ProductModal({
       .filter((g: OptionGroup) => Number.isFinite(g.optionId) && !!g.name && g.values.length > 0);
   }, [productDetail]);
 
-
   const hasOptions = optionGroups.length > 0;
 
-  // ✅ Normalize variants: your API returns variants as an array, but we also support edges just in case
+  // ✅ Normalize variants: array or edges
   const variantList = useMemo<any[]>(() => {
     const v = productDetail?.variants;
     if (Array.isArray(v)) return v;
@@ -194,7 +201,6 @@ export default function ProductModal({
       .filter((g) => g.isRequired)
       .map((g) => g.optionId);
 
-    // ✅ require selected valueId to be > 0 (not just finite)
     const allRequiredSelected = requiredOptionIds.every((id) => {
       const v = Number(selectedOptions[id]);
       return Number.isFinite(v) && v > 0;
@@ -213,7 +219,6 @@ export default function ProductModal({
         const opt = oe?.node;
         const optionId = Number(opt?.entityId);
         const valueId = Number(opt?.values?.edges?.[0]?.node?.entityId);
-
         if (Number.isFinite(optionId) && Number.isFinite(valueId)) {
           vMap[optionId] = valueId;
         }
@@ -226,8 +231,6 @@ export default function ProductModal({
     return null;
   }, [variantList, optionGroups, selectedOptions]);
 
-
-  // ✅ Add-to-cart should require variant only when options exist
   const canAddToCart = useMemo(() => {
     if (!hasOptions) return true;
     return matchedVariantEntityId !== null;
@@ -235,10 +238,9 @@ export default function ProductModal({
 
   const handleAddToCart = async () => {
     if (!canAddToCart) return;
+
     const variantLabel = buildVariantLabel(optionGroups, selectedOptions);
     const variantKey = `${currentProduct.entityId}:${matchedVariantEntityId ?? 0}`;
-
-    // persist for cart UI
     localStorage.setItem(`variantLabel:${variantKey}`, variantLabel);
 
     await addToCart({
@@ -262,6 +264,7 @@ export default function ProductModal({
 
   const modalRef = useRef<HTMLDivElement>(null);
 
+  // ✅ close when clicking outside modal
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
@@ -279,190 +282,401 @@ export default function ProductModal({
   }, [productDetail, currentProduct]);
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overscroll-contain">
+      {/* overlay */}
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+
       <div
         ref={modalRef}
-        className="bg-white rounded-xl shadow-xl w-full max-w-4xl h-[80vh] relative flex flex-col overflow-hidden"
+        className="
+          relative w-full max-w-[92vw] h-[92vh]
+          rounded-2xl overflow-hidden
+          border border-white/10
+          bg-gradient-to-b from-white to-gray-50
+          shadow-2xl
+          flex flex-col
+          min-h-0
+        "
       >
+
+
         <AnimatePresence mode="wait">
           {step === "success" && (
             <motion.div
               key="success"
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white"
+              className="flex-1 flex flex-col min-h-0"
             >
-              <div
-                onClick={handleGoBack}
-                className="absolute top-1 left-1 px-2 mt-4 mx-4 font-semibold border-b hover:border-b-2 hover:cursor-pointer"
-              >
-                Go Back
+              <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
+                <button
+                  onClick={handleGoBack}
+                  type="button"
+                  className="px-3 py-2 rounded-xl border border-black/10 hover:border-black/60 bg-white shadow-sm hover:shadow transition hover:cursor-pointer transform transition-transform duration-300 hover:scale-103"
+                >
+                  ← Back to product
+                </button>
+
+                <button
+                  className="text-gray-600 text-2xl hover:text-gray-900 transition"
+                  onClick={handleCloseModal}
+                  type="button"
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
               </div>
 
-              <h2 className="text-2xl font-bold mb-4">Added to Cart</h2>
+              {/* ✅ only this area scrolls */}
+              <div className="flex-1 overflow-auto p-6">
+                <div className="max-w-2xl mx-auto text-center">
+                  <h2 className="text-3xl font-bold">Added to cart</h2>
+                  <p className="text-gray-600 mt-2">Your item was added successfully.</p>
 
-              <Link href="/cart" className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded">
-                Go to Cart
-              </Link>
-
-              {relatedProducts.length > 0 && (
-                <div className="mt-8 w-full px-8">
-                  <h3 className="text-xl font-semibold mb-4">You might also like</h3>
-                  <div className="flex flex-wrap gap-4">
-                    {relatedProducts.slice(0, 4).map((p) => (
-                      <div key={p.entityId} className="w-40 flex flex-col items-center">
-                        {p.defaultImage?.url ? (
-                          <Image
-                            src={p.defaultImage.url}
-                            alt={p.defaultImage.altText ?? p.name}
-                            width={150}
-                            height={150}
-                            className="rounded-lg object-contain hover:cursor-pointer"
-                            onClick={() => handleSelectNewProduct(p.entityId)}
-                          />
-                        ) : (
-                          <div className="w-40 h-40 bg-gray-200 flex items-center justify-center rounded-lg">
-                            No image
-                          </div>
-                        )}
-                        <span className="mt-2 text-center">{p.name}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <Link
+                    href="/cart"
+                    className="inline-flex items-center justify-center mt-6 px-6 py-3 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition transition hover:cursor-pointer transform transition-transform duration-300 hover:scale-103"
+                  >
+                    Go to Cart
+                  </Link>
                 </div>
-              )}
+
+                {relatedProducts.length > 0 && (
+                  <div className="mt-10">
+                    <h3 className="text-xl font-semibold mb-4">You might also like</h3>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                      {relatedProducts.slice(0, 4).map((p) => (
+                        <button
+                          key={p.entityId}
+                          type="button"
+                          onClick={() => handleSelectNewProduct(p.entityId)}
+                          className="
+                            group rounded-2xl p-4 text-left
+                            border border-black/10 bg-white
+                            shadow-sm hover:shadow-lg transition hover:cursor-pointer
+                          "
+                        >
+                          <div className="relative w-full aspect-square rounded-xl bg-gray-50 border border-black/5 overflow-hidden">
+                            {p.defaultImage?.url ? (
+                              <Image
+                                src={p.defaultImage.url}
+                                alt={p.defaultImage.altText ?? p.name}
+                                fill
+                                className="object-contain p-3"
+                                sizes="160px"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+                                No image
+                              </div>
+                            )}
+                          </div>
+
+
+                          <div className="mt-3 text-sm font-semibold leading-snug max-h-[2.6rem] overflow-hidden">
+                            {p.name}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </motion.div>
           )}
 
           {step === "product" && (
             <motion.div
               key="product"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="flex flex-col flex-1"
+              exit={{ opacity: 0, y: -12 }}
+              className="flex-1 flex flex-col min-h-0"
             >
-              <button
-                className="absolute top-4 right-4 text-gray-600 text-2xl hover:text-gray-800 cursor-pointer z-10"
-                onClick={handleCloseModal}
-                type="button"
-              >
-                &times;
-              </button>
+              {/* header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
+                <div className="min-w-0">
 
-              <div className="flex flex-col items-center justify-center md:flex-row flex-1 overflow-auto gap-6 p-4">
-                <div className="flex flex-col justify-center w-full h-full">
-                  <h2 className="text-2xl font-bold text-center mb-4 px-4">{currentProduct.name}</h2>
-
-                  <div className="w-full flex justify-center items-start">
-                    {imageUrl ? (
-                      <Image
-                        src={imageUrl}
-                        alt={currentProduct.defaultImage?.altText ?? currentProduct.name}
-                        width={300}
-                        height={300}
-                        className="max-w-full max-h-[50vh] rounded-lg object-contain"
-                      />
-                    ) : (
-                      <div className="w-64 h-64 bg-gray-200 flex items-center justify-center rounded-lg">
-                        No image
-                      </div>
-                    )}
-                  </div>
+                  <h2 className="text-xl md:text-2xl font-bold truncate">
+                    {currentProduct.name}
+                  </h2>
+                  <p className="text-sm text-gray-500">{detailLoading ? "Loading details..." : " "}</p>
                 </div>
 
-                <div className="w-full flex flex-col gap-4 p-2">
-                  {descriptionText ? (
-                    <p className="text-gray-700 leading-relaxed">{descriptionText}</p>
-                  ) : (
-                    <p className="text-gray-500 text-sm">
-                      {detailLoading ? "Loading description..." : "Description unavailable."}
-                    </p>
-                  )}
+                <button
+                  className="text-gray-600 text-2xl hover:text-gray-900 transition"
+                  onClick={handleCloseModal}
+                  type="button"
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
+              </div>
 
-                  <p className="text-xl font-semibold">
-                    {displayPrice !== null ? `$${displayPrice.toFixed(2)}` : "Price unavailable"}
-                  </p>
+              {/* ✅ only this area scrolls */}
+              <div className="flex-1 min-h-0 overflow-auto p-6 p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {/* LEFT: gallery */}
+                  <GalleryPanel
+                    imageUrl={imageUrl}
+                    galleryImages={galleryImages}
+                    productName={currentProduct.name}
+                    productAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
+                  />
 
-                  <div className="flex flex-col">
-                    <span className="block mb-1 font-semibold">Quantity:</span>
-                    <div className="flex items-center gap-2">
+                  {/* RIGHT: details */}
+                  <div className="flex flex-col gap-5">
+                    {/* description */}
+                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                      <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                        Description
+                      </h3>
+
+                      {descriptionText ? (
+                        <p className="text-gray-700 leading-relaxed mt-3 whitespace-pre-line">
+                          {descriptionText}
+                        </p>
+                      ) : (
+                        <p className="text-gray-500 text-sm mt-3">
+                          {detailLoading ? "Loading description..." : "Description unavailable."}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* price + qty */}
+                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <div className="text-sm uppercase tracking-widest text-gray-500">
+                            Price
+                          </div>
+                          <div className="text-2xl font-bold mt-1">
+                            {displayPrice !== null ? `$${displayPrice.toFixed(2)}` : "Price unavailable"}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end">
+                          <span className="text-sm uppercase tracking-widest text-gray-500">
+                            Quantity
+                          </span>
+                          <div className="mt-2 flex items-center gap-2">
+                            <button
+                              className="w-10 h-10 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow transition"
+                              onClick={() => handleQuantityChange(quantity - 1)}
+                              type="button"
+                            >
+                              −
+                            </button>
+                            <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
+                              {quantity}
+                            </div>
+                            <button
+                              className="w-10 h-10 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow transition"
+                              onClick={() => handleQuantityChange(quantity + 1)}
+                              type="button"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* options */}
+                    {hasOptions && (
+                      <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                        <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                          Options
+                        </h3>
+
+                        <div className="mt-4 grid grid-cols-1 gap-4">
+                          {optionGroups.map((group) => (
+                            <div key={group.optionId}>
+                              <label className="block mb-2 font-semibold">
+                                {group.name}
+                                {group.isRequired ? <span className="text-red-500"> *</span> : null}
+                              </label>
+
+                              <select
+                                className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+                                value={selectedOptions[group.optionId] ?? ""}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === "") {
+                                    setSelectedOptions((prev) => {
+                                      const copy = { ...prev };
+                                      delete copy[group.optionId];
+                                      return copy;
+                                    });
+                                    return;
+                                  }
+                                  handleSelectChange(group.optionId, Number(raw));
+                                }}
+                              >
+                                <option value="">Select {group.name}</option>
+                                {group.values.map((v) => (
+                                  <option key={v.valueId} value={v.valueId}>
+                                    {v.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-4 text-sm text-gray-500">
+                          {buildVariantLabel(optionGroups, selectedOptions) || "No options selected."}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CTA */}
+                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
                       <button
-                        className="px-4 py-2 border rounded hover:cursor-pointer"
-                        onClick={() => handleQuantityChange(quantity - 1)}
+                        disabled={!canAddToCart}
+                        onClick={handleAddToCart}
+                        className={`
+                          w-full px-4 py-3 rounded-xl font-semibold
+                          transition shadow-sm hover:cursor-pointer hover:bg-blue-600
+                          ${canAddToCart
+                            ? "bg-black text-white hover:shadow-md"
+                            : "bg-gray-300 text-gray-700 cursor-not-allowed"
+                          }
+                        `}
                         type="button"
                       >
-                        -
+                        {hasOptions && !canAddToCart ? "Select Options" : "Add to Cart"}
                       </button>
-                      <div className="px-4 py-2 border rounded">{quantity}</div>
-                      <button
-                        className="px-4 py-2 border rounded hover:cursor-pointer"
-                        onClick={() => handleQuantityChange(quantity + 1)}
-                        type="button"
-                      >
-                        +
-                      </button>
+
+                      <p className="text-xs text-gray-500 mt-3">
+                        Taxes & shipping calculated at checkout.
+                      </p>
                     </div>
                   </div>
-
-                  {/* ✅ Options (ID-based; supports reliable variant matching) */}
-                  {hasOptions &&
-                    optionGroups.map((group) => (
-                      <div key={group.optionId}>
-                        <label className="block mb-1 font-semibold">{group.name}:</label>
-                        <select
-                          className="w-full border rounded px-3 py-2 hover:cursor-pointer"
-                          value={selectedOptions[group.optionId] ?? ""}
-                          onChange={(e) => {
-                            const raw = e.target.value; // string
-                            if (raw === "") {
-                              setSelectedOptions((prev) => {
-                                const copy = { ...prev };
-                                delete copy[group.optionId]; // ✅ truly unselected
-                                return copy;
-                              });
-                              return;
-                            }
-                            handleSelectChange(group.optionId, Number(raw));
-                          }}
-
-                        >
-                          <option value="">Select {group.name}</option>
-                          {group.values.map((v) => (
-                            <option key={v.valueId} value={v.valueId}>
-                              {v.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
-
-                  <button
-                    disabled={!canAddToCart}
-                    onClick={handleAddToCart}
-                    className={`w-full mt-4 px-4 py-3 rounded text-white ${canAddToCart
-                      ? "bg-blue-600 hover:bg-blue-700 hover:cursor-pointer"
-                      : "bg-gray-400 cursor-not-allowed"
-                      }`}
-                    type="button"
-                  >
-                    {hasOptions && !canAddToCart ? "Select Options" : "Add to Cart"}
-                  </button>
-                  <div className="text-xs text-gray-500">
-                    matchedVariantEntityId: {String(matchedVariantEntityId)} | selections: {JSON.stringify(selectedOptions)}
-                  </div>
-                  {/* Optional: link to product page if you have it */}
-                  {currentProduct.path ? (
-                    <Link className="text-blue-600 underline text-sm" href={currentProduct.path}>
-                      View on site
-                    </Link>
-                  ) : null}
                 </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/** Image gallery with arrows + thumbs (no line-clamp) */
+function GalleryPanel({
+  imageUrl,
+  galleryImages,
+  productName,
+  productAlt,
+}: {
+  imageUrl: string | null;
+  galleryImages: string[];
+  productName: string;
+  productAlt: string;
+}) {
+  const images = useMemo(() => {
+    if (galleryImages?.length) return galleryImages;
+    return imageUrl ? [imageUrl] : [];
+  }, [galleryImages, imageUrl]);
+
+  const [idx, setIdx] = useState(0);
+  const total = images.length;
+
+  useEffect(() => setIdx(0), [productName]);
+
+  const next = () => total > 1 && setIdx((i) => (i + 1) % total);
+  const prev = () => total > 1 && setIdx((i) => (i - 1 + total) % total);
+
+  const current = images[idx] ?? null;
+
+  return (
+    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+      <div className="text-sm uppercase tracking-widest text-gray-500">
+        Product images
+      </div>
+
+      <div className="mt-4 flex justify-center">
+        <div className="relative w-full max-w-[520px] aspect-square rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
+          {current ? (
+            <Image
+              src={current}
+              alt={productAlt}
+              fill
+              className="object-contain p-4"
+              sizes="420px"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+              No image
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* arrows row (reserved) */}
+      <div className="mt-4 h-[44px] flex items-center justify-center">
+        {total > 1 ? (
+          <div className="flex items-center">
+            <button
+              onClick={prev}
+              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+              type="button"
+              title="Previous image"
+            >
+              <span className="text-lg">‹</span>
+            </button>
+
+            <span className="text-xs text-gray-500 w-[64px] text-center">
+              {idx + 1}/{total}
+            </span>
+
+            <button
+              onClick={next}
+              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+              type="button"
+              title="Next image"
+            >
+              <span className="text-lg">›</span>
+            </button>
+          </div>
+        ) : (
+          <div className="opacity-0 select-none">x</div>
+        )}
+      </div>
+
+      {/* thumbs (reserved) */}
+      <div className="h-[56px] flex items-center justify-center">
+        {total > 1 ? (
+          <div className="w-full overflow-x-auto">
+            <div className="flex gap-2 justify-center px-1 pb-1">
+              {images.map((u, i) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setIdx(i)}
+                  className={`shrink-0 rounded-lg border ${i === idx ? "border-black" : "border-transparent"
+                    } bg-white shadow-sm hover:shadow transition`}
+                  title={`Image ${i + 1}`}
+                >
+                  <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden bg-gray-50">
+                    <Image
+                      src={u}
+                      alt={productAlt}
+                      fill
+                      className="object-contain p-1"
+                      sizes="44px"
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="opacity-0 select-none">thumbs</div>
+        )}
       </div>
     </div>
   );

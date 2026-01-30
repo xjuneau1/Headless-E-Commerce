@@ -44,9 +44,6 @@ export default function ProductPageClient({
           handleCloseModal={handleCloseModal}
         />
       )}
-
-      {/* PopularProductsBanner also must be updated */}
-      {/* <PopularProductsBanner product={allProducts} handleShowModal={handleShowModal} /> */}
       <Featured handleShowModal={handleShowModal} featured={featured}/>
       <ProductViewer
         products={allProducts}

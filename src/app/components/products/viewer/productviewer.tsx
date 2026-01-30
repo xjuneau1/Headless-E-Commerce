@@ -26,18 +26,15 @@ function getImageUrls(p: StorefrontProduct): { url: string; alt?: string }[] {
     })
     .filter(Boolean) as { url: string; alt?: string }[];
 
-  // Fallback to defaultImage if images not present
   if (urls.length === 0 && p.defaultImage?.url) {
     return [{ url: p.defaultImage.url, alt: p.defaultImage.altText ?? undefined }];
   }
-
   return urls;
 }
 
 export default function ProductViewer({
   products,
   categories,
-  featuredIds = [],
   handleShowModal,
 }: {
   products: ProductsProp;
@@ -50,10 +47,20 @@ export default function ProductViewer({
   const [filteredProducts, setFilteredProducts] = useState<StorefrontProduct[]>(productsArray);
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
+  // ✅ 6 per page (2 rows of 3 on desktop)
+  const PAGE_SIZE = 6;
+  const [page, setPage] = useState(0);
+
   useEffect(() => {
     setFilteredProducts(productsArray);
-    setCurrentIndices({}); // reset carousel positions when product set changes
+    setCurrentIndices({});
+    setPage(0);
   }, [productsArray]);
+
+  useEffect(() => {
+    const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
+    setPage((p) => Math.min(p, maxPage));
+  }, [filteredProducts.length]);
 
   const nextImage = (productId: number, totalImages: number) => {
     setCurrentIndices((prev) => {
@@ -77,113 +84,240 @@ export default function ProductViewer({
       return edges.some((e) => e?.node?.entityId === categoryEntityId);
     });
     setFilteredProducts(filtered);
+    setPage(0);
   };
 
+  const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
+  const pageStart = page * PAGE_SIZE;
+  const visibleProducts = filteredProducts.slice(pageStart, pageStart + PAGE_SIZE);
+
   return (
-    <div className="flex flex-col w-full h-full border-t border-black">
-      
-      <div className="flex flex-col md:flex-row m-4 rounded-lg shadow-lg">
-        <FilterBar showByCategory={showByCategory} categories={categories}/>
-        <div className="flex flex-col justify-center w-full p-8 gap-8">
-          <div className="flex flex-wrap justify-center gap-8">
+    <div className="flex flex-col w-full h-full items-center">
+      <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg border border-black/5 bg-white overflow-hidden">
+        <FilterBar showByCategory={showByCategory} categories={categories} />
+
+        <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
+          {/* top controls */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <h2 className="text-xl font-semibold">Products</h2>
+              <p className="text-sm text-gray-500">
+                Showing {filteredProducts.length === 0 ? 0 : pageStart + 1}–
+                {Math.min(pageStart + PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0}
+                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 disabled:hover:shadow-sm transition"
+                title="Previous"
+              >
+                <FaArrowLeft />
+              </button>
+
+              <span className="text-sm text-gray-600 min-w-[80px] text-center">
+                Page {page + 1} / {maxPage + 1}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(maxPage, p + 1))}
+                disabled={page >= maxPage}
+                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 disabled:hover:shadow-sm transition"
+                title="Next"
+              >
+                <FaArrowRight />
+              </button>
+            </div>
+          </div>
+
+          {/* ✅ GRID: 3 per row on lg, 2 on sm, 1 on mobile */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProducts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center w-full border rounded-lg p-6 shadow-sm">
+              <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
               </div>
             ) : (
-              filteredProducts.map((p) => {
+              visibleProducts.map((p) => {
                 const productId = p.entityId;
+
+                const description = (p.description ?? "")
+                  .replace(/<[^>]*>/g, "")
+                  .slice(0, 110);
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
-                const currentIndex = Math.min(currentIndices[productId] || 0, Math.max(totalImages - 1, 0));
+                const currentIndex = Math.min(
+                  currentIndices[productId] || 0,
+                  Math.max(totalImages - 1, 0)
+                );
                 const currentImg = images[currentIndex] ?? null;
-                const categoryEdges = p.categories?.edges ?? [];
                 const price = p.prices?.salePrice?.value ?? p.prices?.price?.value ?? null;
-
-                // Keep your existing availability signal for now
-                const availabilityStatus = p.availabilityV2?.status ?? null;
 
                 return (
                   <div
-                    className="flex flex-col items-center justify-between w-full sm:w-[300px] md:w-[320px] lg:w-[350px] border rounded-lg p-6 shadow-sm"
                     key={productId}
+                    className="
+                      group relative
+                      w-full
+                      rounded-2xl p-5
+                      border border-black/10
+                      bg-gradient-to-b from-white to-gray-50
+                      shadow-sm
+                      transition-all duration-200
+                      flex flex-col
+                      min-h-[620px]
+                    "
                   >
-                    <h2 className="text-lg text-center font-semibold">{p.name}</h2>
-
-                    {currentImg?.url ? (
-                      <Image
-                        width={200}
-                        height={200}
-                        src={currentImg.url}
-                        alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
-                        className="mt-4 rounded-lg object-contain"
-                      />
-                    ) : (
-                      <div className="w-[200px] h-[200px] mt-4 rounded-lg bg-gray-200 flex items-center justify-center text-sm text-gray-500 overflow-hidden">
-                        No image
-                      </div>
-                    )}
-
-                    {/* Stock (unchanged)
-                    <div className="mt-4">
-                      {availabilityStatus ? (
-                        <span className="font-semibold">
-                          {availabilityStatus === "AVAILABLE" ? (
-                            <span className="text-green-600">Available</span>
-                          ) : (
-                            <span className="text-red-600">Unavailable</span>
-                          )}
-                        </span>
-                      ) : (
-                        <span className="text-gray-500 text-sm">Availability unknown</span>
-                      )}
-                    </div> */}
-
-                    {/* ✅ Image controls (enabled when multiple images exist) */}
-                    <div className="flex flex-row mt-3 items-center">
-                      <button
-                        onClick={() => prevImage(productId, totalImages)}
-                        className="m-2 p-2 text-sm text-black hover:cursor-pointer hover:scale-110 transition-transform disabled:opacity-40 disabled:hover:scale-100"
-                        disabled={totalImages <= 1}
-                        title={totalImages <= 1 ? "Single image" : "Previous image"}
-                        type="button"
-                      >
-                        <FaArrowLeft />
-                      </button>
-
-                      <span className="text-xs text-gray-500">
-                        {totalImages > 1 ? `${currentIndex + 1}/${totalImages}` : ""}
-                      </span>
-
-                      <button
-                        onClick={() => nextImage(productId, totalImages)}
-                        className="m-2 p-2 text-sm text-black hover:cursor-pointer hover:scale-110 transition-transform disabled:opacity-40 disabled:hover:scale-100"
-                        disabled={totalImages <= 1}
-                        title={totalImages <= 1 ? "Single image" : "Next image"}
-                        type="button"
-                      >
-                        <FaArrowRight />
-                      </button>
+                    {/* HEADER (fixed height) */}
+                    <div className="min-h-[52px] flex items-center justify-center">
+                      <h3 className="text-lg text-center font-semibold leading-snug line-clamp-2">
+                        {p.name}
+                      </h3>
                     </div>
 
-                    {/* Price */}
-                    <p className="mt-3 text-gray-600">
-                      {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
-                    </p>
+                    {/* IMAGE (fixed frame) */}
+                    <div className="mt-3 w-full flex justify-center">
+                      <div className="relative w-[220px] h-[220px] rounded-2xl bg-white border border-black/5 shadow-inner overflow-hidden">
+                        {currentImg?.url ? (
+                          <Image
+                            fill
+                            src={currentImg.url}
+                            alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
+                            className="object-contain p-3"
+                            sizes="220px"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gray-200 flex items-center justify-center text-sm text-gray-500">
+                            No image
+                          </div>
+                        )}
+                      </div>
+                    </div>
 
-                    <button
-                      onClick={() => handleShowModal(true, productId)}
-                      className="hover:cursor-pointer text-blue-600"
-                      type="button"
-                    >
-                      View Product
-                    </button>
+                    {/* ARROWS / COUNTER */}
+                    <div className="mt-3 h-[44px] flex items-center justify-center">
+                      {totalImages > 1 ? (
+                        <div className="flex items-center">
+                          <button
+                            onClick={() => prevImage(productId, totalImages)}
+                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+                            type="button"
+                            title="Previous image"
+                          >
+                            <FaArrowLeft />
+                          </button>
+
+                          <span className="text-xs text-gray-500 w-[64px] text-center">
+                            {`${currentIndex + 1}/${totalImages}`}
+                          </span>
+
+                          <button
+                            onClick={() => nextImage(productId, totalImages)}
+                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+                            type="button"
+                            title="Next image"
+                          >
+                            <FaArrowRight />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-full flex items-center justify-center opacity-0 select-none">
+                          <span className="text-xs w-[64px] text-center">0/0</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* THUMBNAILS */}
+                    <div className="h-[54px] flex items-center justify-center">
+                      {totalImages > 1 ? (
+                        <div className="w-full overflow-x-auto">
+                          <div className="flex gap-2 px-1 pb-1 justify-center">
+                            {images.map((img, idx) => (
+                              <button
+                                key={img.url}
+                                type="button"
+                                onClick={() =>
+                                  setCurrentIndices((prev) => ({ ...prev, [productId]: idx }))
+                                }
+                                className={`shrink-0 rounded-lg border ${
+                                  idx === currentIndex ? "border-black" : "border-transparent"
+                                } bg-white shadow-sm hover:shadow transition`}
+                                title={`Image ${idx + 1}`}
+                              >
+                                <Image
+                                  src={img.url}
+                                  alt={img.alt ?? p.defaultImage?.altText ?? p.name}
+                                  width={44}
+                                  height={44}
+                                  className="rounded-lg object-contain p-1"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="opacity-0 select-none">thumbnails</div>
+                      )}
+                    </div>
+
+                    {/* DESCRIPTION */}
+                    <div className="mt-3 min-h-[72px] flex items-start justify-center">
+                      <p className="text-center text-sm text-gray-600 leading-relaxed line-clamp-3">
+                        {description}
+                        {(p.description ?? "").replace(/<[^>]*>/g, "").length > 110 ? "..." : ""}
+                      </p>
+                    </div>
+
+                    {/* BOTTOM */}
+                    <div className="mt-auto pt-4">
+                      <div className="w-full flex items-center justify-between">
+                        <p className="text-base font-semibold text-gray-900">
+                          {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
+                        </p>
+
+                        <button
+                          onClick={() => handleShowModal(true, productId)}
+                          className="px-4 py-2 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition hover:cursor-pointer hover:scale-105 transition"
+                          type="button"
+                        >
+                          View
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 );
               })
             )}
           </div>
+
+          {/* bottom controls */}
+          {filteredProducts.length > PAGE_SIZE && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0}
+                className="px-4 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
+              >
+                Prev
+              </button>
+              <span className="text-sm text-gray-600">
+                Page {page + 1} / {maxPage + 1}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(maxPage, p + 1))}
+                disabled={page >= maxPage}
+                className="px-4 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

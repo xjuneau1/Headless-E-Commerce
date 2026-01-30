@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../lib/storefront";
 
 export async function GET(req: Request) {
+  let RESTdata = null;
   try {
     const { searchParams } = new URL(req.url);
 
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
                       entityId
                       name
                       path
+                      description
                       sku
                       plainTextDescription
                       addToCartUrl
@@ -86,7 +88,7 @@ export async function GET(req: Request) {
           ...(maxPrice ? { maxPrice: Number(maxPrice) } : {}),
         };
       }
-
+        
       const json = await storefrontGraphQL(QUERY_SEARCH, {
         filters,
         first: limit,
@@ -121,7 +123,7 @@ export async function GET(req: Request) {
                 entityId
                 name
                 path
-
+                description
                 options{
                   edges {
                     node {
@@ -194,7 +196,7 @@ export async function GET(req: Request) {
 
     const productsConn = json?.data?.site?.products;
     const products = (productsConn?.edges ?? []).map((e: any) => e.node);
-
+    
     return NextResponse.json(
       { products, pageInfo: productsConn?.pageInfo ?? null, mode: "browse" },
       { status: 200 }

@@ -17,7 +17,7 @@ export default function Navbar() {
       <nav className="hidden md:flex gap-8 font-semibold text-black">
         <Link href="/" className="hover:underline">Home</Link>
         <Link href="/products" className="hover:underline">Products</Link>
-        <Link href="/contact" className="hover:underline">Contact Us</Link>
+        {/* <Link href="/contact" className="hover:underline">Contact Us</Link> */}
         <Link href="/cart" className="hover:underline">Cart</Link>
       </nav>
 
