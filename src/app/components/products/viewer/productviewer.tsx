@@ -34,6 +34,29 @@ function getImageUrls(p: StorefrontProduct): { url: string; alt?: string }[] {
   return urls;
 }
 
+function getPrice(p: StorefrontProduct): number | null {
+  const v = p?.prices?.salePrice?.value ?? p?.prices?.price?.value ?? null;
+  return typeof v === "number" ? v : null;
+}
+
+function clamp(n: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function getRoundedStars(p: any): number {
+  const rs = p?.reviewSummary;
+  const count = Number(rs?.numberOfReviews ?? 0);
+  const sum = Number(rs?.summationOfRatings ?? 0);
+
+  if (!Number.isFinite(count) || count <= 0) return 0;
+  if (!Number.isFinite(sum) || sum <= 0) return 0;
+
+  const avg = sum / count;
+  if (!Number.isFinite(avg) || avg <= 0) return 0;
+
+  return clamp(Math.round(avg), 1, 5);
+}
+
 export default function ProductViewer({
   products,
   categories,
@@ -42,29 +65,89 @@ export default function ProductViewer({
   products: ProductsProp;
   categories: CategoryNode[];
   featuredIds?: number[];
-  handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void; // ✅ add opts
+  handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void;
 }) {
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
 
-  const [filteredProducts, setFilteredProducts] = useState<StorefrontProduct[]>(productsArray);
+  // ✅ filters
+  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
+  const [brandFilter, setBrandFilter] = useState<string[]>([]);
+  const [priceFilter, setPriceFilter] = useState<{ min: number | null; max: number | null }>({
+    min: null,
+    max: null,
+  });
+  const [ratingFilter, setRatingFilter] = useState<number | null>(null);
+  // ✅ image state
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
   const PAGE_SIZE = 6;
   const [page, setPage] = useState(0);
 
-  // Optional: prevent double clicks while quick-adding
   const [adding, setAdding] = useState<Record<number, boolean>>({});
 
+  // Reset page + indices when product list changes
   useEffect(() => {
-    setFilteredProducts(productsArray);
     setCurrentIndices({});
     setPage(0);
   }, [productsArray]);
 
+  // ✅ derive filtered products (category + brand + price)
+  const filteredProducts = useMemo(() => {
+    let list = productsArray;
+
+    // category
+    if (activeCategoryId != null) {
+      list = list.filter((p) => {
+        const edges = p.categories?.edges ?? [];
+        return edges.some((e) => e?.node?.entityId === activeCategoryId);
+      });
+    }
+
+    // brand
+    if (brandFilter.length > 0) {
+      list = list.filter((p: any) => {
+        const b = p?.brand?.name ?? null;
+        return b && brandFilter.includes(b);
+      });
+    }
+
+    // price
+    if (priceFilter.min != null || priceFilter.max != null) {
+      list = list.filter((p) => {
+        const price = getPrice(p);
+        if (price == null) return false;
+        if (priceFilter.min != null && price < priceFilter.min) return false;
+        if (priceFilter.max != null && price > priceFilter.max) return false;
+        return true;
+      });
+    }
+
+    if (ratingFilter != null) {
+      let threshold = ratingFilter;
+
+      let attempt = list.filter((p: any) => getRoundedStars(p) >= threshold);
+
+      while (threshold > 1 && attempt.length === 0) {
+        threshold -= 1;
+        attempt = list.filter((p: any) => getRoundedStars(p) >= threshold);
+      }
+
+      list = attempt;
+    }
+
+    return list;
+  }, [productsArray, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
+
+  // Keep page in range if filtered list shrinks
   useEffect(() => {
     const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
     setPage((p) => Math.min(p, maxPage));
   }, [filteredProducts.length]);
+
+  // Reset to page 0 when filters change
+  useEffect(() => {
+    setPage(0);
+  }, [activeCategoryId, brandFilter, priceFilter]);
 
   const nextImage = (productId: number, totalImages: number) => {
     setCurrentIndices((prev) => {
@@ -82,13 +165,8 @@ export default function ProductViewer({
     });
   };
 
-  const showByCategory = (categoryEntityId: number) => {
-    const filtered = productsArray.filter((p) => {
-      const edges = p.categories?.edges ?? [];
-      return edges.some((e) => e?.node?.entityId === categoryEntityId);
-    });
-    setFilteredProducts(filtered);
-    setPage(0);
+  const showByCategory = (categoryEntityId: number | null) => {
+    setActiveCategoryId(categoryEntityId);
   };
 
   const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
@@ -101,31 +179,32 @@ export default function ProductViewer({
     const productId = p.entityId;
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
-
-      // ✅ simple quick add: 1 item, no variant
       await addToCart({ productId, quantity: 1 });
-
-      // ✅ open modal on success screen
       handleShowModal(true, productId, { startOnSuccess: true });
     } catch (err) {
       console.error("Quick add failed:", err);
-      // optional: toast
     } finally {
       setAdding((prev) => ({ ...prev, [productId]: false }));
     }
   };
 
   return (
-    <div className="flex flex-col w-full h-full items-center">
-      <ProductViewerBanner total={productsArray.length} filtered={filteredProducts.length}/>
+    <div  className="flex flex-col w-full h-full items-center">
+      <ProductViewerBanner total={productsArray.length} filtered={filteredProducts.length} />
+
       <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg border border-black/5 bg-white overflow-hidden">
-        <FilterBar showByCategory={showByCategory} categories={categories} />
+        <FilterBar
+          categories={categories}
+          products={productsArray}              // ✅ pass normalized array
+          showByCategory={showByCategory}       // ✅ now supports null
+          onChangeBrands={setBrandFilter}
+          onChangePrice={setPriceFilter}
+          onChangeRating={setRatingFilter}
+        />
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
-          
           {/* top controls */}
           <div className="flex items-center justify-between gap-4">
-            
             <div className="flex flex-col">
               <h2 className="text-xl font-semibold">Products</h2>
               <p className="text-sm text-gray-500">
@@ -133,7 +212,7 @@ export default function ProductViewer({
                 {Math.min(pageStart + PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length}
               </p>
             </div>
-            
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -160,9 +239,9 @@ export default function ProductViewer({
               </button>
             </div>
           </div>
-          
-          {/* GRID: 3 per row on lg */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
+
+          {/* GRID */}
+          <div  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
             {filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
@@ -176,10 +255,13 @@ export default function ProductViewer({
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
-                const currentIndex = Math.min(currentIndices[productId] || 0, Math.max(totalImages - 1, 0));
+                const currentIndex = Math.min(
+                  currentIndices[productId] || 0,
+                  Math.max(totalImages - 1, 0)
+                );
                 const currentImg = images[currentIndex] ?? null;
 
-                const price = p.prices?.salePrice?.value ?? p.prices?.price?.value ?? null;
+                const price = getPrice(p);
 
                 return (
                   <div
@@ -192,14 +274,14 @@ export default function ProductViewer({
                       flex flex-col min-h-[600px]
                     "
                   >
-                    {/* HEADER (fixed height) */}
+                    {/* HEADER */}
                     <div className="min-h-[52px] flex items-center justify-center">
                       <h3 className="text-lg text-center font-semibold leading-snug max-h-[3rem] overflow-hidden">
                         {p.name}
                       </h3>
                     </div>
 
-                    {/* IMAGE (fixed frame) */}
+                    {/* IMAGE */}
                     <div className="mt-3 w-full flex justify-center">
                       <div className="relative w-[220px] h-[220px] rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
                         {currentImg?.url ? (
@@ -270,9 +352,8 @@ export default function ProductViewer({
                                   e.stopPropagation();
                                   setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
                                 }}
-                                className={`shrink-0 rounded-lg border ${
-                                  idx === currentIndex ? "border-black" : "border-transparent"
-                                } bg-white shadow-sm hover:shadow transition`}
+                                className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
+                                  } bg-white shadow-sm hover:shadow transition`}
                                 title={`Image ${idx + 1}`}
                               >
                                 <Image
@@ -305,7 +386,6 @@ export default function ProductViewer({
                           {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
                         </p>
 
-                        {/* ✅ Quick add button (doesn't open modal) */}
                         <button
                           onClick={(e) => handleQuickAdd(e, p)}
                           disabled={!!adding[productId]}

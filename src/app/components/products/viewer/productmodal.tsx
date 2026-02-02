@@ -332,17 +332,14 @@ export default function ProductModal({
             >
               {/* header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
-                <div className="min-w-0 pr-4">
-                  <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2">
+                <div className="min-w-0 pr-4 py-4">
+                  <h2 className="text-2xl md:text-4xl font-bold leading-tight tracking-tight line-clamp-2">
                     {currentProduct.name}
                   </h2>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {detailLoading ? "Loading details..." : "\u00A0"}
-                  </p>
                 </div>
 
                 <button
-                  className="text-gray-600 text-2xl hover:text-gray-900 transition"
+                  className="text-gray-600 text-2xl md:text-3xl hover:text-gray-900 transition hover:cursor-pointer"
                   onClick={handleCloseModal}
                   type="button"
                   aria-label="Close"

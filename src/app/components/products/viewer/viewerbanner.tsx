@@ -8,7 +8,7 @@ export default function ProductViewerBanner({
   filtered: number;
 }) {
   return (
-    <div id="products" className="w-full px-4 md:px-8 mt-8 mb-16">
+    <div className="w-full px-4 md:px-8 mt-8 mb-16">
       <div className="relative overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 md:p-8">
 
@@ -27,7 +27,7 @@ export default function ProductViewerBanner({
               all in one place.
             </p>
 
-            <p className="mt-3 text-sm text-gray-500">
+            <p id="products" className="mt-3 text-sm text-gray-500">
               Showing {filtered} of {total} products
             </p>
           </div>

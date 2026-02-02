@@ -6,7 +6,6 @@ import Featured from "../products/viewer/featured";
 import FeaturedBanner from "./viewer/featuredbanner";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
-import ProductViewerBanner from "./viewer/viewerbanner";
 
 type ShowModalOpts = { startOnSuccess?: boolean };
 

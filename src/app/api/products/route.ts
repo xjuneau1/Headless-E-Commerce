@@ -124,6 +124,19 @@ export async function GET(req: Request) {
                 name
                 path
                 description
+                reviewSummary {
+                  numberOfReviews
+                  summationOfRatings
+                }
+
+                brand {
+                  entityId
+                  name
+                  defaultImage { url(width: 640) }
+                  path
+                  
+                }
+                
                 options{
                   edges {
                     node {
@@ -199,7 +212,7 @@ console.log("CHANNELS", r.status, await r.json().catch(() => null));
 
     const productsConn = json?.data?.site?.products;
     const products = (productsConn?.edges ?? []).map((e: any) => e.node);
-    
+    console.log("Products GRAPHQL:", products)
     return NextResponse.json(
       { products, pageInfo: productsConn?.pageInfo ?? null, mode: "browse" },
       { status: 200 }

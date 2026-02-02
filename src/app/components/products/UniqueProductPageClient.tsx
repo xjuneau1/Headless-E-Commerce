@@ -148,41 +148,6 @@ const fallbackAlt = product.defaultImage?.altText ?? product.name;
                   </div>
                 </div>
               </div>
-
-              {/* CTA (remove shadows) */}
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
-                <button
-                  disabled={!purchase.canAddToCart}
-                  onClick={handleAdd}
-                  className={`
-                    w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
-                    ${
-                      purchase.canAddToCart
-                        ? "bg-black text-white hover:opacity-90"
-                        : "bg-gray-300 text-gray-700 cursor-not-allowed"
-                    }
-                  `}
-                  type="button"
-                >
-                  {purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
-                </button>
-
-                <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
-              </div>
-
-              {/* description (no border/shadow) */}
-              <div className="rounded-2xl bg-white p-5 border border-black/10">
-                <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
-
-                {product.description ? (
-                  <div className="text-gray-700 leading-relaxed mt-3 prose prose-sm max-w-none">
-                    {description}
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-sm mt-3">Description unavailable.</p>
-                )}
-              </div>
-
               {/* options (remove shadow) */}
               {purchase.hasOptions && (
                 <div className="rounded-2xl border border-black/10 bg-white p-5">
@@ -228,6 +193,42 @@ const fallbackAlt = product.defaultImage?.altText ?? product.name;
                   </div>
                 </div>
               )}
+              
+              {/* CTA (remove shadows) */}
+              <div className="rounded-2xl border border-black/10 bg-white p-5">
+                <button
+                  disabled={!purchase.canAddToCart}
+                  onClick={handleAdd}
+                  className={`
+                    w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
+                    ${
+                      purchase.canAddToCart
+                        ? "bg-black text-white hover:opacity-90"
+                        : "bg-gray-300 text-gray-700 cursor-not-allowed"
+                    }
+                  `}
+                  type="button"
+                >
+                  {purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
+                </button>
+
+                <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
+              </div>
+
+              {/* description (no border/shadow) */}
+              <div className="rounded-2xl bg-white p-5 border border-black/10">
+                <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
+
+                {product.description ? (
+                  <div className="text-gray-700 leading-relaxed mt-3 prose prose-sm max-w-none">
+                    {description}
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-sm mt-3">Description unavailable.</p>
+                )}
+              </div>
+
+              
 
               
             </div>
@@ -275,12 +276,10 @@ function SuccessModal({ onClose }: { onClose: () => void }) {
       {/* ✅ flatter success modal */}
       <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-white overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-black/10">
-          <div className="text-sm font-semibold text-gray-900">Added to cart</div>
-
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-900 text-2xl leading-none hover:cursor-pointer"
+            className="text-gray-500 hover:text-gray-900 text-2xl leading-none hover:cursor-pointer ml-auto"
             aria-label="Close"
           >
             &times;
@@ -299,13 +298,13 @@ function SuccessModal({ onClose }: { onClose: () => void }) {
               Go to Cart
             </Link>
 
-            <button
-              type="button"
+            <Link
+              href={'/products'}
               onClick={onClose}
               className="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
             >
               Continue Shopping
-            </button>
+            </Link>
           </div>
         </div>
       </div>
