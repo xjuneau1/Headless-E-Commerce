@@ -141,8 +141,8 @@ export default function CartDropdown({ count }: { count: number }) {
                 type="button"
                 onClick={() => setOpen((v) => !v)}
                 className={`
-                    px-3 py-2 rounded-xl text-sm font-semibold transition
-                    inline-flex items-center gap-2 hover:cursor-pointer
+                    px-3 py-2 rounded-xl text-md md:text-lg font-semibold transition
+                    inline-flex items-center gap-2 hover:cursor-pointer hover:bg-gray-100 transition duration-300 ease-in-out
                     ${count > 0 ? "" : "text-gray-800 hover:bg-black/5 hover:text-black"}
                 `}
                 aria-haspopup="dialog"

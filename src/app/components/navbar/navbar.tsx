@@ -37,9 +37,9 @@ function NavLink({
       href={href}
       className="
         px-3 py-2 rounded-xl
-        text-sm font-semibold text-gray-800
+        text-md md:text-lg font-semibold text-gray-800
         hover:bg-black/5 hover:text-black
-        transition
+        transition duration-300 ease-in-out
       "
     >
       {children}
