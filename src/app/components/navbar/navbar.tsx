@@ -4,20 +4,18 @@ import Dropdown from "./dropdown";
 import Link from "next/link";
 import LogoutButton from "../login/LogoutButton";
 import DashboardButton from "../dashboard/DashboardButton";
-import { useState, useEffect } from "react"
+import { useState, useEffect } from "react";
 import { useAuth } from "../login/UserContext";
 import { getCart } from "@/app/lib/cartClient";
 import { getCartCount } from "@/app/lib/cartCount";
-import { FaShoppingCart } from "react-icons/fa";
+import CartDropdown from "./cartdropdown";
+
 export function useCartBadgeCount() {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    // immediate from cache
     setCount(getCartCount());
-
-    // revalidate once
-    getCart().catch(() => { });
+    getCart().catch(() => {});
 
     const onUpdate = () => setCount(getCartCount());
     window.addEventListener("cart:updated", onUpdate);
@@ -52,6 +50,7 @@ function NavLink({
 export default function Navbar() {
   const { user } = useAuth();
   const count = useCartBadgeCount();
+
   const displayName =
     !user?.firstName || !user?.lastName
       ? "Valued Customer"
@@ -60,29 +59,17 @@ export default function Navbar() {
   return (
     <header className="w-full bg-white border-b border-black/10">
       <div className="mx-auto max-w-6xl px-4">
-        {/* ✅ 3-column layout: left spacer | centered nav | right auth */}
         <div className="grid grid-cols-3 items-center py-3">
-          {/* left spacer (keeps center nav truly centered) */}
           <div className="hidden md:block" />
 
-          {/* centered nav */}
           <div className="hidden md:flex justify-center">
-            <nav className="flex items-center gap-2 ">
+            <nav className="flex items-center gap-2">
               <NavLink href="/">Home</NavLink>
               <NavLink href="/products">Products</NavLink>
-              <NavLink href="/cart">
-                <div className="flex flex-row justify-center items-center">
-                  <div>Cart</div>
-                  <div className="flex relative item-center justify-center ml-2">
-                    <FaShoppingCart className="self-center"/>
-                    <div className="aboslute ml-1 mt-2">{count}</div>
-                  </div>
-                </div>
-              </NavLink>
+              <CartDropdown count={count} />
             </nav>
           </div>
 
-          {/* right auth / login */}
           <div className="hidden md:flex items-center gap-3 justify-end">
             {user ? (
               <>
@@ -118,9 +105,7 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* mobile dropdown */}
           <div className="md:hidden col-span-3 flex justify-end">
-
             <Dropdown user={user} />
           </div>
         </div>

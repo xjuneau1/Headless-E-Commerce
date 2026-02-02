@@ -20,6 +20,7 @@ export async function GET(req: Request) {
                 quantity
                 name
                 sku
+                path
                 productEntityId
                 variantEntityId
                 imageUrl
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
                 quantity
                 name
                 sku
+                path
                 productEntityId
                 variantEntityId
                 imageUrl
