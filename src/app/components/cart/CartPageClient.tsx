@@ -18,6 +18,7 @@ type UIItem = {
   variantLabel?: string;
   extendedSalePrice?: { value: number; currencyCode: string };
   extendedListPrice?: { value: number; currencyCode: string };
+  unitPrice: number
 };
 
 export default function CartPageClient() {
@@ -26,8 +27,9 @@ export default function CartPageClient() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [pendingRemovalItem, setPendingRemovalItem] = useState<UIItem | null>(null);
   const [previousQuantity, setPreviousQuantity] = useState<number | null>(null);
-  const router = useRouter();
+
   const timers = useRef<Record<string, any>>({});
+  const unitPriceByLineId = useRef<Record<string, number>>({});
 
   const patchQty = (prevCart: any, lineItemId: string, qty: number) => {
     const patch = (arr: any[]) =>
@@ -62,15 +64,29 @@ export default function CartPageClient() {
     const digital = cart?.lineItems?.digitalItems ?? [];
 
     const mapItem = (i: any): UIItem => {
+      const id = String(i.entityId);
+
       const productId = i.productEntityId ?? undefined;
       const variantId = i.variantEntityId ?? 0;
-
       const key = productId ? `${productId}:${variantId}` : null;
+
       const storedLabel =
         typeof window !== "undefined" && key ? localStorage.getItem(`variantLabel:${key}`) || "" : "";
 
+      // ✅ Prefer cached unit price (stable during optimistic qty changes)
+      const cachedUnit = unitPriceByLineId.current[id];
+
+      // fallback only if we don't have cache (first render edge case)
+      const qty = Math.max(1, Number(i.quantity) || 1);
+      const lineTotalRaw = i.extendedSalePrice?.value ?? i.extendedListPrice?.value ?? 0;
+      const lineTotal = Number(lineTotalRaw);
+      const computedUnit = Number.isFinite(lineTotal) ? lineTotal / qty : 0;
+
+      const unitPrice =
+        typeof cachedUnit === "number" && Number.isFinite(cachedUnit) ? cachedUnit : computedUnit;
+
       return {
-        id: String(i.entityId),
+        id,
         quantity: Number(i.quantity) || 0,
         name: String(i.name ?? ""),
         image_url: i.imageUrl ?? undefined,
@@ -82,26 +98,51 @@ export default function CartPageClient() {
         variantLabel: storedLabel,
         extendedSalePrice: i.extendedSalePrice ?? undefined,
         extendedListPrice: i.extendedListPrice ?? undefined,
+        unitPrice,
       };
     };
 
     return [...physical.map(mapItem), ...digital.map(mapItem)];
   }, [cart]);
 
-  const getItemPrice = (item: UIItem) => {
-    if (item.extendedSalePrice?.value != null) return Number(item.extendedSalePrice.value) || 0;
-    if (item.extendedListPrice?.value != null) return Number(item.extendedListPrice.value) || 0;
-    return 0;
+  const getUnitPrice = (item: UIItem) => Number(item.unitPrice) || 0;
+
+  const getLineTotal = (item: UIItem) => {
+    const unit = getUnitPrice(item);
+    const qty = Math.max(0, Number(item.quantity) || 0);
+    return unit * qty;
   };
 
-  // NOTE: if extended prices are already totals, you may want to remove "* item.quantity" below.
-  const totalPrice = allCartItems.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0);
+  const totalPrice = allCartItems.reduce((sum, item) => sum + getLineTotal(item), 0);
+  const seedUnitPrices = (cartObj: any) => {
+    const next: Record<string, number> = {};
+
+    const physical = cartObj?.lineItems?.physicalItems ?? [];
+    const digital = cartObj?.lineItems?.digitalItems ?? [];
+    const all = [...physical, ...digital];
+
+    for (const i of all) {
+      const id = String(i.entityId);
+      const qty = Math.max(1, Number(i.quantity) || 1);
+      const lineTotalRaw = i.extendedSalePrice?.value ?? i.extendedListPrice?.value ?? 0;
+      const lineTotal = Number(lineTotalRaw);
+
+      // extended*Price is a LINE TOTAL → unit = lineTotal / qty
+      const unit = Number.isFinite(lineTotal) ? lineTotal / qty : 0;
+      next[id] = unit;
+    }
+
+    unitPriceByLineId.current = next;
+  };
 
   const fetchCart = async () => {
     setLoading(true);
     try {
       const res = await getCart();
-      setCart((res as any)?.cart ?? null);
+      const nextCart = (res as any)?.cart ?? null;
+
+      if (nextCart) seedUnitPrices(nextCart); // ✅ seed from server truth
+      setCart(nextCart);
     } finally {
       setLoading(false);
     }
@@ -357,7 +398,7 @@ export default function CartPageClient() {
             {/* items */}
             <div className="lg:col-span-2 flex flex-col gap-4">
               {allCartItems.map((item) => {
-                const price = getItemPrice(item);
+                const unitPrice = getUnitPrice(item);
 
                 return (
                   <div
@@ -403,8 +444,10 @@ export default function CartPageClient() {
                         <div className="text-sm text-gray-600 mt-1">Variant SKU: {item.sku}</div>
                       ) : null}
 
-                      <div className="mt-2 text-gray-900 font-semibold">
-                        ${price.toFixed(2)}
+                      <div className="mt-2 flex items-baseline gap-3">
+                        <div className="text-gray-900 font-semibold">
+                          ${unitPrice.toFixed(2)}
+                        </div>
                       </div>
                     </div>
 
