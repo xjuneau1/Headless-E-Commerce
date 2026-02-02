@@ -154,14 +154,14 @@ export async function GET(req: Request) {
 
                 defaultImage { url(width: 640) }
                 images(first: 10) {
-                edges {
-                  node {
-                    url(width: 640)
-                    altText
-                    isDefault
+                  edges {
+                    node {
+                      url(width: 640)
+                      altText
+                      isDefault
+                    }
                   }
                 }
-              }
                 prices { price { value currencyCode } }
 
                 

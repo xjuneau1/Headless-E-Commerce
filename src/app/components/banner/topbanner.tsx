@@ -8,6 +8,14 @@ export default function TopBanner() {
       <div className="mx-auto max-w-6xl px-4">
         {/* top strip */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-2">
+          <div className="py-3">
+          <Link
+            href="/"
+            className="text-xl sm:text-2xl font-bold text-black tracking-tight hover:opacity-90 transition"
+          >
+            Atlantic Compressor
+          </Link>
+        </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5 text-sm">
             <a
               className="text-[#0F828C] hover:underline underline-offset-4"
@@ -29,14 +37,7 @@ export default function TopBanner() {
         </div>
 
         {/* brand row */}
-        <div className="py-3">
-          <Link
-            href="/"
-            className="text-xl sm:text-2xl font-bold text-black tracking-tight hover:opacity-90 transition"
-          >
-            Atlantic Compressor
-          </Link>
-        </div>
+        
       </div>
     </div>
   );

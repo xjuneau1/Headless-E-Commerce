@@ -4,8 +4,10 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { addToCart } from "@/app/lib/cartClient";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
+import { useProductPurchase } from "@/app/lib/useProductPurchase";
+import stripHtml from "@/app/lib/utils/stripHtml";
+import toProductUrl from "@/app/lib/utils/toProductUrl";
 
 type ProductModalProps = {
   products: StorefrontProduct[];
@@ -15,17 +17,50 @@ type ProductModalProps = {
   startOnSuccess?: boolean;
 };
 
-function stripHtml(input?: string | null) {
-  if (!input) return "";
-  return input.replace(/<[^>]*>/g, "");
-}
+type Img = { url: string; alt?: string };
 
-type OptionGroup = {
-  optionId: number;
-  name: string;
-  isRequired: boolean;
-  values: { valueId: number; label: string }[];
-};
+function getImageUrlsFromDetailOrProduct(
+  productDetail: any | null,
+  currentProduct: StorefrontProduct
+): Img[] {
+  // Prefer hydrated detail images (these are usually richer / full gallery)
+  const detailEdges = productDetail?.images?.edges ?? [];
+  const detailUrls: Img[] = detailEdges
+    .map((e: any) => {
+      const n = e?.node;
+      const url = n?.url ?? null;
+      if (!url) return null;
+      return { url, alt: n?.altText ?? undefined };
+    })
+    .filter(Boolean) as Img[];
+
+  if (detailUrls.length > 0) return detailUrls;
+
+  // Fallback to product list images if present
+  const listEdges = currentProduct?.images?.edges ?? [];
+  const listUrls: Img[] = listEdges
+    .map((e: any) => {
+      const n = e?.node;
+      const url = n?.url ?? null;
+      if (!url) return null;
+      return { url, alt: n?.altText ?? undefined };
+    })
+    .filter(Boolean) as Img[];
+
+  if (listUrls.length > 0) return listUrls;
+
+  // Final fallback: defaultImage
+  if (currentProduct?.defaultImage?.url) {
+    return [
+      {
+        url: currentProduct.defaultImage.url,
+        alt: currentProduct.defaultImage.altText ?? undefined,
+      },
+    ];
+  }
+
+  return [];
+}
 
 export default function ProductModal({
   products,
@@ -34,60 +69,64 @@ export default function ProductModal({
   setCurrentProduct,
   handleCloseModal,
 }: ProductModalProps) {
-  const [quantity, setQuantity] = useState(1);
   const [step, setStep] = useState<"product" | "success">("product");
 
-  // ✅ Hydrated detail payload from /api/products/[id]
+  // Hydrated detail payload from /api/products/[id]
   const [productDetail, setProductDetail] = useState<any | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // ✅ Store selections as IDs: optionEntityId -> valueEntityId
-  const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>({});
+  const purchase = useProductPurchase({
+    productId: currentProduct.entityId,
+    productDetail,
+  });
 
-  const handleSelectChange = (optionEntityId: number, valueEntityId: number) => {
-    setSelectedOptions((prev) => ({ ...prev, [optionEntityId]: valueEntityId }));
-  };
-
-  function buildVariantLabel(
-    optionGroups: { optionId: number; name: string; values: { valueId: number; label: string }[] }[],
-    selectedOptions: Record<number, number>
-  ) {
-    const parts: string[] = [];
-    for (const g of optionGroups) {
-      const selectedValueId = selectedOptions[g.optionId];
-      if (!selectedValueId) continue;
-      const v = g.values.find((x) => x.valueId === selectedValueId);
-      if (v) parts.push(`${g.name}: ${v.label}`);
-    }
-    return parts.join(" / ");
+  function lockScroll() {
+    const scrollY = window.scrollY;
+    document.body.dataset.scrollY = String(scrollY);
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
   }
 
-  // ✅ lock background scroll while modal is mounted
+  function unlockScroll() {
+    const scrollY = Number(document.body.dataset.scrollY || "0");
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.right = "";
+    document.body.style.width = "";
+    delete document.body.dataset.scrollY;
+    window.scrollTo(0, scrollY);
+  }
+
   useEffect(() => {
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-    };
+    lockScroll();
+    return () => unlockScroll();
   }, []);
 
-  // Reset selection when switching products
   useEffect(() => {
-    setSelectedOptions({});
-    setQuantity(1);
+    purchase.setSelectedOptions({});
+    purchase.setQuantity(1);
     setStep(startOnSuccess ? "success" : "product");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProduct.entityId, startOnSuccess]);
 
   const handleQuantityChange = (value: number) => {
-    setQuantity(Math.max(1, value));
+    purchase.setQuantity(Math.max(1, value));
   };
 
-  // Price (storefront shape) — uses detail if present, otherwise list
+  const currentLink = useMemo(() => {
+    const p: any = productDetail ?? currentProduct;
+    const path = p?.path ?? currentProduct?.path ?? null;
+    return {
+      href: `${toProductUrl(path)}?id=${currentProduct.entityId}`,
+      path,
+      entityId: currentProduct.entityId,
+    };
+  }, [productDetail, currentProduct]);
+
   const displayPrice = useMemo(() => {
     const p: any = productDetail ?? currentProduct;
     const sale = p?.prices?.salePrice?.value;
@@ -95,18 +134,13 @@ export default function ProductModal({
     return sale ?? base ?? null;
   }, [currentProduct, productDetail]);
 
-  // Images: prefer gallery images from detail; fallback to defaultImage from list
-  const galleryImages = useMemo(() => {
-    const edges = productDetail?.images?.edges ?? [];
-    return edges.map((e: any) => e?.node?.url).filter(Boolean) as string[];
-  }, [productDetail]);
+  // ✅ Full image list (viewer-like) based on detail first
+  const images = useMemo(
+    () => getImageUrlsFromDetailOrProduct(productDetail, currentProduct),
+    [productDetail, currentProduct]
+  );
 
-  const imageUrl = useMemo(() => {
-    if (galleryImages.length > 0) return galleryImages[0];
-    return currentProduct?.defaultImage?.url ?? null;
-  }, [galleryImages, currentProduct]);
-
-  // Category id for related products (storefront shape)
+  // ✅ Related products (unchanged)
   const primaryCategoryId = useMemo(() => {
     const edges = (productDetail?.categories?.edges ??
       currentProduct?.categories?.edges ??
@@ -128,7 +162,6 @@ export default function ProductModal({
     setRelatedProducts(filtered.filter((p) => p.entityId !== currentProduct.entityId));
   }, [primaryCategoryId, products, currentProduct.entityId]);
 
-  // ✅ Fetch product details when modal opens / product changes
   useEffect(() => {
     let cancelled = false;
 
@@ -139,7 +172,6 @@ export default function ProductModal({
           method: "GET",
           cache: "no-store",
         });
-
         const json = await res.json();
 
         if (!res.ok) {
@@ -163,110 +195,16 @@ export default function ProductModal({
     };
   }, [currentProduct.entityId]);
 
-  // ✅ Build option groups from detail payload (uses IDs)
-  const optionGroups = useMemo<OptionGroup[]>(() => {
-    const edges = productDetail?.options?.edges ?? [];
-
-    return edges
-      .map((e: any) => e?.node)
-      .filter(Boolean)
-      .map((opt: any) => ({
-        optionId: Number(opt.entityId),
-        name: String(opt.displayName ?? ""),
-        isRequired: !!opt.isRequired,
-        values: (opt.values?.edges ?? [])
-          .map((ve: any) => ve?.node)
-          .filter(Boolean)
-          .map((v: any) => ({
-            valueId: Number(v.entityId),
-            label: String(v.label ?? ""),
-          })),
-      }))
-      .filter((g: OptionGroup) => Number.isFinite(g.optionId) && !!g.name && g.values.length > 0);
-  }, [productDetail]);
-
-  const hasOptions = optionGroups.length > 0;
-
-  // ✅ Normalize variants: array or edges
-  const variantList = useMemo<any[]>(() => {
-    const v = productDetail?.variants;
-    if (Array.isArray(v)) return v;
-    if (v?.edges) return (v.edges ?? []).map((e: any) => e?.node).filter(Boolean);
-    return [];
-  }, [productDetail]);
-
-  // ✅ Find matched variantEntityId by optionId/valueId
-  const matchedVariantEntityId = useMemo<number | null>(() => {
-    if (!variantList.length) return null;
-
-    const requiredOptionIds = optionGroups
-      .filter((g) => g.isRequired)
-      .map((g) => g.optionId);
-
-    const allRequiredSelected = requiredOptionIds.every((id) => {
-      const v = Number(selectedOptions[id]);
-      return Number.isFinite(v) && v > 0;
-    });
-
-    if (!allRequiredSelected) return null;
-
-    for (const variant of variantList) {
-      const vId = Number(variant?.entityId);
-      if (!Number.isFinite(vId)) continue;
-
-      const vMap: Record<number, number> = {};
-      const vOptEdges = variant?.options?.edges ?? [];
-
-      for (const oe of vOptEdges) {
-        const opt = oe?.node;
-        const optionId = Number(opt?.entityId);
-        const valueId = Number(opt?.values?.edges?.[0]?.node?.entityId);
-        if (Number.isFinite(optionId) && Number.isFinite(valueId)) {
-          vMap[optionId] = valueId;
-        }
-      }
-
-      const matches = requiredOptionIds.every((oid) => vMap[oid] === Number(selectedOptions[oid]));
-      if (matches) return vId;
-    }
-
-    return null;
-  }, [variantList, optionGroups, selectedOptions]);
-
-  const canAddToCart = useMemo(() => {
-    if (!hasOptions) return true;
-    return matchedVariantEntityId !== null;
-  }, [hasOptions, matchedVariantEntityId]);
-
   const handleAddToCart = async () => {
-    if (!canAddToCart) return;
-
-    const variantLabel = buildVariantLabel(optionGroups, selectedOptions);
-    const variantKey = `${currentProduct.entityId}:${matchedVariantEntityId ?? 0}`;
-    localStorage.setItem(`variantLabel:${variantKey}`, variantLabel);
-
-    await addToCart({
-      productId: currentProduct.entityId,
-      quantity,
-      ...(matchedVariantEntityId ? { variantId: matchedVariantEntityId } : {}),
-    });
-
+    if (!purchase.canAddToCart) return;
+    await purchase.addToCart();
     setStep("success");
   };
 
   const handleGoBack = () => setStep("product");
 
-  const handleSelectNewProduct = (id: number) => {
-    const p = products.find((x) => x.entityId === id);
-    if (p) {
-      setStep("product");
-      setCurrentProduct(p);
-    }
-  };
-
   const modalRef = useRef<HTMLDivElement>(null);
 
-  // ✅ close when clicking outside modal
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
@@ -277,7 +215,6 @@ export default function ProductModal({
     return () => document.removeEventListener("click", handleClickOutside);
   }, [handleCloseModal]);
 
-  // Description: prefer detail.description if present
   const descriptionText = useMemo(() => {
     const desc = productDetail?.description ?? (currentProduct as any)?.description ?? null;
     return desc ? stripHtml(String(desc)) : "";
@@ -288,20 +225,18 @@ export default function ProductModal({
       {/* overlay */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
+      {/* ✅ flat shell */}
       <div
         ref={modalRef}
         className="
           relative w-full max-w-[92vw] h-[92vh]
           rounded-2xl overflow-hidden
-          border border-white/10
-          bg-gradient-to-b from-white to-gray-50
-          shadow-2xl
+          border border-black/10
+          bg-white
           flex flex-col
           min-h-0
         "
       >
-
-
         <AnimatePresence mode="wait">
           {step === "success" && (
             <motion.div
@@ -315,7 +250,7 @@ export default function ProductModal({
                 <button
                   onClick={handleGoBack}
                   type="button"
-                  className="px-3 py-2 rounded-xl border border-black/10 hover:border-black/60 bg-white shadow-sm hover:shadow transition hover:cursor-pointer transform transition-transform duration-300 hover:scale-103"
+                  className="px-3 py-2 rounded-xl border border-black/10 bg-white hover:bg-gray-50 transition hover:cursor-pointer"
                 >
                   ← Back to product
                 </button>
@@ -330,7 +265,6 @@ export default function ProductModal({
                 </button>
               </div>
 
-              {/* ✅ only this area scrolls */}
               <div className="flex-1 overflow-auto p-6">
                 <div className="max-w-2xl mx-auto text-center">
                   <h2 className="text-3xl font-bold">Added to cart</h2>
@@ -338,7 +272,7 @@ export default function ProductModal({
 
                   <Link
                     href="/cart"
-                    className="inline-flex items-center justify-center mt-6 px-6 py-3 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition transition hover:cursor-pointer transform transition-transform duration-300 hover:scale-103"
+                    className="inline-flex items-center justify-center mt-6 px-6 py-3 rounded-xl bg-black text-white transition hover:opacity-90"
                   >
                     Go to Cart
                   </Link>
@@ -350,23 +284,23 @@ export default function ProductModal({
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                       {relatedProducts.slice(0, 4).map((p) => (
-                        <button
+                        <Link
                           key={p.entityId}
-                          type="button"
-                          onClick={() => handleSelectNewProduct(p.entityId)}
+                          href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
+                          onClick={handleCloseModal}
                           className="
-                            group rounded-2xl p-4 text-left
-                            border border-black/10 bg-white
-                            shadow-sm hover:shadow-lg transition hover:cursor-pointer
+                            group rounded-2xl p-3 text-left
+                            bg-white transition hover:bg-gray-50
+                            focus:outline-none focus:ring-2 focus:ring-black/10
                           "
                         >
-                          <div className="relative w-full aspect-square rounded-xl bg-gray-50 border border-black/5 overflow-hidden">
+                          <div className="relative w-full aspect-square rounded-xl bg-gray-50 overflow-hidden">
                             {p.defaultImage?.url ? (
                               <Image
                                 src={p.defaultImage.url}
                                 alt={p.defaultImage.altText ?? p.name}
                                 fill
-                                className="object-contain p-3"
+                                className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
                                 sizes="160px"
                               />
                             ) : (
@@ -376,11 +310,10 @@ export default function ProductModal({
                             )}
                           </div>
 
-
-                          <div className="mt-3 text-sm font-semibold leading-snug max-h-[2.6rem] overflow-hidden">
+                          <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
                             {p.name}
                           </div>
-                        </button>
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -399,12 +332,13 @@ export default function ProductModal({
             >
               {/* header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
-                <div className="min-w-0">
-
-                  <h2 className="text-xl md:text-2xl font-bold truncate">
+                <div className="min-w-0 pr-4">
+                  <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2">
                     {currentProduct.name}
                   </h2>
-                  <p className="text-sm text-gray-500">{detailLoading ? "Loading details..." : " "}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {detailLoading ? "Loading details..." : "\u00A0"}
+                  </p>
                 </div>
 
                 <button
@@ -417,21 +351,20 @@ export default function ProductModal({
                 </button>
               </div>
 
-              {/* ✅ only this area scrolls */}
-              <div className="flex-1 min-h-0 overflow-auto p-6 p-6">
+              {/* scroll area */}
+              <div className="flex-1 min-h-0 overflow-auto p-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* LEFT: gallery */}
-                  <GalleryPanel
-                    imageUrl={imageUrl}
-                    galleryImages={galleryImages}
+                  {/* ✅ LEFT: viewer-like gallery */}
+                  <GalleryPanelFlat
+                    images={images}
                     productName={currentProduct.name}
-                    productAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
+                    fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
                   />
 
-                  {/* RIGHT: details */}
-                  <div className="flex flex-col gap-5">
+                  {/* RIGHT: keep your current right side exactly (except shadows removed) */}
+                  <div className="flex flex-col justify-center gap-5">
                     {/* description */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                    <div className="rounded-2xl border border-black/10 bg-white p-5">
                       <h3 className="text-sm uppercase tracking-widest text-gray-500">
                         Description
                       </h3>
@@ -448,7 +381,7 @@ export default function ProductModal({
                     </div>
 
                     {/* price + qty */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                    <div className="rounded-2xl border border-black/10 bg-white p-5">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <div className="text-sm uppercase tracking-widest text-gray-500">
@@ -465,18 +398,18 @@ export default function ProductModal({
                           </span>
                           <div className="mt-2 flex items-center gap-2">
                             <button
-                              className="w-10 h-10 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow transition"
-                              onClick={() => handleQuantityChange(quantity - 1)}
+                              className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
+                              onClick={() => handleQuantityChange(purchase.quantity - 1)}
                               type="button"
                             >
                               −
                             </button>
                             <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
-                              {quantity}
+                              {purchase.quantity}
                             </div>
                             <button
-                              className="w-10 h-10 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow transition"
-                              onClick={() => handleQuantityChange(quantity + 1)}
+                              className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
+                              onClick={() => handleQuantityChange(purchase.quantity + 1)}
                               type="button"
                             >
                               +
@@ -487,14 +420,14 @@ export default function ProductModal({
                     </div>
 
                     {/* options */}
-                    {hasOptions && (
-                      <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                    {purchase.hasOptions && (
+                      <div className="rounded-2xl border border-black/10 bg-white p-5">
                         <h3 className="text-sm uppercase tracking-widest text-gray-500">
                           Options
                         </h3>
 
                         <div className="mt-4 grid grid-cols-1 gap-4">
-                          {optionGroups.map((group) => (
+                          {purchase.optionGroups.map((group: any) => (
                             <div key={group.optionId}>
                               <label className="block mb-2 font-semibold">
                                 {group.name}
@@ -502,23 +435,23 @@ export default function ProductModal({
                               </label>
 
                               <select
-                                className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-black/10"
-                                value={selectedOptions[group.optionId] ?? ""}
+                                className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10"
+                                value={purchase.selectedOptions[group.optionId] ?? ""}
                                 onChange={(e) => {
                                   const raw = e.target.value;
                                   if (raw === "") {
-                                    setSelectedOptions((prev) => {
+                                    purchase.setSelectedOptions((prev: any) => {
                                       const copy = { ...prev };
                                       delete copy[group.optionId];
                                       return copy;
                                     });
                                     return;
                                   }
-                                  handleSelectChange(group.optionId, Number(raw));
+                                  purchase.handleSelectChange(group.optionId, Number(raw));
                                 }}
                               >
                                 <option value="">Select {group.name}</option>
-                                {group.values.map((v) => (
+                                {group.values.map((v: any) => (
                                   <option key={v.valueId} value={v.valueId}>
                                     {v.label}
                                   </option>
@@ -529,32 +462,44 @@ export default function ProductModal({
                         </div>
 
                         <div className="mt-4 text-sm text-gray-500">
-                          {buildVariantLabel(optionGroups, selectedOptions) || "No options selected."}
+                          {purchase.buildVariantLabel() || "No options selected."}
                         </div>
                       </div>
                     )}
 
                     {/* CTA */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+                    <div className="rounded-2xl border border-black/10 bg-white p-5">
                       <button
-                        disabled={!canAddToCart}
+                        disabled={!purchase.canAddToCart}
                         onClick={handleAddToCart}
                         className={`
-                          w-full px-4 py-3 rounded-xl font-semibold
-                          transition shadow-sm hover:cursor-pointer hover:bg-blue-600
-                          ${canAddToCart
-                            ? "bg-black text-white hover:shadow-md"
+                          w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
+                          ${purchase.canAddToCart
+                            ? "bg-black text-white hover:opacity-90"
                             : "bg-gray-300 text-gray-700 cursor-not-allowed"
                           }
                         `}
                         type="button"
                       >
-                        {hasOptions && !canAddToCart ? "Select Options" : "Add to Cart"}
+                        {purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
                       </button>
 
                       <p className="text-xs text-gray-500 mt-3">
                         Taxes & shipping calculated at checkout.
                       </p>
+                    </div>
+
+                    {/* View Product Page */}
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-black/10 bg-white p-5">
+                      <Link
+                        href={`${toProductUrl(currentProduct.path)}?id=${currentProduct.entityId}`}
+                        className="
+                          text-center text-white w-full px-4 py-3 rounded-xl font-semibold
+                          transition bg-gray-400 hover:opacity-90
+                        "
+                      >
+                        View Product Page
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -567,44 +512,41 @@ export default function ProductModal({
   );
 }
 
-/** Image gallery with arrows + thumbs (no line-clamp) */
-function GalleryPanel({
-  imageUrl,
-  galleryImages,
+/**
+ * ✅ Flat, viewer-like gallery: arrows + counter + thumbs
+ * Uses `images` (detail first) so users can see all product images.
+ */
+function GalleryPanelFlat({
+  images,
   productName,
-  productAlt,
+  fallbackAlt,
 }: {
-  imageUrl: string | null;
-  galleryImages: string[];
+  images: Img[];
   productName: string;
-  productAlt: string;
+  fallbackAlt: string;
 }) {
-  const images = useMemo(() => {
-    if (galleryImages?.length) return galleryImages;
-    return imageUrl ? [imageUrl] : [];
-  }, [galleryImages, imageUrl]);
-
   const [idx, setIdx] = useState(0);
   const total = images.length;
 
   useEffect(() => setIdx(0), [productName]);
 
+  const current = images[idx] ?? null;
+
   const next = () => total > 1 && setIdx((i) => (i + 1) % total);
   const prev = () => total > 1 && setIdx((i) => (i - 1 + total) % total);
 
-  const current = images[idx] ?? null;
-
   return (
-    <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
-      <div className="mt-4 flex justify-center">
-        <div className="relative w-full max-w-[520px] aspect-square rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
-          {current ? (
+    <div className="rounded-2xl bg-transparent">
+      {/* main image */}
+      <div className="flex justify-center">
+        <div className="relative w-full max-w-[520px] aspect-square rounded-2xl bg-gray-50 overflow-hidden">
+          {current?.url ? (
             <Image
-              src={current}
-              alt={productAlt}
+              src={current.url}
+              alt={current.alt ?? fallbackAlt}
               fill
-              className="object-contain p-4"
-              sizes="420px"
+              className="object-contain p-6"
+              sizes="520px"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
@@ -614,13 +556,13 @@ function GalleryPanel({
         </div>
       </div>
 
-      {/* arrows row (reserved) */}
+      {/* arrows / counter */}
       <div className="mt-4 h-[44px] flex items-center justify-center">
         {total > 1 ? (
           <div className="flex items-center">
             <button
               onClick={prev}
-              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105"
               type="button"
               title="Previous image"
             >
@@ -633,7 +575,7 @@ function GalleryPanel({
 
             <button
               onClick={next}
-              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105"
               type="button"
               title="Next image"
             >
@@ -645,27 +587,30 @@ function GalleryPanel({
         )}
       </div>
 
-      {/* thumbs (reserved) */}
-      <div className="h-[56px] flex items-center justify-center">
+      {/* thumbnails */}
+      <div className="h-[60px] flex items-center justify-center">
         {total > 1 ? (
           <div className="w-full overflow-x-auto">
             <div className="flex gap-2 justify-center px-1 pb-1">
-              {images.map((u, i) => (
+              {images.map((img, i) => (
                 <button
-                  key={u}
+                  key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg border ${i === idx ? "border-black" : "border-transparent"
-                    } bg-white shadow-sm hover:shadow transition`}
+                  className={`shrink-0 rounded-lg transition ${
+                    i === idx
+                      ? "ring-2 ring-black/30"
+                      : "ring-1 ring-black/10 hover:ring-black/20"
+                  } bg-white`}
                   title={`Image ${i + 1}`}
                 >
-                  <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden bg-gray-50">
+                  <div className="relative w-[52px] h-[52px] rounded-lg overflow-hidden bg-gray-50">
                     <Image
-                      src={u}
-                      alt={productAlt}
+                      src={img.url}
+                      alt={img.alt ?? fallbackAlt}
                       fill
                       className="object-contain p-1"
-                      sizes="44px"
+                      sizes="52px"
                     />
                   </div>
                 </button>

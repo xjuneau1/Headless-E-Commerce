@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { StorefrontProduct } from "@/interfaces/StorefrontProduct";
+import toProductUrl from "@/app/lib/utils/toProductUrl";
 
 type Product = {
   entityId: number;
@@ -69,25 +70,17 @@ export default function Products({
                   const img = p.defaultImage?.url ?? null;
 
                   const priceVal =
-                    p.prices?.salePrice?.value ??
                     p.prices?.price?.value ??
                     null;
-
                   const currency =
-                    p.prices?.salePrice?.currencyCode ??
                     p.prices?.price?.currencyCode ??
                     "USD";
 
                   return (
                     <Link
                       key={p.entityId}
-                      href="/products"
-                      className="
-                        group block
-                        rounded-2xl border border-black/10 bg-white
-                        p-5 shadow-sm hover:shadow-md
-                        transition hover:-translate-y-[2px]
-                      "
+                      href={`${toProductUrl(p.path)}?id=${p.entityId}`}
+                      className="group block rounded-2xl border border-black/10 bg-white p-5 shadow-sm hover:shadow-md transition hover:-translate-y-[2px]"
                     >
 
                       <div className="relative h-[220px] rounded-2xl bg-gray-50 border border-black/5 overflow-hidden">
@@ -121,9 +114,9 @@ export default function Products({
                               : "Price unavailable"}
                           </div>
 
-                          <div className="text-sm text-gray-600 group-hover:text-black transition">
+                          <span className="text-sm text-gray-600 group-hover:text-black transition">
                             View →
-                          </div>
+                          </span>
                         </div>
                       </div>
                     </Link>

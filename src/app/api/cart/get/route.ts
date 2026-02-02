@@ -46,7 +46,7 @@ export async function GET(req: Request) {
 
     const json = await storefrontGraphQL(query, { cartId });
     const cart = json?.data?.site?.cart ?? null;
-    console.log("FETCH CART RESULT:", JSON.stringify(cart, null, 2));
+    
     return NextResponse.json({ cart }, { status: 200 });
   } catch (err) {
     console.error("GET CART ERROR:", err);

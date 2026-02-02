@@ -1,4 +1,5 @@
 // app/lib/cartClient.ts
+import { computeCartCount, setCartCount } from "./cartCount";
 export async function addToCart({
   productId,
   quantity = 1,
@@ -66,13 +67,16 @@ export async function addToCart({
   if (returnedCartId) {
     window.localStorage.setItem("cartId", returnedCartId);
   }
-
+  await getCart()
   return json;
 }
 
 export async function getCart() {
   const cartId = typeof window !== "undefined" ? window.localStorage.getItem("cartId") : null;
-  if (!cartId) return null;
+  if (!cartId) {
+    setCartCount(0);
+    return null;
+  }
 
   const res = await fetch(`/api/cart/get?cartId=${encodeURIComponent(cartId)}`, {
     method: "GET",
@@ -82,9 +86,11 @@ export async function getCart() {
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     console.error("getCart failed:", json);
+    setCartCount(0);
     return null;
   }
 
-  // expects { cart: ... }
+  const cart = json?.cart ?? null;
+  setCartCount(computeCartCount(cart));
   return json as { cart: any | null };
 }
