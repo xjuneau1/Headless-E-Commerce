@@ -283,10 +283,10 @@ export default function FilterBar({
       </div>
 
       {/* Rating */}
-      <div className="flex flex-col gap-3">
+      {/* <div className="flex flex-col gap-3">
         <SectionTitle title="Rating" showRemove={isRatingApplied} onRemove={clearRating} />
         <StarPicker value={minStars} onChange={setMinStars} />
-      </div>
+      </div> */}
 
       {/* Brand */}
       <div className="flex flex-col gap-3">

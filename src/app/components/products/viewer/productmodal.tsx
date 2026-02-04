@@ -69,7 +69,8 @@ export default function ProductModal({
   setCurrentProduct,
   handleCloseModal,
 }: ProductModalProps) {
-  const [step, setStep] = useState<"product" | "success">("product");
+  const [adding, setAdding] = useState(false);
+  const [addedFlash, setAddedFlash] = useState(false);
 
   // Hydrated detail payload from /api/products/[id]
   const [productDetail, setProductDetail] = useState<any | null>(null);
@@ -109,9 +110,10 @@ export default function ProductModal({
   useEffect(() => {
     purchase.setSelectedOptions({});
     purchase.setQuantity(1);
-    setStep(startOnSuccess ? "success" : "product");
+    setAddedFlash(false);
+    setAdding(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentProduct.entityId, startOnSuccess]);
+  }, [currentProduct.entityId]);
 
   const handleQuantityChange = (value: number) => {
     purchase.setQuantity(Math.max(1, value));
@@ -196,12 +198,29 @@ export default function ProductModal({
   }, [currentProduct.entityId]);
 
   const handleAddToCart = async () => {
-    if (!purchase.canAddToCart) return;
-    await purchase.addToCart();
-    setStep("success");
+    if (!purchase.canAddToCart || adding) return;
+
+    try {
+      setAdding(true);
+      await purchase.addToCart();
+
+      // ✅ quick UI feedback (no separate success screen)
+      setAddedFlash(true);
+
+      // ✅ close the product modal, then open navbar cart dropdown
+      window.setTimeout(() => {
+        handleCloseModal();
+
+        // wait a tick so navbar/cart listener is definitely active after modal unmount
+        window.setTimeout(() => {
+          window.dispatchEvent(new Event("cart:open"));
+        }, 50);
+      }, 450);
+    } finally {
+      setAdding(false);
+    }
   };
 
-  const handleGoBack = () => setStep("product");
 
   const modalRef = useRef<HTMLDivElement>(null);
 
@@ -220,290 +239,259 @@ export default function ProductModal({
     return desc ? stripHtml(String(desc)) : "";
   }, [productDetail, currentProduct]);
 
+  const isAddToCartState =
+    purchase.canAddToCart && !adding && !addedFlash;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overscroll-contain">
       {/* overlay */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
-      {/* ✅ flat shell */}
+      {/* shell */}
       <div
         ref={modalRef}
         className="
-          relative w-full max-w-[92vw] h-[92vh]
-          rounded-2xl overflow-hidden
-          border border-black/10
-          bg-white
-          flex flex-col
-          min-h-0
-        "
+        relative w-full max-w-[92vw] h-[92vh]
+        rounded-2xl overflow-hidden
+        border border-black/10
+        bg-white
+        flex flex-col
+        min-h-0
+      "
       >
-        <AnimatePresence mode="wait">
-          {step === "success" && (
-            <motion.div
-              key="success"
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex-1 flex flex-col min-h-0"
+        {/* keep the product transition only */}
+        <motion.div
+          key={currentProduct.entityId}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          className="flex-1 flex flex-col min-h-0"
+        >
+          {/* header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
+            <div className="min-w-0 pr-4 py-4">
+              <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2">
+                {currentProduct.name}
+              </h2>
+            </div>
+
+            <button
+              className="text-gray-600 text-2xl md:text-3xl hover:text-gray-900 transition hover:cursor-pointer"
+              onClick={handleCloseModal}
+              type="button"
+              aria-label="Close"
             >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
-                <button
-                  onClick={handleGoBack}
-                  type="button"
-                  className="px-3 py-2 rounded-xl border border-black/10 bg-white hover:bg-gray-50 transition hover:cursor-pointer"
-                >
-                  ← Back to product
-                </button>
+              &times;
+            </button>
+          </div>
 
-                <button
-                  className="text-gray-600 text-2xl hover:text-gray-900 transition"
-                  onClick={handleCloseModal}
-                  type="button"
-                  aria-label="Close"
-                >
-                  &times;
-                </button>
-              </div>
+          {/* scroll area */}
+          <div className="flex-1 min-h-0 overflow-auto p-6">
+            {/* TOP: product details */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* LEFT: gallery */}
+              <GalleryPanelFlat
+                images={images}
+                productName={currentProduct.name}
+                fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
+              />
 
-              <div className="flex-1 overflow-auto p-6">
-                <div className="max-w-2xl mx-auto text-center">
-                  <h2 className="text-3xl font-bold">Added to cart</h2>
-                  <p className="text-gray-600 mt-2">Your item was added successfully.</p>
+              {/* RIGHT: product info */}
+              <div className="flex flex-col justify-center gap-5">
+                {/* description */}
+                <div className="relative rounded-2xl border border-black/10 bg-white p-5">
+                  <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                    Description
+                  </h3>
 
+                  {descriptionText ? (
+                    <p className="text-gray-700 leading-relaxed mt-3 whitespace-pre-line">
+                      {descriptionText}
+                    </p>
+                  ) : (
+                    <p className="text-gray-500 text-sm mt-3">
+                      {detailLoading ? "Loading description..." : "Description unavailable."}
+                    </p>
+                  )}
+
+                  {/* View Product Page */}
                   <Link
-                    href="/cart"
-                    className="inline-flex items-center justify-center mt-6 px-6 py-3 rounded-xl bg-black text-white transition hover:opacity-90"
+                    href={`${toProductUrl(currentProduct.path)}?id=${currentProduct.entityId}`}
+                    className="
+                      absolute bottom-4 right-4
+                      inline-flex items-center
+                      text-sm font-semibold text-gray-600
+                      hover:text-black transition
+                    "
                   >
-                    Go to Cart
+                    View Product Page →
                   </Link>
                 </div>
 
-                {relatedProducts.length > 0 && (
-                  <div className="mt-10">
-                    <h3 className="text-xl font-semibold mb-4">You might also like</h3>
+                {/* price + qty */}
+                <div className="rounded-2xl border border-black/10 bg-white p-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm uppercase tracking-widest text-gray-500">Price</div>
+                      <div className="text-2xl font-bold mt-1">
+                        {displayPrice !== null
+                          ? `$${displayPrice.toFixed(2)}`
+                          : "Price unavailable"}
+                      </div>
+                    </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                      {relatedProducts.slice(0, 4).map((p) => (
-                        <Link
-                          key={p.entityId}
-                          href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
-                          onClick={handleCloseModal}
-                          className="
-                            group rounded-2xl p-3 text-left
-                            bg-white transition hover:bg-gray-50
-                            focus:outline-none focus:ring-2 focus:ring-black/10
-                          "
+                    <div className="flex flex-col items-end">
+                      <span className="text-sm uppercase tracking-widest text-gray-500">Quantity</span>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
+                          onClick={() => handleQuantityChange(purchase.quantity - 1)}
+                          type="button"
                         >
-                          <div className="relative w-full aspect-square rounded-xl bg-gray-50 overflow-hidden">
-                            {p.defaultImage?.url ? (
-                              <Image
-                                src={p.defaultImage.url}
-                                alt={p.defaultImage.altText ?? p.name}
-                                fill
-                                className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
-                                sizes="160px"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
-                                No image
-                              </div>
-                            )}
-                          </div>
+                          −
+                        </button>
+                        <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
+                          {purchase.quantity}
+                        </div>
+                        <button
+                          className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
+                          onClick={() => handleQuantityChange(purchase.quantity + 1)}
+                          type="button"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-                          <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
-                            {p.name}
-                          </div>
-                        </Link>
+                {/* options */}
+                {purchase.hasOptions && (
+                  <div className="rounded-2xl border border-black/10 bg-white p-5">
+                    <h3 className="text-sm uppercase tracking-widest text-gray-500">Options</h3>
+
+                    <div className="mt-4 grid grid-cols-1 gap-4">
+                      {purchase.optionGroups.map((group: any) => (
+                        <div key={group.optionId}>
+                          <label className="block mb-2 font-semibold">
+                            {group.name}
+                            {group.isRequired ? <span className="text-red-500"> *</span> : null}
+                          </label>
+
+                          <select
+                            className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10 hover:cursor-pointer"
+                            value={purchase.selectedOptions[group.optionId] ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === "") {
+                                purchase.setSelectedOptions((prev: any) => {
+                                  const copy = { ...prev };
+                                  delete copy[group.optionId];
+                                  return copy;
+                                });
+                                return;
+                              }
+                              purchase.handleSelectChange(group.optionId, Number(raw));
+                            }}
+                          >
+                            <option value="">Select {group.name}</option>
+                            {group.values.map((v: any) => (
+                              <option key={v.valueId} value={v.valueId}>
+                                {v.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       ))}
+                    </div>
+
+                    <div className="mt-4 text-sm text-gray-500">
+                      {purchase.buildVariantLabel() || "No options selected."}
                     </div>
                   </div>
                 )}
-              </div>
-            </motion.div>
-          )}
 
-          {step === "product" && (
-            <motion.div
-              key="product"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              className="flex-1 flex flex-col min-h-0"
-            >
-              {/* header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
-                <div className="min-w-0 pr-4 py-4">
-                  <h2 className="text-2xl md:text-4xl font-bold leading-tight tracking-tight line-clamp-2">
-                    {currentProduct.name}
-                  </h2>
+                {/* CTA */}
+                <div className="rounded-2xl border border-black/10 bg-white p-5">
+                  <button
+                    disabled={!purchase.canAddToCart || adding}
+                    onClick={handleAddToCart}
+                    type="button"
+                    className={`
+                      w-full px-4 py-3 rounded-xl font-semibold transition
+
+                      ${!purchase.canAddToCart
+                        ? "bg-gray-300 text-gray-700 cursor-not-allowed"
+                        : addedFlash
+                          ? "bg-emerald-600 text-white"
+                          : "bg-black text-white"
+                      }
+
+                      ${adding ? "opacity-90 cursor-wait" : ""}
+
+                      ${isAddToCartState ? "hover:opacity-90 cursor-pointer" : ""}
+                    `}
+                  >
+                    {!purchase.canAddToCart && purchase.hasOptions
+                      ? "Select Options"
+                      : adding
+                        ? "Adding…"
+                        : addedFlash
+                          ? "Added ✓"
+                          : "Add to Cart"}
+                  </button>
+
+                  <p className="text-xs text-gray-500 mt-3">
+                    Taxes & shipping calculated at checkout.
+                  </p>
                 </div>
 
-                <button
-                  className="text-gray-600 text-2xl md:text-3xl hover:text-gray-900 transition hover:cursor-pointer"
-                  onClick={handleCloseModal}
-                  type="button"
-                  aria-label="Close"
-                >
-                  &times;
-                </button>
+
               </div>
+            </div>
 
-              {/* scroll area */}
-              <div className="flex-1 min-h-0 overflow-auto p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* ✅ LEFT: viewer-like gallery */}
-                  <GalleryPanelFlat
-                    images={images}
-                    productName={currentProduct.name}
-                    fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
-                  />
+            {/* BOTTOM: related products */}
+            {relatedProducts.length > 0 && (
+              <div className="mt-10">
+                <h3 className="text-xl font-semibold mb-4">Related Products</h3>
 
-                  {/* RIGHT: keep your current right side exactly (except shadows removed) */}
-                  <div className="flex flex-col justify-center gap-5">
-                    {/* description */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5">
-                      <h3 className="text-sm uppercase tracking-widest text-gray-500">
-                        Description
-                      </h3>
-
-                      {descriptionText ? (
-                        <p className="text-gray-700 leading-relaxed mt-3 whitespace-pre-line">
-                          {descriptionText}
-                        </p>
-                      ) : (
-                        <p className="text-gray-500 text-sm mt-3">
-                          {detailLoading ? "Loading description..." : "Description unavailable."}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* price + qty */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-sm uppercase tracking-widest text-gray-500">
-                            Price
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {relatedProducts.slice(0, 8).map((p) => (
+                    <Link
+                      key={p.entityId}
+                      href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
+                      className="
+                        group rounded-2xl p-3 text-left
+                        bg-white border border-black/10
+                        transition
+                        block
+                      "
+                    >
+                      <div className="relative w-full aspect-square rounded-xl overflow-hidden">
+                        {p.defaultImage?.url ? (
+                          <Image
+                            src={p.defaultImage.url}
+                            alt={p.defaultImage.altText ?? p.name}
+                            fill
+                            className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
+                            sizes="160px"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+                            No image
                           </div>
-                          <div className="text-2xl font-bold mt-1">
-                            {displayPrice !== null ? `$${displayPrice.toFixed(2)}` : "Price unavailable"}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col items-end">
-                          <span className="text-sm uppercase tracking-widest text-gray-500">
-                            Quantity
-                          </span>
-                          <div className="mt-2 flex items-center gap-2">
-                            <button
-                              className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
-                              onClick={() => handleQuantityChange(purchase.quantity - 1)}
-                              type="button"
-                            >
-                              −
-                            </button>
-                            <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
-                              {purchase.quantity}
-                            </div>
-                            <button
-                              className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
-                              onClick={() => handleQuantityChange(purchase.quantity + 1)}
-                              type="button"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
+                        )}
                       </div>
-                    </div>
 
-                    {/* options */}
-                    {purchase.hasOptions && (
-                      <div className="rounded-2xl border border-black/10 bg-white p-5">
-                        <h3 className="text-sm uppercase tracking-widest text-gray-500">
-                          Options
-                        </h3>
-
-                        <div className="mt-4 grid grid-cols-1 gap-4">
-                          {purchase.optionGroups.map((group: any) => (
-                            <div key={group.optionId}>
-                              <label className="block mb-2 font-semibold">
-                                {group.name}
-                                {group.isRequired ? <span className="text-red-500"> *</span> : null}
-                              </label>
-
-                              <select
-                                className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10"
-                                value={purchase.selectedOptions[group.optionId] ?? ""}
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  if (raw === "") {
-                                    purchase.setSelectedOptions((prev: any) => {
-                                      const copy = { ...prev };
-                                      delete copy[group.optionId];
-                                      return copy;
-                                    });
-                                    return;
-                                  }
-                                  purchase.handleSelectChange(group.optionId, Number(raw));
-                                }}
-                              >
-                                <option value="">Select {group.name}</option>
-                                {group.values.map((v: any) => (
-                                  <option key={v.valueId} value={v.valueId}>
-                                    {v.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="mt-4 text-sm text-gray-500">
-                          {purchase.buildVariantLabel() || "No options selected."}
-                        </div>
+                      <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
+                        {p.name}
                       </div>
-                    )}
-
-                    {/* CTA */}
-                    <div className="rounded-2xl border border-black/10 bg-white p-5">
-                      <button
-                        disabled={!purchase.canAddToCart}
-                        onClick={handleAddToCart}
-                        className={`
-                          w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
-                          ${purchase.canAddToCart
-                            ? "bg-black text-white hover:opacity-90"
-                            : "bg-gray-300 text-gray-700 cursor-not-allowed"
-                          }
-                        `}
-                        type="button"
-                      >
-                        {purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
-                      </button>
-
-                      <p className="text-xs text-gray-500 mt-3">
-                        Taxes & shipping calculated at checkout.
-                      </p>
-                    </div>
-
-                    {/* View Product Page */}
-                    <div className="flex flex-col items-center justify-center rounded-2xl border border-black/10 bg-white p-5">
-                      <Link
-                        href={`${toProductUrl(currentProduct.path)}?id=${currentProduct.entityId}`}
-                        className="
-                          text-center text-white w-full px-4 py-3 rounded-xl font-semibold
-                          transition bg-gray-400 hover:opacity-90
-                        "
-                      >
-                        View Product Page
-                      </Link>
-                    </div>
-                  </div>
+                    </Link>
+                  ))}
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </div>
+        </motion.div>
       </div>
     </div>
   );
@@ -559,7 +547,7 @@ function GalleryPanelFlat({
           <div className="flex items-center">
             <button
               onClick={prev}
-              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105"
+              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105 hover:cursor-pointer"
               type="button"
               title="Previous image"
             >
@@ -572,7 +560,7 @@ function GalleryPanelFlat({
 
             <button
               onClick={next}
-              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105"
+              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105 hover:cursor-pointer"
               type="button"
               title="Next image"
             >
@@ -594,11 +582,10 @@ function GalleryPanelFlat({
                   key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg transition ${
-                    i === idx
-                      ? "ring-2 ring-black/30"
-                      : "ring-1 ring-black/10 hover:ring-black/20"
-                  } bg-white`}
+                  className={`shrink-0 rounded-lg transition hover:cursor-pointer ${i === idx
+                    ? "ring-2 ring-black/30"
+                    : "ring-1 ring-black/10 hover:ring-black/20"
+                    } bg-white`}
                   title={`Image ${i + 1}`}
                 >
                   <div className="relative w-[52px] h-[52px] rounded-lg overflow-hidden bg-gray-50">

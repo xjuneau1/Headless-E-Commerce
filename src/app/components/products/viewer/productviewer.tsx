@@ -1,7 +1,7 @@
 "use client";
 
 import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import { addToCart } from "@/app/lib/cartClient";
@@ -57,6 +57,8 @@ function getRoundedStars(p: any): number {
   return clamp(Math.round(avg), 1, 5);
 }
 
+type ButtonMode = "default" | "select" | "loading";
+
 export default function ProductViewer({
   products,
   categories,
@@ -85,17 +87,76 @@ export default function ProductViewer({
 
   const [adding, setAdding] = useState<Record<number, boolean>>({});
 
+  // ✅ Button label override (per product)
+  const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
+
+  // ✅ Button visual mode (per product)
+  const [quickAddMode, setQuickAddMode] = useState<Record<number, ButtonMode>>({});
+
+  // Keep timeout handles so we can cancel/replace them
+  const timersRef = useRef<Record<number, { clear?: number; open?: number }>>({});
+
+  const clearTimersFor = (productId: number) => {
+    const t = timersRef.current[productId];
+    if (t?.clear) window.clearTimeout(t.clear);
+    if (t?.open) window.clearTimeout(t.open);
+    delete timersRef.current[productId];
+  };
+
+  const clearQuickUiFor = (productId: number) => {
+    clearTimersFor(productId);
+
+    setQuickAddMsg((prev) => {
+      if (!prev[productId]) return prev;
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+
+    setQuickAddMode((prev) => {
+      if (!prev[productId]) return prev;
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+  };
+
+  const setSelectOptionsUiFor = (productId: number) => {
+    // Cancel any previous timers for this product
+    clearTimersFor(productId);
+
+    // Set button label + style immediately
+    setQuickAddMsg((prev) => ({ ...prev, [productId]: "Select Options" }));
+    setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
+
+    // After a short delay, show the modal (keeps your "see the label change" effect)
+    const open = window.setTimeout(() => {
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" })); // visual cue "something is happening"
+      handleShowModal(true, productId);
+    }, 1500);
+
+    // Auto-revert back to normal after a bit (your original 3.5s vibe)
+    const clear = window.setTimeout(() => {
+      clearQuickUiFor(productId);
+    }, 3500);
+
+    timersRef.current[productId] = { open, clear };
+  };
+
   // Reset page + indices when product list changes
   useEffect(() => {
     setCurrentIndices({});
     setPage(0);
+    // also clear any per-product UI state (prevents stale "Select Options" after filters/pagination)
+    setQuickAddMsg({});
+    setQuickAddMode({});
+    timersRef.current = {};
   }, [productsArray]);
 
   // ✅ derive filtered products (category + brand + price)
   const filteredProducts = useMemo(() => {
     let list = productsArray;
 
-    // category
     if (activeCategoryId != null) {
       list = list.filter((p) => {
         const edges = p.categories?.edges ?? [];
@@ -103,7 +164,6 @@ export default function ProductViewer({
       });
     }
 
-    // brand
     if (brandFilter.length > 0) {
       list = list.filter((p: any) => {
         const b = p?.brand?.name ?? null;
@@ -111,7 +171,6 @@ export default function ProductViewer({
       });
     }
 
-    // price
     if (priceFilter.min != null || priceFilter.max != null) {
       list = list.filter((p) => {
         const price = getPrice(p);
@@ -124,7 +183,6 @@ export default function ProductViewer({
 
     if (ratingFilter != null) {
       let threshold = ratingFilter;
-
       let attempt = list.filter((p: any) => getRoundedStars(p) >= threshold);
 
       while (threshold > 1 && attempt.length === 0) {
@@ -138,13 +196,11 @@ export default function ProductViewer({
     return list;
   }, [productsArray, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
 
-  // Keep page in range if filtered list shrinks
   useEffect(() => {
     const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
     setPage((p) => Math.min(p, maxPage));
   }, [filteredProducts.length]);
 
-  // Reset to page 0 when filters change
   useEffect(() => {
     setPage(0);
   }, [activeCategoryId, brandFilter, priceFilter]);
@@ -177,26 +233,91 @@ export default function ProductViewer({
     e.stopPropagation();
 
     const productId = p.entityId;
+
+    // If the button is already in "select/loading" state, treat click as "open modal now"
+    const mode = quickAddMode[productId];
+    if (mode === "select" || mode === "loading") {
+      clearQuickUiFor(productId);
+      handleShowModal(true, productId);
+      return;
+    }
+
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
       await addToCart({ productId, quantity: 1 });
-      handleShowModal(true, productId, { startOnSuccess: true });
-    } catch (err) {
-      console.error("Quick add failed:", err);
+
+      window.dispatchEvent(new Event("cart:open"));
+    } catch (err: any) {
+      console.error("Quick add failed (structured):", err);
+
+      if (err?.code === "VARIANT_REQUIRED") {
+        // ✅ Change button label + style, then open modal after a short delay
+        setSelectOptionsUiFor(productId);
+        return;
+      }
+
+      // For generic failures, you can optionally flash a label too (no modal)
+      // (If you prefer NO label changes on generic failures, delete this block.)
+      clearTimersFor(productId);
+      setQuickAddMsg((prev) => ({ ...prev, [productId]: "Try Again" }));
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
+      timersRef.current[productId] = {
+        clear: window.setTimeout(() => clearQuickUiFor(productId), 2000),
+      };
     } finally {
       setAdding((prev) => ({ ...prev, [productId]: false }));
     }
   };
 
+  const getButtonClasses = (productId: number) => {
+    const mode = quickAddMode[productId] ?? "default";
+    const isBusy = !!adding[productId] || mode === "loading";
+
+    if (mode === "select") {
+      return `
+        px-4 py-2 rounded-xl
+        bg-amber-500 hover:bg-amber-600 text-white
+        shadow-sm hover:shadow-md transition
+        hover:scale-[1.03]
+        ring-2 ring-amber-300/70
+      `;
+    }
+
+    if (mode === "loading") {
+      return `
+        px-4 py-2 rounded-xl
+        bg-amber-500 text-white
+        shadow-sm transition
+        opacity-95
+        cursor-wait
+      `;
+    }
+
+    // default
+    return `
+      px-4 py-2 rounded-xl
+      bg-black hover:bg-blue-600 text-white
+      shadow-sm hover:shadow-md transition hover:scale-[1.03]
+      disabled:opacity-60 hover:cursor-pointer
+      ${isBusy ? "cursor-wait" : ""}
+    `;
+  };
+
+  const getButtonLabel = (productId: number) => {
+    const override = quickAddMsg[productId];
+    if (typeof override === "string" && override.trim().length > 0) return override.trim();
+    return adding[productId] ? "Adding…" : "Add to Cart";
+  };
+
   return (
-    <div  className="flex flex-col w-full h-full items-center">
+    <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner total={productsArray.length} filtered={filteredProducts.length} />
 
       <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg border border-black/5 bg-white overflow-hidden">
         <FilterBar
           categories={categories}
-          products={productsArray}              // ✅ pass normalized array
-          showByCategory={showByCategory}       // ✅ now supports null
+          products={productsArray}
+          showByCategory={showByCategory}
           onChangeBrands={setBrandFilter}
           onChangePrice={setPriceFilter}
           onChangeRating={setRatingFilter}
@@ -241,7 +362,7 @@ export default function ProductViewer({
           </div>
 
           {/* GRID */}
-          <div  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
             {filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
@@ -255,10 +376,7 @@ export default function ProductViewer({
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
-                const currentIndex = Math.min(
-                  currentIndices[productId] || 0,
-                  Math.max(totalImages - 1, 0)
-                );
+                const currentIndex = Math.min(currentIndices[productId] || 0, Math.max(totalImages - 1, 0));
                 const currentImg = images[currentIndex] ?? null;
 
                 const price = getPrice(p);
@@ -266,7 +384,10 @@ export default function ProductViewer({
                 return (
                   <div
                     key={productId}
-                    onClick={() => handleShowModal(true, productId)}
+                    onClick={() => {
+                      clearQuickUiFor(productId);
+                      handleShowModal(true, productId);
+                    }}
                     className="
                       group relative w-full rounded-2xl p-5
                       border border-black/10 bg-white shadow-sm
@@ -316,9 +437,7 @@ export default function ProductViewer({
                             <FaArrowLeft />
                           </button>
 
-                          <span className="text-xs text-gray-500 w-[64px] text-center">
-                            {`${currentIndex + 1}/${totalImages}`}
-                          </span>
+                          <span className="text-xs text-gray-500 w-[64px] text-center">{`${currentIndex + 1}/${totalImages}`}</span>
 
                           <button
                             onClick={(e) => {
@@ -352,8 +471,9 @@ export default function ProductViewer({
                                   e.stopPropagation();
                                   setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
                                 }}
-                                className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
-                                  } bg-white shadow-sm hover:shadow transition`}
+                                className={`shrink-0 rounded-lg border ${
+                                  idx === currentIndex ? "border-black" : "border-transparent"
+                                } bg-white shadow-sm hover:shadow transition`}
                                 title={`Image ${idx + 1}`}
                               >
                                 <Image
@@ -381,19 +501,23 @@ export default function ProductViewer({
 
                     {/* BOTTOM */}
                     <div className="mt-auto pt-4">
-                      <div className="w-full flex items-center justify-between">
+                      <div className="w-full flex items-center justify-between gap-3">
                         <p className="text-base font-semibold text-gray-900">
                           {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
                         </p>
 
                         <button
-                          onClick={(e) => handleQuickAdd(e, p)}
-                          disabled={!!adding[productId]}
-                          className="px-4 py-2 rounded-xl bg-black hover:bg-blue-600 text-white shadow-sm hover:shadow-md transition hover:scale-[1.03] disabled:opacity-60 hover:cursor-pointer"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleQuickAdd(e, p);
+                          }}
+                          disabled={!!adding[productId]} // we still disable only while *actually* adding
+                          className={getButtonClasses(productId)}
                           type="button"
                           title="Add 1 to cart"
                         >
-                          {adding[productId] ? "Adding…" : "Add to Cart"}
+                          {getButtonLabel(productId)}
                         </button>
                       </div>
                     </div>

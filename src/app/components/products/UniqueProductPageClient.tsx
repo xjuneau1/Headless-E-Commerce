@@ -63,9 +63,9 @@ export default function UniqueProductPageClient({ product }: { product: Product 
 
   const description = stripHtml(product.description);
 
- const images = useMemo(() => getImageUrls(product), [product]);
+  const images = useMemo(() => getImageUrls(product), [product]);
 
-const fallbackAlt = product.defaultImage?.altText ?? product.name;
+  const fallbackAlt = product.defaultImage?.altText ?? product.name;
 
   const priceVal = product.prices?.salePrice?.value ?? product.prices?.price?.value ?? null;
 
@@ -77,20 +77,25 @@ const fallbackAlt = product.defaultImage?.altText ?? product.name;
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(priceVal);
   }, [priceVal, currency]);
 
-  const [showSuccess, setShowSuccess] = useState(false);
-
   useEffect(() => {
     purchase.setSelectedOptions({});
     purchase.setQuantity(1);
-    setShowSuccess(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.entityId]);
 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
+  const [adding, setAdding] = useState(false);
   const handleAdd = async () => {
-    await purchase.addToCart();
-    setShowSuccess(true);
+    if (adding) return;
+
+    try {
+      setAdding(true);
+      await purchase.addToCart();
+      window.dispatchEvent(new Event("cart:open"));
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -193,23 +198,22 @@ const fallbackAlt = product.defaultImage?.altText ?? product.name;
                   </div>
                 </div>
               )}
-              
+
               {/* CTA (remove shadows) */}
               <div className="rounded-2xl border border-black/10 bg-white p-5">
                 <button
-                  disabled={!purchase.canAddToCart}
+                  disabled={!purchase.canAddToCart || adding}
                   onClick={handleAdd}
                   className={`
                     w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
-                    ${
-                      purchase.canAddToCart
-                        ? "bg-black text-white hover:opacity-90"
-                        : "bg-gray-300 text-gray-700 cursor-not-allowed"
-                    }
+                    ${purchase.canAddToCart && !adding
+                                      ? "bg-black text-white hover:opacity-90"
+                                      : "bg-gray-300 text-gray-700 cursor-not-allowed"
+                                    }
                   `}
                   type="button"
                 >
-                  {purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
+                  {adding ? "Adding…" : purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
                 </button>
 
                 <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
@@ -228,88 +232,15 @@ const fallbackAlt = product.defaultImage?.altText ?? product.name;
                 )}
               </div>
 
-              
 
-              
+
+
             </div>
           </div>
 
-          {showSuccess && <SuccessModal onClose={() => setShowSuccess(false)} />}
         </div>
       </div>
     </div>
-  );
-}
-
-/** ✅ Modal rendered in a Portal so it always overlays correctly */
-function SuccessModal({ onClose }: { onClose: () => void }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label="Close modal"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-      />
-
-      {/* ✅ flatter success modal */}
-      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-white overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-black/10">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-900 text-2xl leading-none hover:cursor-pointer ml-auto"
-            aria-label="Close"
-          >
-            &times;
-          </button>
-        </div>
-
-        <div className="p-6 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold">Added to cart</h2>
-          <p className="text-gray-600 mt-2">Your item was added successfully.</p>
-
-          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              href="/cart"
-              className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-black text-white transition hover:opacity-90"
-            >
-              Go to Cart
-            </Link>
-
-            <Link
-              href={'/products'}
-              onClick={onClose}
-              className="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
-            >
-              Continue Shopping
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body
   );
 }
 
@@ -396,11 +327,10 @@ function GalleryPanelFlat({
                   key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg transition hover:cursor-pointer ${
-                    i === idx
-                      ? "ring-2 ring-black/30"
-                      : "ring-1 ring-black/10 hover:ring-black/20"
-                  } bg-white`}
+                  className={`shrink-0 rounded-lg transition hover:cursor-pointer ${i === idx
+                    ? "ring-2 ring-black/30"
+                    : "ring-1 ring-black/10 hover:ring-black/20"
+                    } bg-white`}
                   title={`Image ${i + 1}`}
                 >
                   <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden bg-gray-50">

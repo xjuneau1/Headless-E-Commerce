@@ -1,5 +1,30 @@
 // app/lib/cartClient.ts
 import { computeCartCount, setCartCount } from "./cartCount";
+
+type CartApiError = {
+  error: string;
+  code: string;
+  message?: string;
+  status?: number;
+  raw?: any;
+};
+
+async function safeReadJson(res: Response): Promise<any | null> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function safeReadText(res: Response): Promise<string> {
+  try {
+    return await res.text();
+  } catch {
+    return "";
+  }
+}
+
 export async function addToCart({
   productId,
   quantity = 1,
@@ -9,70 +34,98 @@ export async function addToCart({
   quantity?: number;
   variantId?: number;
 }) {
-  if (!Number.isFinite(productId)) throw new Error("productId is required");
+  if (!Number.isFinite(productId)) {
+    throw { error: "productId is required", code: "MISSING_PRODUCT" } satisfies CartApiError;
+  }
+
   const qty = Math.max(1, Number(quantity) || 1);
 
-  if (typeof window === "undefined") throw new Error("addToCart must run in the browser");
+  if (typeof window === "undefined") {
+    throw { error: "addToCart must run in the browser", code: "BROWSER_ONLY" } satisfies CartApiError;
+  }
 
-  let cartId = window.localStorage.getItem("cartId"); // ✅ UUID string
+  let cartId = window.localStorage.getItem("cartId"); // UUID string
 
-  // ✅ Try add-item using existing cartId (UUID)
-  let res = await fetch("/api/cart/add-item", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const postAddItem = async (payload: any) => {
+    const res = await fetch("/api/cart/add-item", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await safeReadJson(res);
+
+    if (!res.ok) {
+      // If server didn't return JSON, grab a small text snippet for debugging
+      if (!json) {
+        const text = await safeReadText(res);
+        const err: CartApiError = {
+          error: "Add item failed (non-JSON response)",
+          code: "NON_JSON_RESPONSE",
+          status: res.status,
+          message: text ? text.slice(0, 300) : res.statusText,
+        };
+        throw err;
+      }
+
+      const err: CartApiError = {
+        error: json?.error ?? "Failed to add item to cart",
+        code: json?.code ?? "ADD_FAILED",
+        message: json?.message,
+        status: res.status,
+        raw: json,
+      };
+      throw err;
+    }
+
+    return json as { cartId?: string };
+  };
+
+  try {
+    // attempt using existing cartId
+    const json = await postAddItem({
       ...(cartId ? { cartId } : {}),
       productId,
       quantity: qty,
       ...(variantId ? { variantId } : {}),
-    }),
-  });
+    });
 
-  let json = await res.json().catch(() => null);
+    const returnedCartId = json?.cartId ? String(json.cartId) : null;
+    if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
 
-  // ✅ If the server says cart is invalid/not found, clear and retry to create a new one
-  if (!res.ok && cartId) {
-    const msg = String(json?.error || "").toLowerCase();
-    const cartProblem =
-      msg.includes("cart not found") ||
-      msg.includes("invalid") ||
-      msg.includes("cartentityid") ||
-      msg.includes("not found");
+    await getCart();
+    window.dispatchEvent(new Event("cart:updated"));
 
-    if (cartProblem) {
+    return json;
+  } catch (err: any) {
+    // retry only if cart invalid
+    if (err?.code === "CART_INVALID" && cartId) {
       window.localStorage.removeItem("cartId");
       cartId = null;
 
-      res = await fetch("/api/cart/add-item", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId,
-          quantity: qty,
-          ...(variantId ? { variantId } : {}),
-        }),
+      const json = await postAddItem({
+        productId,
+        quantity: qty,
+        ...(variantId ? { variantId } : {}),
       });
 
-      json = await res.json().catch(() => null);
+      const returnedCartId = json?.cartId ? String(json.cartId) : null;
+      if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
+
+      await getCart();
+      window.dispatchEvent(new Event("cart:updated"));
+
+      return json;
     }
-  }
 
-  if (!res.ok) {
-    console.error("Add item failed:", json);
-    throw new Error(json?.error || "Failed to add item to cart");
+    // bubble up structured error
+    throw err;
   }
-
-  // Your add-item returns { cartId } (UUID)
-  const returnedCartId = json?.cartId ? String(json.cartId) : null;
-  if (returnedCartId) {
-    window.localStorage.setItem("cartId", returnedCartId);
-  }
-  await getCart()
-  return json;
 }
 
 export async function getCart() {
   const cartId = typeof window !== "undefined" ? window.localStorage.getItem("cartId") : null;
+
   if (!cartId) {
     setCartCount(0);
     return null;
@@ -83,7 +136,8 @@ export async function getCart() {
     cache: "no-store",
   });
 
-  const json = await res.json().catch(() => null);
+  const json = await safeReadJson(res);
+
   if (!res.ok) {
     console.error("getCart failed:", json);
     setCartCount(0);

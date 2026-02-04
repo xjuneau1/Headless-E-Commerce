@@ -150,6 +150,7 @@ export async function getOrCreateStorefrontToken(): Promise<string> {
   return token;
 }
 
+
 export async function storefrontGraphQL<T = any>(
   query: string,
   variables?: Record<string, any>
@@ -163,13 +164,56 @@ export async function storefrontGraphQL<T = any>(
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ query, variables }),
+    cache: "no-store",
   });
 
-  const json = await res.json().catch(() => null);
+  // Read ONCE, then parse
+  const text = await res.text().catch(() => "");
+  let json: any = null;
 
-  if (!res.ok || json?.errors) {
-    console.error("STOREFRONT GRAPHQL ERROR:", JSON.stringify(json, null, 2));
-    throw new Error("Storefront GraphQL request failed");
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  // If HTTP failed, throw a useful structured error (NOT a generic Error)
+  if (!res.ok) {
+    console.error("STOREFRONT GRAPHQL HTTP ERROR:", {
+      status: res.status,
+      statusText: res.statusText,
+      body: text?.slice(0, 1000),
+    });
+
+    throw {
+      code: "STOREFRONT_HTTP_ERROR",
+      message: `Storefront GraphQL HTTP error (${res.status})`,
+      status: res.status,
+      responseText: text?.slice(0, 1000),
+      json,
+    };
+  }
+
+  // If response isn't JSON, throw useful info
+  if (!json) {
+    console.error("STOREFRONT GRAPHQL BAD JSON:", {
+      status: res.status,
+      statusText: res.statusText,
+      body: text?.slice(0, 1000),
+    });
+
+    throw {
+      code: "STOREFRONT_BAD_JSON",
+      message: "Storefront GraphQL returned non-JSON response",
+      status: res.status,
+      responseText: text?.slice(0, 1000),
+    };
+  }
+
+  // ✅ IMPORTANT CHANGE:
+  // DO NOT throw on json.errors — routes must handle it (VARIANT_REQUIRED, etc.)
+  if (json?.errors?.length) {
+    console.warn("STOREFRONT GRAPHQL RETURNED ERRORS:", JSON.stringify(json, null, 2));
   }
 
   return json as T;

@@ -15,7 +15,7 @@ export function useCartBadgeCount() {
 
   useEffect(() => {
     setCount(getCartCount());
-    getCart().catch(() => {});
+    getCart().catch(() => { });
 
     const onUpdate = () => setCount(getCartCount());
     window.addEventListener("cart:updated", onUpdate);
@@ -60,17 +60,19 @@ export default function Navbar() {
     <header className="w-full bg-white border-b border-black/10">
       <div className="mx-auto max-w-6xl px-4">
         <div className="grid grid-cols-3 items-center py-3">
-          <div className="hidden md:block" />
-
-          <div className="hidden md:flex justify-center">
-            <nav className="flex items-center gap-2">
-              <NavLink href="/">Home</NavLink>
-              <NavLink href="/products">Products</NavLink>
-              <CartDropdown count={count} />
-            </nav>
+          {/* LEFT: links */}
+          <div className="hidden md:flex items-center justify-start gap-2">
+            <NavLink href="/">Home</NavLink>
+            <NavLink href="/products">Products</NavLink>
           </div>
 
-          <div className="hidden md:flex items-center gap-3 justify-end">
+          {/* MIDDLE: cart */}
+          <div className="hidden md:flex items-center justify-center">
+            <CartDropdown count={count} />
+          </div>
+
+          {/* RIGHT: auth */}
+          <div className="hidden md:flex items-center justify-end gap-3">
             {user ? (
               <>
                 <div className="hidden lg:flex items-center">
@@ -94,18 +96,20 @@ export default function Navbar() {
               <Link
                 href="/login"
                 className="
-                  px-4 py-2 rounded-xl
-                  bg-black text-white text-sm font-semibold
-                  shadow-sm hover:shadow-md
-                  transition hover:scale-[1.02]
-                "
+          px-4 py-2 rounded-xl
+          bg-black text-white text-sm font-semibold
+          shadow-sm hover:shadow-md
+          transition hover:scale-[1.02]
+        "
               >
                 Login
               </Link>
             )}
           </div>
 
-          <div className="md:hidden col-span-3 flex justify-end">
+          {/* MOBILE */}
+          <div className="md:hidden col-span-3 flex items-center justify-between">
+            <CartDropdown count={count} />  
             <Dropdown user={user} />
           </div>
         </div>
