@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import {  useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import { addToCart } from "@/app/lib/cartClient";
 type ShowModalOpts = { startOnSuccess?: boolean };
-
+type ButtonMode = "default" | "select" | "loading";
 export default function Featured({
   featured,
   handleShowModal,
@@ -15,14 +15,163 @@ export default function Featured({
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
 }) {
   if (!featured || featured.length === 0) return null;
+  const [adding, setAdding] = useState<Record<number, boolean>>({});
+
+  // ✅ Button label override (per product)
+  const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
+
+  // ✅ Button visual mode (per product)
+  const [quickAddMode, setQuickAddMode] = useState<Record<number, ButtonMode>>({});
+
+  // Keep timeout handles so we can cancel/replace them
+  const timersRef = useRef<Record<number, { clear?: number; open?: number }>>({});
+
+  const clearTimersFor = (productId: number) => {
+    const t = timersRef.current[productId];
+    if (t?.clear) window.clearTimeout(t.clear);
+    if (t?.open) window.clearTimeout(t.open);
+    delete timersRef.current[productId];
+  };
+
+  const clearQuickUiFor = (productId: number) => {
+    clearTimersFor(productId);
+
+    setQuickAddMsg((prev) => {
+      if (!prev[productId]) return prev;
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+
+    setQuickAddMode((prev) => {
+      if (!prev[productId]) return prev;
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+  };
+
+  const setSelectOptionsUiFor = (productId: number) => {
+    // Cancel any previous timers for this product
+    clearTimersFor(productId);
+
+    // Set button label + style immediately
+    setQuickAddMsg((prev) => ({ ...prev, [productId]: "Select Options" }));
+    setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
+
+    // After a short delay, show the modal (keeps your "see the label change" effect)
+    const open = window.setTimeout(() => {
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" })); // visual cue "something is happening"
+      handleShowModal(true, productId);
+    }, 1500);
+
+    // Auto-revert back to normal after a bit (your original 3.5s vibe)
+    const clear = window.setTimeout(() => {
+      clearQuickUiFor(productId);
+    }, 3500);
+
+    timersRef.current[productId] = { open, clear };
+  };
+
+  // Reset page + indices when product list changes
+  useEffect(() => {
+    // also clear any per-product UI state (prevents stale "Select Options" after filters/pagination)
+    setQuickAddMsg({});
+    setQuickAddMode({});
+    timersRef.current = {};
+  }, [featured]);
+
+  const handleQuickAdd = async (e: React.MouseEvent, p: StorefrontProduct) => {
+    e.stopPropagation();
+
+    const productId = p.entityId;
+
+    // If the button is already in "select/loading" state, treat click as "open modal now"
+    const mode = quickAddMode[productId];
+    if (mode === "select" || mode === "loading") {
+      clearQuickUiFor(productId);
+      handleShowModal(true, productId);
+      return;
+    }
+
+    try {
+      setAdding((prev) => ({ ...prev, [productId]: true }));
+      await addToCart({ productId, quantity: 1 });
+
+      window.dispatchEvent(new Event("cart:open"));
+    } catch (err: any) {
+      console.error("Quick add failed (structured):", err);
+
+      if (err?.code === "VARIANT_REQUIRED") {
+        // ✅ Change button label + style, then open modal after a short delay
+        setSelectOptionsUiFor(productId);
+        return;
+      }
+
+      // For generic failures, you can optionally flash a label too (no modal)
+      // (If you prefer NO label changes on generic failures, delete this block.)
+      clearTimersFor(productId);
+      setQuickAddMsg((prev) => ({ ...prev, [productId]: "Try Again" }));
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
+      timersRef.current[productId] = {
+        clear: window.setTimeout(() => clearQuickUiFor(productId), 2000),
+      };
+    } finally {
+      setAdding((prev) => ({ ...prev, [productId]: false }));
+    }
+  };
+
+  const getButtonClasses = (productId: number) => {
+    const mode = quickAddMode[productId] ?? "default";
+    const isBusy = !!adding[productId] || mode === "loading";
+
+    if (mode === "select") {
+      return `
+        px-4 py-2 rounded-xl
+        bg-amber-500 hover:bg-amber-600 text-white
+        shadow-sm hover:shadow-md transition
+        hover:scale-[1.03]
+        ring-2 ring-amber-300/70
+      `;
+    }
+
+    if (mode === "loading") {
+      return `
+        px-4 py-2 rounded-xl
+        bg-amber-500 text-white
+        shadow-sm transition
+        opacity-95
+        cursor-wait
+      `;
+    }
+
+    // default
+    return `
+      px-4 py-2 rounded-xl
+      bg-black hover:bg-blue-600 text-white
+      shadow-sm hover:shadow-md transition hover:scale-[1.03]
+      disabled:opacity-60 hover:cursor-pointer
+      ${isBusy ? "cursor-wait" : ""}
+    `;
+  };
+
+  const getButtonLabel = (productId: number) => {
+    const override = quickAddMsg[productId];
+    if (typeof override === "string" && override.trim().length > 0) return override.trim();
+    return adding[productId] ? "Adding…" : "Add to Cart";
+  };
 
   return (
     <>
       {featured.length === 1 && (
         <div className="flex flex-col md:flex-row p-4 justify-center mb-16">
-          
+
           {featured.map((product) => (
             <FeaturedCard
+              handleQuickAdd={handleQuickAdd}
+              getButtonClasses={getButtonClasses}
+              getButtonLabel={getButtonLabel}
+              adding={adding}
               key={product.entityId}
               product={product}
               handleShowModal={handleShowModal}
@@ -36,6 +185,10 @@ export default function Featured({
         <div className="flex flex-col md:flex-row p-4 gap-8 justify-center w-full mb-16">
           {featured.map((product) => (
             <FeaturedCard
+              handleQuickAdd={handleQuickAdd}
+              getButtonClasses={getButtonClasses}
+              getButtonLabel={getButtonLabel}
+              adding={adding}
               key={product.entityId}
               product={product}
               handleShowModal={handleShowModal}
@@ -52,6 +205,11 @@ export default function Featured({
             {featured.map((product) => (
               <div key={product.entityId} className="min-w-[320px] md:min-w-0 md:w-1/3">
                 <FeaturedCard
+                  handleQuickAdd={handleQuickAdd}
+                  getButtonClasses={getButtonClasses}
+                  getButtonLabel={getButtonLabel}
+                  adding={adding}
+                  key={product.entityId}
                   product={product}
                   handleShowModal={handleShowModal}
                   size="small"
@@ -66,13 +224,21 @@ export default function Featured({
 }
 
 function FeaturedCard({
+  adding,
+  getButtonClasses,
+  getButtonLabel,
   product,
   size,
   handleShowModal,
+  handleQuickAdd,
 }: {
+  adding: Record<number, boolean>,
+  getButtonClasses: (productId: number) => string;
+  getButtonLabel: (productId: number) => React.ReactNode;
   product: StorefrontProduct;
   size: "small" | "large";
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
+  handleQuickAdd: (e: React.MouseEvent, p: StorefrontProduct) => void;
 }) {
   const frame = size === "small" ? 220 : 260; // image frame size (consistent)
   const padding = size === "small" ? "p-5" : "p-6";
@@ -93,7 +259,6 @@ function FeaturedCard({
 
   const defaultIdx = Math.max(0, normalizedImages.findIndex((img) => img.isDefault));
   const [currentIndex, setCurrentIndex] = useState(defaultIdx);
-  const [adding, setAdding] = useState(false);
 
   const total = normalizedImages.length;
   const currentImg = total ? normalizedImages[currentIndex] : null;
@@ -117,20 +282,22 @@ function FeaturedCard({
     product.prices?.price?.value ??
     null;
 
-     const quickAdd = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      setAdding(true);
-      await addToCart({ productId: product.entityId, quantity: 1 });
-      handleShowModal(true, product.entityId, { startOnSuccess: true }); // ✅ open success
-    } catch (err) {
-      console.error("Quick add failed:", err);
-      // Optional: open modal product step instead
-      handleShowModal(true, product.entityId, { startOnSuccess: false });
-    } finally {
-      setAdding(false);
-    }
-  };
+  // const quickAdd = async (e: React.MouseEvent) => {
+  //   e.stopPropagation();
+  //   try {
+  //     setAdding(true);
+  //     await addToCart({ productId: product.entityId, quantity: 1 });
+  //     handleShowModal(true, product.entityId, { startOnSuccess: true }); // ✅ open success
+  //   } catch (err) {
+  //     console.error("Quick add failed:", err);
+  //     // Optional: open modal product step instead
+  //     handleShowModal(true, product.entityId, { startOnSuccess: false });
+  //   } finally {
+  //     setAdding(false);
+  //   }
+  // };
+
+
 
   return (
     <div
@@ -217,9 +384,8 @@ function FeaturedCard({
                     e.stopPropagation();
                     setCurrentIndex(idx);
                   }}
-                  className={`shrink-0 rounded-lg border ${
-                    idx === currentIndex ? "border-black" : "border-transparent"
-                  } bg-white shadow-sm hover:shadow transition`}
+                  className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
+                    } bg-white shadow-sm hover:shadow transition`}
                   title={`Image ${idx + 1}`}
                 >
                   <Image src={img.url} alt={img.altText ?? product.name} width={44} height={44} className="rounded-lg object-contain p-1" />
@@ -245,12 +411,17 @@ function FeaturedCard({
           <p className="text-base font-semibold text-gray-900">{price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}</p>
 
           <button
-            onClick={quickAdd}
-            disabled={adding}
-            className="px-4 py-2 rounded-xl bg-black hover:bg-blue-600 text-white shadow-sm hover:shadow-md transition hover:scale-[1.03] disabled:opacity-60 hover:cursor-pointer"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleQuickAdd(e, product);
+            }}
+            disabled={!!adding[product.entityId]} // we still disable only while *actually* adding
+            className={getButtonClasses(product.entityId)}
             type="button"
+            title="Add 1 to cart"
           >
-            {adding ? "Adding…" : "Add to Cart"}
+            {getButtonLabel(product.entityId)}
           </button>
         </div>
       </div>

@@ -119,16 +119,6 @@ export default function ProductModal({
     purchase.setQuantity(Math.max(1, value));
   };
 
-  const currentLink = useMemo(() => {
-    const p: any = productDetail ?? currentProduct;
-    const path = p?.path ?? currentProduct?.path ?? null;
-    return {
-      href: `${toProductUrl(path)}?id=${currentProduct.entityId}`,
-      path,
-      entityId: currentProduct.entityId,
-    };
-  }, [productDetail, currentProduct]);
-
   const displayPrice = useMemo(() => {
     const p: any = productDetail ?? currentProduct;
     const sale = p?.prices?.salePrice?.value;

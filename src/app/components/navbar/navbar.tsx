@@ -48,31 +48,31 @@ function NavLink({
 }
 
 export default function Navbar() {
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const count = useCartBadgeCount();
 
-  const displayName =
-    !user?.firstName || !user?.lastName
-      ? "Valued Customer"
-      : `${user.firstName} ${user.lastName}`;
+  // const displayName =
+  //   !user?.firstName || !user?.lastName
+  //     ? "Valued Customer"
+  //     : `${user.firstName} ${user.lastName}`;
 
   return (
     <header className="w-full bg-white border-b border-black/10">
       <div className="mx-auto max-w-6xl px-4">
-        <div className="grid grid-cols-3 items-center py-3">
+        <div className="flex items-center py-3">
           {/* LEFT: links */}
-          <div className="hidden md:flex items-center justify-start gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <NavLink href="/">Home</NavLink>
             <NavLink href="/products">Products</NavLink>
           </div>
 
           {/* MIDDLE: cart */}
-          <div className="hidden md:flex items-center justify-center">
+          <div className="hidden md:flex items-center ml-auto">
             <CartDropdown count={count} />
           </div>
 
           {/* RIGHT: auth */}
-          <div className="hidden md:flex items-center justify-end gap-3">
+          {/* <div className="hidden md:flex items-center justify-end gap-3">
             {user ? (
               <>
                 <div className="hidden lg:flex items-center">
@@ -105,12 +105,12 @@ export default function Navbar() {
                 Login
               </Link>
             )}
-          </div>
+          </div> */}
 
           {/* MOBILE */}
-          <div className="md:hidden col-span-3 flex items-center justify-between">
+          <div className="w-full flex justify-between md:hidden">
+            <Dropdown />
             <CartDropdown count={count} />  
-            <Dropdown user={user} />
           </div>
         </div>
       </div>

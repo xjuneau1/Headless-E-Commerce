@@ -180,7 +180,7 @@ export default function CartDropdown({ count }: { count: number }) {
             {open && (
                 <>
                     {/* ✅ MOBILE full-screen cart */}
-                    <div className="fixed inset-0 z-50 sm:hidden">
+                    <div className="fixed inset-0 z-50 md:hidden">
                         {/* backdrop */}
                         <button
                             type="button"

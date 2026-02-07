@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCart } from "@/app/lib/cartClient";
 import { useRouter } from "next/navigation";
+import { computeCartCount, setCartCount } from "@/app/lib/cartCount";
 
 type UIItem = {
   id: string;
@@ -46,6 +47,7 @@ export default function CartPageClient() {
   };
 
   const removeItem = (prevCart: any, lineItemId: string) => {
+    
     const filt = (arr: any[]) => (arr ?? []).filter((i: any) => String(i.entityId) !== lineItemId);
     return {
       ...prevCart,
@@ -212,6 +214,7 @@ export default function CartPageClient() {
 
     setCart((prev: any) => (prev ? patchQty(prev, lineItemId, nextQty) : prev));
     scheduleServerUpdate(lineItemId, nextQty);
+    setCartCount(nextQty)
   };
 
   const confirmRemoveItem = async () => {
@@ -225,7 +228,9 @@ export default function CartPageClient() {
     }
 
     setCart((prev: any) => (prev ? removeItem(prev, lineItemId) : prev));
-
+    if (cart?.lineItems.physicalItems?.length === 0 && cart?.lineItems.digitalItems?.length === 0){
+      setCartCount(0)
+    }
     const variantItem = allCartItems.find(
       (item) => item.key === pendingRemovalItem.key && item.storedLabel === pendingRemovalItem.storedLabel
     );
@@ -244,9 +249,10 @@ export default function CartPageClient() {
       });
 
       const json = await res.json().catch(() => null);
-
+      
       if (!res.ok) {
         console.error("Remove failed:", json);
+        
         fetchCart();
       } else {
         const remainingAfter =
@@ -257,6 +263,7 @@ export default function CartPageClient() {
     } finally {
       setPendingRemovalItem(null);
       setPreviousQuantity(null);
+      
     }
   };
 
