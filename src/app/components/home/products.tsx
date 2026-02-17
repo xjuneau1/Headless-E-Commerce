@@ -80,10 +80,10 @@ export default function Products({
                     <Link
                       key={p.entityId}
                       href={`${toProductUrl(p.path)}?id=${p.entityId}`}
-                      className="group block rounded-2xl border border-black/10 bg-white p-5 shadow-sm hover:shadow-md transition hover:-translate-y-[2px]"
+                      className="group block rounded-2xl p-5 hover:shadow-md transition hover:-translate-y-[2px]"
                     >
 
-                      <div className="relative h-[220px] rounded-2xl bg-gray-50 border border-black/5 overflow-hidden">
+                      <div className="relative h-[220px] rounded-2xl overflow-hidden">
                         {img ? (
                           <Image
                             src={img}

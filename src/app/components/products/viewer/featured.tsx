@@ -308,7 +308,7 @@ function FeaturedCard({
         hover:border-black/10 bg-white
         hover:shadow-sm hover:shadow-md transition
         flex flex-col
-        hover:cursor-pointer
+        hover:cursor-pointer hover:-translate-y-[2px]
       `}
     >
       {/* TITLE */}
