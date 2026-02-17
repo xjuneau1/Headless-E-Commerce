@@ -34,9 +34,6 @@ export async function GET(req: Request) {
                       sku
                       plainTextDescription
                       addToCartUrl
-                      height 
-                      width 
-                      depth
                       productOptions{
                         edges {
                           node {
@@ -105,7 +102,7 @@ export async function GET(req: Request) {
 
       const productsConn = json?.data?.site?.search?.searchProducts?.products;
       const products = (productsConn?.edges ?? []).map((e: any) => e.node);
-
+      
       return NextResponse.json(
         { products, pageInfo: productsConn?.pageInfo ?? null, mode: "search" },
         { status: 200 }
@@ -212,7 +209,7 @@ export async function GET(req: Request) {
 
     const productsConn = json?.data?.site?.products;
     const products = (productsConn?.edges ?? []).map((e: any) => e.node);
-
+    console.log("BROWSE RESULTS", { products: products, pageInfo: productsConn?.pageInfo });
     return NextResponse.json(
       { products, pageInfo: productsConn?.pageInfo ?? null, mode: "browse" },
       { status: 200 }

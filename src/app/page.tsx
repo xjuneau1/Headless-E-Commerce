@@ -2,15 +2,29 @@ import About from "./components/home/about";
 import Products from "./components/home/products";
 import Welcome from "./components/home/welcome";
 import { StorefrontProduct } from "@/interfaces/StorefrontProduct";
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+
+import { headers } from "next/headers";
 
 async function getProducts() {
-  const res = await fetch(`${baseUrl}/api/products`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to fetch products");
-  return res.json();
+  const headersList = await headers();
+  const host = headersList.get("host");
+  const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
+
+  const res = await fetch(`${protocol}://${host}/api/products`, {
+    cache: "no-store",
+  });
+
+  const text = await res.text();
+
+  if (!res.ok) {
+    console.error("GET /api/products failed:", res.status, text);
+    throw new Error(`Failed to fetch products: ${res.status}`);
+  }
+
+  return JSON.parse(text);
 }
 
-export default async function HomePage (){
+export default async function HomePage() {
   const [productsJson] = await Promise.all([
     getProducts(),
   ]);
@@ -18,10 +32,10 @@ export default async function HomePage (){
 
   return (
     <div className="w-full h-full overflow-hidden flex flex-col items-center">
-      
+
       <Welcome />
-      <Products products={products}/>
-      
+      <Products products={products} />
+
       <About />
     </div>
   )

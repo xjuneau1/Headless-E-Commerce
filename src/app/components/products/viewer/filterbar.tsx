@@ -18,18 +18,27 @@ function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
 
-function getRoundedStars(p: any): number {
-  const rs = p?.reviewSummary;
-  const count = Number(rs?.numberOfReviews ?? 0);
-  const sum = Number(rs?.summationOfRatings ?? 0);
+function niceStep(range: number) {
+  // Choose a human-friendly bucket size based on total range
+  if (range <= 200) return 25;
+  if (range <= 500) return 50;
+  if (range <= 1500) return 100;
+  if (range <= 5000) return 500;
+  if (range <= 15000) return 1000;
+  if (range <= 50000) return 5000;
+  return 10000;
+}
 
-  if (!Number.isFinite(count) || count <= 0) return 0;
-  if (!Number.isFinite(sum) || sum <= 0) return 0;
+function roundDown(n: number, step: number) {
+  return Math.floor(n / step) * step;
+}
 
-  const avg = sum / count;
-  if (!Number.isFinite(avg) || avg <= 0) return 0;
+function roundUp(n: number, step: number) {
+  return Math.ceil(n / step) * step;
+}
 
-  return clamp(Math.round(avg), 1, 5);
+function fmtMoney(n: number) {
+  return `$${Math.round(n).toLocaleString()}`;
 }
 
 function RemovePill({ onClick }: { onClick: () => void }) {
@@ -67,44 +76,6 @@ function SectionTitle({
   );
 }
 
-function StarPicker({
-  value,
-  onChange,
-}: {
-  value: number | null;
-  onChange: (v: number | null) => void;
-}) {
-  const selected = value ?? 0;
-
-  return (
-    <div className="px-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          {Array.from({ length: 5 }).map((_, i) => {
-            const star = i + 1;
-            const active = star <= selected;
-
-            return (
-              <button
-                key={star}
-                type="button"
-                onClick={() => onChange(star)}
-                className={`
-                  text-2xl leading-none transition hover:cursor-pointer
-                  ${active ? "text-yellow-500" : "text-gray-300 hover:text-gray-400"}
-                `}
-                aria-label={`${star} star`}
-                title={`${star} star`}
-              >
-                ★
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function FilterBar({
   categories,
@@ -140,7 +111,56 @@ export default function FilterBar({
   const [minInput, setMinInput] = useState<string>("");
   const [maxInput, setMaxInput] = useState<string>("");
 
-  const [minStars, setMinStars] = useState<number | null>(null);
+  const pricePills = useMemo(() => {
+    if (!prices.length) return [];
+
+    const min = minAvailable;
+    const max = maxAvailable;
+    const range = Math.max(0, max - min);
+
+    // Pick a nice step size, and build 3 middle buckets + under/over (total 5 pills)
+    const step = niceStep(range);
+
+    const start = roundDown(min, step);
+    const end = roundUp(max, step);
+
+    // Aim for ~3 interior buckets (so UI doesn't explode)
+    const interiorBuckets = 3;
+    const width = Math.max(step, Math.ceil((end - start) / interiorBuckets / step) * step);
+
+    const cuts: number[] = [];
+    let cursor = start;
+
+    // create 3 cut points (start, start+width, start+2width, start+3width)
+    for (let i = 0; i <= interiorBuckets; i++) {
+      cuts.push(cursor);
+      cursor += width;
+    }
+
+    // Ensure last cut reaches end
+    if (cuts[cuts.length - 1] < end) cuts[cuts.length - 1] = end;
+
+    const underMax = cuts[1]; // "Under X"
+    const mid1Min = cuts[1];
+    const mid1Max = cuts[2];
+    const mid2Min = cuts[2];
+    const mid2Max = cuts[3];
+    const overMin = cuts[3]; // "X+"
+
+    const pills = [
+      { label: "Any", min: null as number | null, max: null as number | null },
+      { label: `Under ${fmtMoney(underMax)}`, min: null, max: underMax },
+      { label: `${fmtMoney(mid1Min)}–${fmtMoney(mid1Max)}`, min: mid1Min, max: mid1Max },
+      { label: `${fmtMoney(mid2Min)}–${fmtMoney(mid2Max)}`, min: mid2Min, max: mid2Max },
+      { label: `${fmtMoney(overMin)}+`, min: overMin, max: null },
+    ];
+
+    // Remove duplicates / weird cases when range is tiny
+    const dedup = new Map<string, { label: string; min: number | null; max: number | null }>();
+    for (const p of pills) dedup.set(p.label, p);
+
+    return Array.from(dedup.values());
+  }, [prices.length, minAvailable, maxAvailable]);
 
   const brands = useMemo(() => {
     const set = new Set<string>();
@@ -151,14 +171,7 @@ export default function FilterBar({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [safeProducts]);
 
-  const ratingCounts = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0];
-    for (const p of safeProducts as any[]) {
-      const s = getRoundedStars(p);
-      if (s >= 0 && s <= 5) counts[s] += 1;
-    }
-    return counts;
-  }, [safeProducts]);
+
 
   useEffect(() => {
     onChangeBrands(selectedBrands);
@@ -174,9 +187,7 @@ export default function FilterBar({
     });
   }, [minInput, maxInput, onChangePrice]);
 
-  useEffect(() => {
-    onChangeRating(minStars);
-  }, [minStars, onChangeRating]);
+
 
   const toggleBrand = (name: string) => {
     setSelectedBrands((prev) =>
@@ -187,11 +198,9 @@ export default function FilterBar({
   const clearAll = () => {
     setActiveCategory(null);
     showByCategory(null);
-
     setSelectedBrands([]);
     setMinInput("");
     setMaxInput("");
-    setMinStars(null);
   };
 
   // ✅ per-filter clears
@@ -207,7 +216,6 @@ export default function FilterBar({
     setMaxInput("");
   };
 
-  const clearRating = () => setMinStars(null);
 
   const setQuickRange = (min: number | null, max: number | null) => {
     setMinInput(min == null ? "" : String(min));
@@ -217,15 +225,12 @@ export default function FilterBar({
   const isCategoryApplied = activeCategory !== null;
   const isBrandApplied = selectedBrands.length > 0;
   const isPriceApplied = minInput.trim() !== "" || maxInput.trim() !== "";
-  const isRatingApplied = minStars !== null;
 
   return (
     <div
       className="
         relative w-full md:w-1/6
         p-4
-        border-r border-black/10
-        shadow-inner
         flex flex-col gap-6
       "
     >
@@ -282,11 +287,6 @@ export default function FilterBar({
         </div>
       </div>
 
-      {/* Rating */}
-      {/* <div className="flex flex-col gap-3">
-        <SectionTitle title="Rating" showRemove={isRatingApplied} onRemove={clearRating} />
-        <StarPicker value={minStars} onChange={setMinStars} />
-      </div> */}
 
       {/* Brand */}
       <div className="flex flex-col gap-3">
@@ -352,34 +352,16 @@ export default function FilterBar({
 
         {prices.length > 0 && (
           <div className="flex flex-wrap gap-2 px-2">
-            <button
-              type="button"
-              onClick={() => setQuickRange(null, null)}
-              className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
-            >
-              Any
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickRange(0, 50)}
-              className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
-            >
-              Under $50
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickRange(50, 100)}
-              className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
-            >
-              $50–$100
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickRange(100, null)}
-              className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
-            >
-              $100+
-            </button>
+            {pricePills.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => setQuickRange(p.min, p.max)}
+                className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
         )}
       </div>

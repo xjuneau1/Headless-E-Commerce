@@ -203,7 +203,7 @@ export default function Featured({
           {/* ✅ make cards horizontally scrollable on small screens */}
           <div className="flex flex-row gap-6 w-full overflow-x-auto pb-3 justify-start md:justify-center scroll-smooth">
             {featured.map((product) => (
-              <div key={product.entityId} className="min-w-[320px] md:min-w-0 md:w-1/3">
+              <div key={product.entityId} className="min-w-[320px] md:min-w-0 md:w-1/4">
                 <FeaturedCard
                   handleQuickAdd={handleQuickAdd}
                   getButtonClasses={getButtonClasses}
@@ -303,10 +303,10 @@ function FeaturedCard({
     <div
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
-        group relative w-full h-full rounded-2xl ${padding}
-        border border-black/10 bg-white
-        shadow-sm hover:shadow-md transition
-        flex flex-col ${minH}
+        group relative w-full rounded-2xl ${padding}
+        hover:border-black/10 bg-white
+        hover:shadow-sm hover:shadow-md transition
+        flex flex-col
         hover:cursor-pointer
       `}
     >
@@ -320,7 +320,7 @@ function FeaturedCard({
       {/* IMAGE */}
       <div className="mt-3 w-full flex justify-center">
         <div
-          className="relative rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden"
+          className="relative overflow-hidden"
           style={{ width: frame, height: frame }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -340,7 +340,7 @@ function FeaturedCard({
         </div>
       </div>
 
-      {/* ARROWS */}
+{/*       
       <div className="mt-3 h-[44px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         {total > 1 ? (
           <div className="flex items-center">
@@ -371,7 +371,7 @@ function FeaturedCard({
         )}
       </div>
 
-      {/* THUMBS */}
+      
       <div className="h-[54px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         {total > 1 ? (
           <div className="w-full overflow-x-auto">
@@ -398,14 +398,14 @@ function FeaturedCard({
         )}
       </div>
 
-      {/* DESCRIPTION */}
+      
       <div className="mt-3 min-h-[72px] flex items-start justify-center">
         <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
           {description}
         </p>
       </div>
 
-      {/* BOTTOM */}
+      
       <div className="mt-auto pt-4">
         <div className="w-full flex items-center justify-between">
           <p className="text-base font-semibold text-gray-900">{price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}</p>
@@ -424,7 +424,7 @@ function FeaturedCard({
             {getButtonLabel(product.entityId)}
           </button>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 }

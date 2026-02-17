@@ -79,21 +79,21 @@ export default function ProductViewer({
     max: null,
   });
   const [ratingFilter, setRatingFilter] = useState<number | null>(null);
+
+  // ✅ remote pagination (Storefront cursor paging)
+  const LIMIT = 12; // server page size
+  const [remoteProducts, setRemoteProducts] = useState<StorefrontProduct[]>(productsArray);
+  const [remotePageInfo, setRemotePageInfo] = useState<{ hasNextPage: boolean; endCursor: string | null } | null>(null);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [remoteLoadingMore, setRemoteLoadingMore] = useState(false);
+
   // ✅ image state
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
-  const PAGE_SIZE = 6;
-  const [page, setPage] = useState(0);
-
+  // ✅ Quick add UI
   const [adding, setAdding] = useState<Record<number, boolean>>({});
-
-  // ✅ Button label override (per product)
   const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
-
-  // ✅ Button visual mode (per product)
   const [quickAddMode, setQuickAddMode] = useState<Record<number, ButtonMode>>({});
-
-  // Keep timeout handles so we can cancel/replace them
   const timersRef = useRef<Record<number, { clear?: number; open?: number }>>({});
 
   const clearTimersFor = (productId: number) => {
@@ -122,20 +122,16 @@ export default function ProductViewer({
   };
 
   const setSelectOptionsUiFor = (productId: number) => {
-    // Cancel any previous timers for this product
     clearTimersFor(productId);
 
-    // Set button label + style immediately
     setQuickAddMsg((prev) => ({ ...prev, [productId]: "Select Options" }));
     setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
 
-    // After a short delay, show the modal (keeps your "see the label change" effect)
     const open = window.setTimeout(() => {
-      setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" })); // visual cue "something is happening"
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" }));
       handleShowModal(true, productId);
     }, 1500);
 
-    // Auto-revert back to normal after a bit (your original 3.5s vibe)
     const clear = window.setTimeout(() => {
       clearQuickUiFor(productId);
     }, 3500);
@@ -143,19 +139,76 @@ export default function ProductViewer({
     timersRef.current[productId] = { open, clear };
   };
 
-  // Reset page + indices when product list changes
+  // keep in sync if parent sends a new first page (SSR/props change)
   useEffect(() => {
-    setCurrentIndices({});
-    setPage(0);
-    // also clear any per-product UI state (prevents stale "Select Options" after filters/pagination)
-    setQuickAddMsg({});
-    setQuickAddMode({});
-    timersRef.current = {};
+    setRemoteProducts(productsArray);
   }, [productsArray]);
 
-  // ✅ derive filtered products (category + brand + price)
+  const buildBaseParams = () => {
+    const sp = new URLSearchParams();
+    sp.set("limit", String(LIMIT));
+
+    // ✅ server-supported filters (your API supports these)
+    if (activeCategoryId != null) sp.set("category", String(activeCategoryId));
+    if (priceFilter.min != null) sp.set("min_price", String(priceFilter.min));
+    if (priceFilter.max != null) sp.set("max_price", String(priceFilter.max));
+
+    return sp;
+  };
+
+  const fetchFirstPageRemote = async () => {
+    setRemoteLoading(true);
+    try {
+      const sp = buildBaseParams();
+      const res = await fetch(`/api/products?${sp.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to fetch products");
+      const data = await res.json();
+
+      setRemoteProducts((data.products ?? []) as StorefrontProduct[]);
+      setRemotePageInfo(data.pageInfo ?? null);
+    } finally {
+      setRemoteLoading(false);
+    }
+  };
+
+  const fetchNextPageRemote = async () => {
+    if (!remotePageInfo?.hasNextPage || !remotePageInfo?.endCursor) return;
+
+    setRemoteLoadingMore(true);
+    try {
+      const sp = buildBaseParams();
+      sp.set("after", remotePageInfo.endCursor);
+
+      const res = await fetch(`/api/products?${sp.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to fetch next page");
+      const data = await res.json();
+
+      const nextProducts = (data.products ?? []) as StorefrontProduct[];
+      const nextInfo = data.pageInfo ?? null;
+
+      // ✅ append, de-dupe by entityId
+      setRemoteProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.entityId));
+        const merged = [...prev];
+        for (const p of nextProducts) if (!seen.has(p.entityId)) merged.push(p);
+        return merged;
+      });
+
+      setRemotePageInfo(nextInfo);
+    } finally {
+      setRemoteLoadingMore(false);
+    }
+  };
+
+  // ✅ only refetch server when server-supported filters change
+  useEffect(() => {
+    fetchFirstPageRemote();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
+
+  // ✅ derive filtered products (category + brand + price + rating)
   const filteredProducts = useMemo(() => {
-    let list = productsArray;
+    let list = remoteProducts;
 
     if (activeCategoryId != null) {
       list = list.filter((p) => {
@@ -194,16 +247,44 @@ export default function ProductViewer({
     }
 
     return list;
-  }, [productsArray, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
+  }, [remoteProducts, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
 
-  useEffect(() => {
-    const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
-    setPage((p) => Math.min(p, maxPage));
-  }, [filteredProducts.length]);
+  // ✅ "Load more" style: reveal more cards progressively
+  const STEP = 12; // how many new cards show per click
+  const [visibleCount, setVisibleCount] = useState(STEP);
 
+  // reset visible count when filters change (client-side)
   useEffect(() => {
-    setPage(0);
-  }, [activeCategoryId, brandFilter, priceFilter]);
+    setVisibleCount(STEP);
+  }, [activeCategoryId, brandFilter, priceFilter, ratingFilter]);
+
+  // reset per-product UI when the underlying list changes significantly
+  useEffect(() => {
+    setCurrentIndices({});
+    setQuickAddMsg({});
+    setQuickAddMode({});
+    timersRef.current = {};
+  }, [remoteProducts]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  );
+
+  const handleLoadMore = async () => {
+    // 1) Reveal more already-loaded items
+    if (visibleCount < filteredProducts.length) {
+      setVisibleCount((c) => Math.min(c + STEP, filteredProducts.length));
+      return;
+    }
+
+    // 2) If we’ve revealed everything loaded so far, fetch next remote page (if any)
+    if (remotePageInfo?.hasNextPage && !remoteLoadingMore) {
+      await fetchNextPageRemote();
+      // after new products are appended, show the next chunk
+      setVisibleCount((c) => c + STEP);
+    }
+  };
 
   const nextImage = (productId: number, totalImages: number) => {
     setCurrentIndices((prev) => {
@@ -225,16 +306,10 @@ export default function ProductViewer({
     setActiveCategoryId(categoryEntityId);
   };
 
-  const maxPage = Math.max(0, Math.ceil(filteredProducts.length / PAGE_SIZE) - 1);
-  const pageStart = page * PAGE_SIZE;
-  const visibleProducts = filteredProducts.slice(pageStart, pageStart + PAGE_SIZE);
-
   const handleQuickAdd = async (e: React.MouseEvent, p: StorefrontProduct) => {
     e.stopPropagation();
-
     const productId = p.entityId;
 
-    // If the button is already in "select/loading" state, treat click as "open modal now"
     const mode = quickAddMode[productId];
     if (mode === "select" || mode === "loading") {
       clearQuickUiFor(productId);
@@ -245,19 +320,15 @@ export default function ProductViewer({
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
       await addToCart({ productId, quantity: 1 });
-
       window.dispatchEvent(new Event("cart:open"));
     } catch (err: any) {
       console.error("Quick add failed (structured):", err);
 
       if (err?.code === "VARIANT_REQUIRED") {
-        // ✅ Change button label + style, then open modal after a short delay
         setSelectOptionsUiFor(productId);
         return;
       }
 
-      // For generic failures, you can optionally flash a label too (no modal)
-      // (If you prefer NO label changes on generic failures, delete this block.)
       clearTimersFor(productId);
       setQuickAddMsg((prev) => ({ ...prev, [productId]: "Try Again" }));
       setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
@@ -293,7 +364,6 @@ export default function ProductViewer({
       `;
     }
 
-    // default
     return `
       px-4 py-2 rounded-xl
       bg-black hover:bg-blue-600 text-white
@@ -309,14 +379,18 @@ export default function ProductViewer({
     return adding[productId] ? "Adding…" : "Add to Cart";
   };
 
+  const canLoadMore =
+    filteredProducts.length > 0 &&
+    (visibleCount < filteredProducts.length || !!remotePageInfo?.hasNextPage);
+
   return (
     <div className="flex flex-col w-full h-full items-center">
-      <ProductViewerBanner total={productsArray.length} filtered={filteredProducts.length} />
+      <ProductViewerBanner total={remoteProducts.length} filtered={filteredProducts.length} />
 
-      <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg border border-black/5 bg-white overflow-hidden">
+      <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg bg-white overflow-hidden">
         <FilterBar
           categories={categories}
-          products={productsArray}
+          products={remoteProducts}
           showByCategory={showByCategory}
           onChangeBrands={setBrandFilter}
           onChangePrice={setPriceFilter}
@@ -324,41 +398,18 @@ export default function ProductViewer({
         />
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
-          {/* top controls */}
+          {/* top header */}
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <h2 className="text-xl font-semibold">Products</h2>
               <p className="text-sm text-gray-500">
-                Showing {filteredProducts.length === 0 ? 0 : pageStart + 1}–
-                {Math.min(pageStart + PAGE_SIZE, filteredProducts.length)} of {filteredProducts.length}
+                Showing {filteredProducts.length === 0 ? 0 : 1}–
+                {Math.min(visibleCount, filteredProducts.length)} of {filteredProducts.length}
               </p>
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
-                title="Previous"
-              >
-                <FaArrowLeft />
-              </button>
-
-              <span className="text-sm text-gray-600 min-w-[80px] text-center">
-                Page {page + 1} / {maxPage + 1}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(maxPage, p + 1))}
-                disabled={page >= maxPage}
-                className="px-3 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
-                title="Next"
-              >
-                <FaArrowRight />
-              </button>
-            </div>
+            {remoteLoading && (
+              <div className="text-sm text-gray-500">Loading…</div>
+            )}
           </div>
 
           {/* GRID */}
@@ -376,7 +427,10 @@ export default function ProductViewer({
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
-                const currentIndex = Math.min(currentIndices[productId] || 0, Math.max(totalImages - 1, 0));
+                const currentIndex = Math.min(
+                  currentIndices[productId] || 0,
+                  Math.max(totalImages - 1, 0)
+                );
                 const currentImg = images[currentIndex] ?? null;
 
                 const price = getPrice(p);
@@ -389,8 +443,8 @@ export default function ProductViewer({
                       handleShowModal(true, productId);
                     }}
                     className="
-                      group relative w-full rounded-2xl p-5
-                      border border-black/10 bg-white shadow-sm
+                      group relative w-full  p-5
+                      hover:shadow-md rounded-3xl
                       transition hover:shadow-md hover:cursor-pointer
                       flex flex-col min-h-[600px]
                     "
@@ -430,7 +484,7 @@ export default function ProductViewer({
                               e.stopPropagation();
                               prevImage(productId, totalImages);
                             }}
-                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition hover:cursor-pointer"
                             type="button"
                             title="Previous image"
                           >
@@ -444,7 +498,7 @@ export default function ProductViewer({
                               e.stopPropagation();
                               nextImage(productId, totalImages);
                             }}
-                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
+                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition hover:cursor-pointer"
                             type="button"
                             title="Next image"
                           >
@@ -512,7 +566,7 @@ export default function ProductViewer({
                             e.stopPropagation();
                             handleQuickAdd(e, p);
                           }}
-                          disabled={!!adding[productId]} // we still disable only while *actually* adding
+                          disabled={!!adding[productId]}
                           className={getButtonClasses(productId)}
                           type="button"
                           title="Add 1 to cart"
@@ -527,27 +581,21 @@ export default function ProductViewer({
             )}
           </div>
 
-          {/* bottom controls */}
-          {filteredProducts.length > PAGE_SIZE && (
-            <div className="flex items-center justify-center gap-2 pt-2">
+          {/* Load More */}
+          {canLoadMore && (
+            <div className="flex justify-center pt-2">
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-                className="px-4 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
+                onClick={handleLoadMore}
+                disabled={remoteLoadingMore}
+                className="
+                  px-5 py-3 rounded-xl
+                  border border-black/10
+                  bg-white shadow-sm hover:shadow
+                  disabled:opacity-50 transition
+                "
               >
-                Prev
-              </button>
-              <span className="text-sm text-gray-600">
-                Page {page + 1} / {maxPage + 1}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(maxPage, p + 1))}
-                disabled={page >= maxPage}
-                className="px-4 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow disabled:opacity-40 transition"
-              >
-                Next
+                {remoteLoadingMore ? "Loading…" : "Load More Products"}
               </button>
             </div>
           )}
