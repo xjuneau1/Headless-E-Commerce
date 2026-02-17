@@ -28,7 +28,7 @@ export default function Products({
 
   const items = useMemo(() => (products ?? []).slice(0, limit), [products, limit]);
   return (
-    <section className="w-full px-4 md:px-8 mt-10">
+    <section className="w-full px-4 md:px-8 mt-10 mb-20">
       <div className="mx-auto max-w-6xl">
         {/* banner/header */}
         <div className="rounded-3xl border border-black/10 bg-white shadow-sm p-6 md:p-8">
