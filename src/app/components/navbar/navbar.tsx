@@ -2,10 +2,10 @@
 
 import Dropdown from "./dropdown";
 import Link from "next/link";
-import LogoutButton from "../login/LogoutButton";
-import DashboardButton from "../dashboard/DashboardButton";
+// import LogoutButton from "../login/LogoutButton";
+// import DashboardButton from "../dashboard/DashboardButton";
 import { useState, useEffect } from "react";
-import { useAuth } from "../login/UserContext";
+// import { useAuth } from "../login/UserContext";
 import { getCart } from "@/app/lib/cartClient";
 import { getCartCount } from "@/app/lib/cartCount";
 import CartDropdown from "./cartdropdown";
