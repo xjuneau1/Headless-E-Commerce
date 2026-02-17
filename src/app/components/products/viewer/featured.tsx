@@ -199,8 +199,9 @@ export default function Featured({
       )}
 
       {featured.length >= 3 && (
-        <div className="flex flex-col justify-center p-2 w-full mb-16">
+        <div className="flex flex-col justify-center items-center p-2 w-full mb-16">
           {/* ✅ make cards horizontally scrollable on small screens */}
+          <div className="text-black/60 text-sm md:hidden">Swipe to view →</div>
           <div className="flex flex-row gap-6 w-full overflow-x-auto pb-3 justify-start md:justify-center scroll-smooth">
             {featured.map((product) => (
               <div key={product.entityId} className="min-w-[320px] md:min-w-0 md:w-1/4">
