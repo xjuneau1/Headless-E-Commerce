@@ -6,6 +6,13 @@ import Footer from "./components/banner/footer";
 import TopBanner from "./components/banner/topbanner";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
+import {Oswald} from "next/font/google";
+
+export const oswald = Oswald({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-oswald",
+});
 
 export const metadata: Metadata = {
   title: "Atlantic Compressor",
@@ -32,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
-      <body className="antialiased">
+      <body className={`antialiased ${oswald.className} font-sans bg-gray-50 text-gray-900 tracking-wider`}>
         
           <div className="sticky top-0 z-50">
             <TopBanner />

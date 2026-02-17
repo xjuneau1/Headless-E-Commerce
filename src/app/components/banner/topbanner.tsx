@@ -11,7 +11,7 @@ export default function TopBanner() {
           <div className="py-3">
           <Link
             href="/"
-            className="text-xl sm:text-2xl font-bold text-black tracking-tight hover:opacity-90 transition"
+            className="text-xl sm:text-2xl font-bold text-black tracking-wide hover:opacity-90 transition"
           >
             Atlantic Compressor
           </Link>

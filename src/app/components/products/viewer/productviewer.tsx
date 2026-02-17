@@ -458,7 +458,7 @@ export default function ProductViewer({
 
                     {/* IMAGE */}
                     <div className="mt-3 w-full flex justify-center">
-                      <div className="relative w-[220px] h-[220px] rounded-2xl bg-gray-50 border border-black/5 shadow-inner overflow-hidden">
+                      <div className="relative w-[220px] h-[220px] rounded-2xl overflow-hidden">
                         {currentImg?.url ? (
                           <Image
                             fill

@@ -6,7 +6,7 @@ export default function Welcome() {
     <>
       <div className="w-full flex flex-col items-center pb-14">
         <div className="w-full max-w-6xl mx-auto flex flex-col items-center">
-          <h1 className="mt-12 text-4xl md:text-6xl font-extrabold tracking-tight text-gray-900 text-center px-4">
+          <h1 className="mt-12 text-4xl md:text-6xl font-extrabold tracking-wide text-gray-900 text-center px-4">
             Atlantic Compressor
           </h1>
 
