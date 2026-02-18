@@ -59,17 +59,6 @@ function getImageUrlsFromDetailOrProduct(
 
   return [];
 }
-const trimFirstImage = (p: StorefrontProduct) => {
-  if (!p.images?.edges) return p;
-  return {
-    ...p,
-    images: {
-      ...p.images,
-      edges: p.images.edges.slice(1), // skip first image to avoid duplicates with gallery
-    },
-  };
-}
-
 export default function ProductModal({
   products,
   currentProduct,
@@ -454,7 +443,8 @@ export default function ProductModal({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                   {relatedProducts.slice(0, 8).map((p) => {
-                    const secondImageUrl = p.images?.edges?.[0]?.node?.url ?? p.defaultImage?.url;
+                    const firstImage = p.images?.edges?.[0]?.node?.url ?? null;
+                    const secondImage = p.images?.edges?.[1]?.node?.url ?? null;
                     return (
                       <Link
                         key={p.entityId}
@@ -469,7 +459,7 @@ export default function ProductModal({
                         <div className="relative w-full aspect-square rounded-xl overflow-hidden">
                           {p.defaultImage?.url ? (
                             <Image
-                              src={secondImageUrl ?? p.defaultImage.url}
+                              src={secondImage || firstImage || p.defaultImage?.url}
                               alt={p.defaultImage.altText ?? p.name}
                               fill
                               className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
@@ -488,8 +478,8 @@ export default function ProductModal({
                       </Link>
                     )
                   }
-                )
-              }
+                  )
+                  }
                 </div>
               </div>
             )}
