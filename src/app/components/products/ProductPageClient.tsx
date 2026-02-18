@@ -21,11 +21,9 @@ export default function ProductPageClient({
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [startOnSuccess, setStartOnSuccess] = useState(false);
 
   const handleShowModal = (show: boolean, id: number, opts?: ShowModalOpts) => {
     setShowModal(show);
-    setStartOnSuccess(!!opts?.startOnSuccess);
 
     const p = allProducts.find((x) => x.entityId === id) || null;
     setCurrentProduct(p);
@@ -34,7 +32,6 @@ export default function ProductPageClient({
   const handleCloseModal = () => {
     setShowModal(false);
     setCurrentProduct(null);
-    setStartOnSuccess(false);
   };
 
   useEffect(() => {
@@ -47,9 +44,7 @@ export default function ProductPageClient({
         <ProductModal
           products={allProducts}
           currentProduct={currentProduct}
-          setCurrentProduct={setCurrentProduct}
           handleCloseModal={handleCloseModal}
-          startOnSuccess={startOnSuccess}
         />
       )}
       <FeaturedBanner count={featured.length} />

@@ -12,9 +12,7 @@ import toProductUrl from "@/app/lib/utils/toProductUrl";
 type ProductModalProps = {
   products: StorefrontProduct[];
   currentProduct: StorefrontProduct;
-  setCurrentProduct: (p: StorefrontProduct | null) => void;
   handleCloseModal: () => void;
-  startOnSuccess?: boolean;
 };
 
 type Img = { url: string; alt?: string };
@@ -75,8 +73,6 @@ const trimFirstImage = (p: StorefrontProduct) => {
 export default function ProductModal({
   products,
   currentProduct,
-  startOnSuccess,
-  setCurrentProduct,
   handleCloseModal,
 }: ProductModalProps) {
   const [adding, setAdding] = useState(false);

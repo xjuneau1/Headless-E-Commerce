@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { createPortal } from "react-dom";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import stripHtml from "@/app/lib/utils/stripHtml";
+import Link from "next/link";
 
 type Product = {
   entityId: number;
@@ -25,7 +24,7 @@ type Product = {
     price?: { value?: number | null; currencyCode?: string | null } | null;
     salePrice?: { value?: number | null; currencyCode?: string | null } | null;
   } | null;
-
+  path?: string;
   options?: any;
   variants?: any;
 };
@@ -55,7 +54,7 @@ function getImageUrls(p: Product): Img[] {
   return urls;
 }
 
-export default function UniqueProductPageClient({ product }: { product: Product }) {
+export default function UniqueProductPageClient({ product, relatedProducts }: { product: Product, relatedProducts: Product[] }) {
   const purchase = useProductPurchase({
     productId: product.entityId,
     productDetail: product,
@@ -114,7 +113,7 @@ export default function UniqueProductPageClient({ product }: { product: Product 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start lg:items-center">
             {/* LEFT */}
             <GalleryPanelFlat
-              images={images}
+              images={images.slice(2, 10)}
               productName={product.name}
               fallbackAlt={fallbackAlt}
             />
@@ -239,6 +238,43 @@ export default function UniqueProductPageClient({ product }: { product: Product 
           </div>
 
         </div>
+        <div>
+        {/* related products */}
+        {relatedProducts.length > 0 && (
+          <div className="my-16 md:mt-32">
+            <h2 className="text-xl font-bold mb-4">Related Products</h2>
+            <div className="flex flex-row flex-wrap items-center justify-center gap-6">
+              {relatedProducts.map((rp) => {
+                const rpImages = getImageUrls(rp);
+                const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
+                return (
+                  <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block">
+                    <div className=" rounded-2xl border border-black/10 bg-white p-4">
+                      <div className="relative w-full h-40 rounded-2xl bg-gray-50 overflow-hidden">
+                        {rpImages[0]?.url ? (
+                          <Image
+                            src={rpImages[0].url}
+                            alt={rpImages[0].alt ?? rpFallbackAlt}
+                            fill
+                            className="object-contain p-4"
+                            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+                            No image
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-2 font-semibold text-sm">{rp.name}</div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        
+      </div>
       </div>
     </div>
   );
@@ -350,6 +386,8 @@ function GalleryPanelFlat({
           <div className="opacity-0 select-none">thumbs</div>
         )}
       </div>
+
+      
     </div>
   );
 }
