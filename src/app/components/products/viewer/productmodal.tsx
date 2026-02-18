@@ -61,6 +61,16 @@ function getImageUrlsFromDetailOrProduct(
 
   return [];
 }
+const trimFirstImage = (p: StorefrontProduct) => {
+  if (!p.images?.edges) return p;
+  return {
+    ...p,
+    images: {
+      ...p.images,
+      edges: p.images.edges.slice(1), // skip first image to avoid duplicates with gallery
+    },
+  };
+}
 
 export default function ProductModal({
   products,
@@ -151,6 +161,8 @@ export default function ProductModal({
       const edges = p.categories?.edges ?? [];
       return edges.some((e) => e?.node?.entityId === primaryCategoryId);
     });
+
+
     setRelatedProducts(filtered.filter((p) => p.entityId !== currentProduct.entityId));
   }, [primaryCategoryId, products, currentProduct.entityId]);
 
@@ -280,7 +292,7 @@ export default function ProductModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* LEFT: gallery */}
               <GalleryPanelFlat
-                images={images}
+                images={images.slice(1, 10)} // limit to 10 images for sanity
                 productName={currentProduct.name}
                 fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
               />
@@ -288,7 +300,7 @@ export default function ProductModal({
               {/* RIGHT: product info */}
               <div className="flex flex-col justify-center gap-5">
                 {/* description */}
-                <div className="relative rounded-2xl border border-black/10 bg-white p-5">
+                <div className="relative rounded-2xl border border-black/10 bg-white p-8">
                   <h3 className="text-sm uppercase tracking-widest text-gray-500">
                     Description
                   </h3>
@@ -445,38 +457,43 @@ export default function ProductModal({
                 <h3 className="text-xl font-semibold mb-4">Related Products</h3>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {relatedProducts.slice(0, 8).map((p) => (
-                    <Link
-                      key={p.entityId}
-                      href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
-                      className="
+                  {relatedProducts.slice(0, 8).map((p) => {
+                    const secondImageUrl = p.images?.edges?.[0]?.node?.url ?? p.defaultImage?.url;
+                    return (
+                      <Link
+                        key={p.entityId}
+                        href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
+                        className="
                         group rounded-2xl p-3 text-left
                         bg-white border border-black/10
                         transition
                         block
                       "
-                    >
-                      <div className="relative w-full aspect-square rounded-xl overflow-hidden">
-                        {p.defaultImage?.url ? (
-                          <Image
-                            src={p.defaultImage.url}
-                            alt={p.defaultImage.altText ?? p.name}
-                            fill
-                            className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
-                            sizes="160px"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
-                            No image
-                          </div>
-                        )}
-                      </div>
+                      >
+                        <div className="relative w-full aspect-square rounded-xl overflow-hidden">
+                          {p.defaultImage?.url ? (
+                            <Image
+                              src={secondImageUrl ?? p.defaultImage.url}
+                              alt={p.defaultImage.altText ?? p.name}
+                              fill
+                              className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
+                              sizes="520px"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+                              No image
+                            </div>
+                          )}
+                        </div>
 
-                      <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
-                        {p.name}
-                      </div>
-                    </Link>
-                  ))}
+                        <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
+                          {p.name}
+                        </div>
+                      </Link>
+                    )
+                  }
+                )
+              }
                 </div>
               </div>
             )}
@@ -519,7 +536,8 @@ function GalleryPanelFlat({
             <Image
               src={current.url}
               alt={current.alt ?? fallbackAlt}
-              fill
+              width={1200}
+              height={1200}
               className="object-contain p-6"
               sizes="520px"
             />
@@ -532,30 +550,28 @@ function GalleryPanelFlat({
       </div>
 
       {/* arrows / counter */}
-      <div className="mt-4 h-[44px] flex items-center justify-center">
+      <div className="mt-4 flex items-center justify-center">
         {total > 1 ? (
-          <div className="flex items-center">
-            <button
+          <div className="flex items-center justify-center">
+            <div
               onClick={prev}
-              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105 hover:cursor-pointer"
-              type="button"
+              className="flex flex-col items-center justify-center px-4 m-2 text-2xl rounded-full bg-white/80 hover:bg-white border transition hover:scale-105 hover:cursor-pointer"
               title="Previous image"
             >
-              <span className="text-lg">‹</span>
-            </button>
+              <span className="pb-1">‹</span>
+            </div>
 
-            <span className="text-xs text-gray-500 w-[64px] text-center">
+            <span className="text-md text-gray-500 w-[64px] text-center">
               {idx + 1}/{total}
             </span>
 
-            <button
+            <div
               onClick={next}
-              className="m-2 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:scale-105 hover:cursor-pointer"
-              type="button"
+              className="flex flex-col items-center justify-center px-4 m-2 text-2xl rounded-full bg-white/80 hover:bg-white border transition hover:scale-105 hover:cursor-pointer"
               title="Next image"
             >
-              <span className="text-lg">›</span>
-            </button>
+              <span className="pb-1">›</span>
+            </div>
           </div>
         ) : (
           <div className="opacity-0 select-none">x</div>
