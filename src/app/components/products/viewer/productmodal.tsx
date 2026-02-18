@@ -285,13 +285,13 @@ export default function ProductModal({
               {/* RIGHT: product info */}
               <div className="flex flex-col justify-center gap-5">
                 {/* description */}
-                <div className="relative rounded-2xl border border-black/10 bg-white p-8">
-                  <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                <div className="relative rounded-2xl border border-black/10 bg-white p-8 pb-16">
+                  <h3 className="text-md uppercase tracking-widest text-gray-500">
                     Description
                   </h3>
 
                   {descriptionText ? (
-                    <p className="text-gray-700 leading-relaxed mt-3 whitespace-pre-line">
+                    <p className="text-lg text-gray-700 leading-relaxed mt-3 pb-4 whitespace-pre-line">
                       {descriptionText}
                     </p>
                   ) : (
