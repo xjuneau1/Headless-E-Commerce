@@ -2,9 +2,6 @@
 import Link from "next/link"
 import { useState, useEffect, useRef } from "react"
 import { FaBars } from "react-icons/fa"
-// interface DropdownProps {
-//   user: { first_name?: string; last_name?: string; email?: string } | null;
-// } { user }: DropdownProps
 export default function Dropdown() {
   const [showMenu, setShowMenu] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -59,15 +56,6 @@ export default function Dropdown() {
             <Link href="/cart" className="px-4 py-3 hover:bg-black/5 transition">
               Cart
             </Link>
-            {/* {user ? (
-              <Link href="/dashboard" className="px-4 py-3 hover:bg-black/5 transition">
-                Dashboard
-              </Link>
-            ) : (
-              <Link href="/login" className="px-4 py-3 hover:bg-black/5 transition">
-                Login
-              </Link>
-            )} */}
           </ul>
 
         </div>

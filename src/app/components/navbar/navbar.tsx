@@ -2,10 +2,7 @@
 
 import Dropdown from "./dropdown";
 import Link from "next/link";
-// import LogoutButton from "../login/LogoutButton";
-// import DashboardButton from "../dashboard/DashboardButton";
 import { useState, useEffect } from "react";
-// import { useAuth } from "../login/UserContext";
 import { getCart } from "@/app/lib/cartClient";
 import { getCartCount } from "@/app/lib/cartCount";
 import CartDropdown from "./cartdropdown";
@@ -48,13 +45,9 @@ function NavLink({
 }
 
 export default function Navbar() {
-  // const { user } = useAuth();
+  
   const count = useCartBadgeCount();
 
-  // const displayName =
-  //   !user?.firstName || !user?.lastName
-  //     ? "Valued Customer"
-  //     : `${user.firstName} ${user.lastName}`;
 
   return (
     <header className="w-full bg-white border-b border-black/10">
@@ -70,42 +63,6 @@ export default function Navbar() {
           <div className="hidden md:flex items-center ml-auto">
             <CartDropdown count={count} />
           </div>
-
-          {/* RIGHT: auth */}
-          {/* <div className="hidden md:flex items-center justify-end gap-3">
-            {user ? (
-              <>
-                <div className="hidden lg:flex items-center">
-                  <span className="text-sm text-gray-600">Welcome,</span>
-                  <span className="ml-2 text-sm font-semibold text-gray-900">
-                    {displayName}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="rounded-xl border border-black/10 bg-white px-3 py-2 shadow-sm hover:shadow transition">
-                    <DashboardButton />
-                  </div>
-
-                  <div className="rounded-xl border border-black/10 bg-white px-3 py-2 shadow-sm hover:shadow transition">
-                    <LogoutButton />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <Link
-                href="/login"
-                className="
-          px-4 py-2 rounded-xl
-          bg-black text-white text-sm font-semibold
-          shadow-sm hover:shadow-md
-          transition hover:scale-[1.02]
-        "
-              >
-                Login
-              </Link>
-            )}
-          </div> */}
 
           {/* MOBILE */}
           <div className="w-full flex justify-between md:hidden">

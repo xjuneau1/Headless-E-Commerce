@@ -59,23 +59,8 @@ async function getAllowedCorsOrigins(): Promise<string[]> {
 
 
 
-// --- Keep this name if your routes already use it ---
-export async function getOptionalCustomerIdFromAuthCookie(): Promise<number | undefined> {
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get("auth_token")?.value;
-  if (!authToken) return undefined;
-
-  try {
-    const payload: any = jwt.verify(authToken, JWT_SECRET);
-    const id = payload?.bcCustomerId;
-    return id ? Number(id) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 // --- Drop-in replacement ---
-export async function createStorefrontToken(customerId?: number): Promise<string> {
+export async function createStorefrontToken(): Promise<string> {
   if (!STORE_HASH) throw new Error("Missing BIGCOMMERCE_STORE_HASH");
   if (!ADMIN_TOKEN) throw new Error("Missing BIGCOMMERCE_ACCESS_TOKEN");
   if (!CHANNEL_ID_RAW || !Number.isFinite(CHANNEL_ID) || CHANNEL_ID <= 0) {
@@ -105,7 +90,6 @@ export async function createStorefrontToken(customerId?: number): Promise<string
         channel_id: CHANNEL_ID,
         expires_at: Math.floor(Date.now() / 1000) + 60 * 60 * 24,
         allowed_cors_origins, // recommended for custom domains :contentReference[oaicite:2]{index=2}
-        ...(customerId ? { customer_id: customerId } : {}),
       }),
     }
   );
@@ -135,16 +119,17 @@ export async function createStorefrontToken(customerId?: number): Promise<string
 export async function getOrCreateStorefrontToken(): Promise<string> {
   const cookieStore = await cookies();
   const existing = cookieStore.get("storefront_token")?.value;
+
   if (existing) return existing;
 
-  const customerId = await getOptionalCustomerIdFromAuthCookie();
-  const token = await createStorefrontToken(customerId);
+  const token = await createStorefrontToken();
 
   cookieStore.set("storefront_token", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
+    maxAge: 60 * 60 * 24,
   });
 
   return token;
@@ -155,29 +140,64 @@ export async function storefrontGraphQL<T = any>(
   query: string,
   variables?: Record<string, any>
 ): Promise<T> {
-  const token = await getOrCreateStorefrontToken();
+  const cookieStore = await cookies();
 
-  const res = await fetch(GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ query, variables }),
-    cache: "no-store",
-  });
+  async function executeWithToken(token: string) {
+    const res = await fetch(GRAPHQL_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ query, variables }),
+      cache: "no-store",
+    });
 
-  // Read ONCE, then parse
-  const text = await res.text().catch(() => "");
-  let json: any = null;
+    const text = await res.text().catch(() => "");
+    let json: any = null;
 
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    return { res, json, text };
   }
 
-  // If HTTP failed, throw a useful structured error (NOT a generic Error)
+  // 1️⃣ Get current token
+  let token = await getOrCreateStorefrontToken();
+
+  // 2️⃣ Execute request
+  let { res, json, text } = await executeWithToken(token);
+
+  // 3️⃣ If expired → refresh and retry ONCE
+  if (
+    res.status === 401 &&
+    text.includes("JWT is expired")
+  ) {
+    console.warn("Storefront token expired — refreshing...");
+
+    const newToken = await createStorefrontToken();
+
+    cookieStore.set("storefront_token", newToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24,
+    });
+
+    token = newToken;
+
+    // Retry request
+    const retry = await executeWithToken(token);
+    res = retry.res;
+    json = retry.json;
+    text = retry.text;
+  }
+
+  // 4️⃣ If still failed → throw structured error
   if (!res.ok) {
     console.error("STOREFRONT GRAPHQL HTTP ERROR:", {
       status: res.status,
@@ -194,14 +214,7 @@ export async function storefrontGraphQL<T = any>(
     };
   }
 
-  // If response isn't JSON, throw useful info
   if (!json) {
-    console.error("STOREFRONT GRAPHQL BAD JSON:", {
-      status: res.status,
-      statusText: res.statusText,
-      body: text?.slice(0, 1000),
-    });
-
     throw {
       code: "STOREFRONT_BAD_JSON",
       message: "Storefront GraphQL returned non-JSON response",
@@ -210,8 +223,6 @@ export async function storefrontGraphQL<T = any>(
     };
   }
 
-  // ✅ IMPORTANT CHANGE:
-  // DO NOT throw on json.errors — routes must handle it (VARIANT_REQUIRED, etc.)
   if (json?.errors?.length) {
     console.warn("STOREFRONT GRAPHQL RETURNED ERRORS:", JSON.stringify(json, null, 2));
   }
