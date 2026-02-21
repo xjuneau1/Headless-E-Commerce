@@ -1,5 +1,4 @@
 // app/lib/cartClient.ts
-import { computeCartCount, setCartCount } from "./cartCount";
 
 type CartApiError = {
   error: string;
@@ -94,7 +93,7 @@ export async function addToCart({
     if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
 
     await getCart();
-    window.dispatchEvent(new Event("cart:updated"));
+   
 
     return json;
   } catch (err: any) {
@@ -113,7 +112,7 @@ export async function addToCart({
       if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
 
       await getCart();
-      window.dispatchEvent(new Event("cart:updated"));
+     
 
       return json;
     }
@@ -124,27 +123,27 @@ export async function addToCart({
 }
 
 export async function getCart() {
-  const cartId = typeof window !== "undefined" ? window.localStorage.getItem("cartId") : null;
+  const cartId =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("cartId")
+      : null;
 
-  if (!cartId) {
-    setCartCount(0);
-    return null;
-  }
+  if (!cartId) return null;
 
-  const res = await fetch(`/api/cart/get?cartId=${encodeURIComponent(cartId)}`, {
-    method: "GET",
-    cache: "no-store",
-  });
+  const res = await fetch(
+    `/api/cart/get?cartId=${encodeURIComponent(cartId)}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
 
   const json = await safeReadJson(res);
 
   if (!res.ok) {
     console.error("getCart failed:", json);
-    setCartCount(0);
     return null;
   }
 
-  const cart = json?.cart ?? null;
-  setCartCount(computeCartCount(cart));
   return json as { cart: any | null };
 }

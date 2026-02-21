@@ -4,8 +4,7 @@ import "./globals.css";
 import Navbar from "./components/navbar/navbar";
 import Footer from "./components/banner/footer";
 import TopBanner from "./components/banner/topbanner";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import { CartProvider } from "./lib/cartProvider";
 import { Oswald } from "next/font/google";
 
 export const oswald = Oswald({
@@ -25,12 +24,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className={`antialiased ${oswald.className} font-sans bg-gray-50 text-gray-900 tracking-wider`}>
+        <CartProvider>
           <div className="sticky top-0 z-50">
             <TopBanner />
             <Navbar />
           </div>
           {children}
-          <Footer />
+        </CartProvider>
+        <Footer />
       </body>
     </html>
   );

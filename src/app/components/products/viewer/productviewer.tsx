@@ -1,7 +1,7 @@
 "use client";
 
 import { FaArrowRight, FaArrowLeft } from "react-icons/fa";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import { addToCart } from "@/app/lib/cartClient";
@@ -70,7 +70,6 @@ export default function ProductViewer({
   handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void;
 }) {
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
-
   // ✅ filters
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
   const [brandFilter, setBrandFilter] = useState<string[]>([]);
@@ -155,8 +154,8 @@ export default function ProductViewer({
 
     return sp;
   };
-
-  const fetchFirstPageRemote = async () => {
+  
+  const fetchFirstPageRemote = useCallback(async () => {
     setRemoteLoading(true);
     try {
       const sp = buildBaseParams();
@@ -169,9 +168,9 @@ export default function ProductViewer({
     } finally {
       setRemoteLoading(false);
     }
-  };
+  }, []);
 
-  const fetchNextPageRemote = async () => {
+  const fetchNextPageRemote = useCallback(async () => {
     if (!remotePageInfo?.hasNextPage || !remotePageInfo?.endCursor) return;
 
     setRemoteLoadingMore(true);
@@ -198,7 +197,7 @@ export default function ProductViewer({
     } finally {
       setRemoteLoadingMore(false);
     }
-  };
+  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
 
   // ✅ only refetch server when server-supported filters change
   useEffect(() => {
@@ -320,9 +319,10 @@ export default function ProductViewer({
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
       await addToCart({ productId, quantity: 1 });
-      window.dispatchEvent(new Event("cart:open"));
+      // dispatch is already in addToCart
+      window.dispatchEvent(new Event("cart:open")); // open dropdown
     } catch (err: any) {
-      console.error("Quick add failed (structured):", err);
+      console.error("Quick add failed:", err);
 
       if (err?.code === "VARIANT_REQUIRED") {
         setSelectOptionsUiFor(productId);
@@ -525,9 +525,8 @@ export default function ProductViewer({
                                   e.stopPropagation();
                                   setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
                                 }}
-                                className={`shrink-0 rounded-lg border ${
-                                  idx === currentIndex ? "border-black" : "border-transparent"
-                                } bg-white shadow-sm hover:shadow transition`}
+                                className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
+                                  } bg-white shadow-sm hover:shadow transition`}
                                 title={`Image ${idx + 1}`}
                               >
                                 <Image

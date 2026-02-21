@@ -70,12 +70,7 @@ export async function createStorefrontToken(): Promise<string> {
   }
 
   const allowed_cors_origins = await getAllowedCorsOrigins();
-  console.log("BC storefront token env", {
-    hasClientId: !!process.env.BIGCOMMERCE_CLIENT_ID,
-    hasToken: !!process.env.BIGCOMMERCE_ACCESS_TOKEN,
-    storeHash: process.env.BIGCOMMERCE_STORE_HASH,
-    channelId: process.env.BIGCOMMERCE_CHANNEL_ID,
-  });
+ 
   const res = await fetch(
     `https://api.bigcommerce.com/stores/${STORE_HASH}/v3/storefront/api-token`,
     {

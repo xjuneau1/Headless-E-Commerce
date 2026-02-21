@@ -128,7 +128,7 @@ function FeaturedCard({
         <div
           className="relative overflow-hidden"
           
-          onClick={(e) => e.stopPropagation()}
+          
         >
           {currentImg?.url ? (
             <Image
