@@ -3,12 +3,12 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
-
+import { useCartContext } from "@/app/lib/cartProvider";
 type ProductModalProps = {
   products: StorefrontProduct[];
   currentProduct: StorefrontProduct;
@@ -64,6 +64,8 @@ export default function ProductModal({
   currentProduct,
   handleCloseModal,
 }: ProductModalProps) {
+  const { fetchCart, setDropdownOpen } = useCartContext();
+
   const [adding, setAdding] = useState(false);
   const [addedFlash, setAddedFlash] = useState(false);
 
@@ -190,7 +192,7 @@ export default function ProductModal({
     try {
       setAdding(true);
       await purchase.addToCart();
-
+      fetchCart(); // sync with server
       // ✅ quick UI feedback (no separate success screen)
       setAddedFlash(true);
 
@@ -200,7 +202,7 @@ export default function ProductModal({
 
         // wait a tick so navbar/cart listener is definitely active after modal unmount
         window.setTimeout(() => {
-          window.dispatchEvent(new Event("cart:open"));
+          setDropdownOpen(true);
         }, 50);
       }, 450);
     } finally {

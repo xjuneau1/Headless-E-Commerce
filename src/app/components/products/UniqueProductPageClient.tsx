@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
+import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import Link from "next/link";
 
@@ -85,13 +86,16 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
+  const { fetchCart, setDropdownOpen } = useCartContext();
+
   const handleAdd = async () => {
     if (adding) return;
 
     try {
       setAdding(true);
       await purchase.addToCart();
-      window.dispatchEvent(new Event("cart:open"));
+      fetchCart();
+      setDropdownOpen(true);
     } finally {
       setAdding(false);
     }

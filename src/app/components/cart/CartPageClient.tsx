@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useCartContext } from "@/app/lib/cartProvider";
+import { set } from "js-cookie";
 
 type UIItem = {
   id: string;
@@ -24,15 +25,17 @@ export default function CartPageClient() {
   const {
     cart,
     loading,
+    fetchCart,
     updateQuantity,
-    confirmRemoveItem,
-    cancelRemoveItem,
-    pendingRemovalItem,
-    unitPriceMap
+    removeItem,
+    unitPriceMap,
+    cartCount,
+    dropdownOpen,
+    setDropdownOpen,
   } = useCartContext();
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
-
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   /* ---------------- MAP CART ITEMS ---------------- */
 
   const allCartItems: UIItem[] = useMemo(() => {
@@ -186,46 +189,25 @@ export default function CartPageClient() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* REMOVE CONFIRM MODAL */}
-      {pendingRemovalItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full border border-black/10 overflow-hidden">
-            <div className="p-6">
-              <h2 className="text-lg font-bold">Remove item?</h2>
-              <p className="mt-3 text-gray-700">
-                Are you sure you want to remove{" "}
-                <strong>{pendingRemovalItem.name}</strong> from your cart?
-              </p>
-            </div>
-            <div className="px-6 pb-6 flex justify-end gap-3">
-              <button
-                className="px-4 py-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow transition"
-                onClick={cancelRemoveItem}
-                type="button"
-              >
-                Cancel
-              </button>
-
-              <button
-                className="px-4 py-2 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition"
-                onClick={confirmRemoveItem}
-                type="button"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="mx-auto w-full max-w-6xl px-4 md:px-8 py-10">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* ITEMS */}
           <div className="lg:col-span-2 flex flex-col gap-4">
             {allCartItems.map((item) => {
               const unitPrice = getUnitPrice(item);
-
-              return (
+              const id = item.id;
+              const isPendingDelete = pendingDeleteId === id;
+              return isPendingDelete ? (
+                <div key={item.id} className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex flex-col gap-3 w-full rounded-xl border border-red-200 bg-red-50 p-4">
+                    <div className="text-sm font-medium text-red-700">Remove this item from your cart?</div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">Remove</button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition">Cancel</button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
                 <div
                   key={item.id}
                   className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
@@ -260,8 +242,13 @@ export default function CartPageClient() {
 
                   <div className="flex items-center gap-3">
                     <button
-                      onClick={() =>
-                        updateQuantity(item.id, item.quantity - 1)
+                      onClick={() => {
+                        if (item.quantity > 1) {
+                          updateQuantity(item.id, item.quantity - 1);
+                        } else {
+                          setPendingDeleteId(item.id);
+                        }
+                      }
                       }
                       className="w-10 h-10 rounded-xl border border-black/10 bg-white"
                     >
@@ -282,7 +269,9 @@ export default function CartPageClient() {
                     </button>
 
                     <button
-                      onClick={() => updateQuantity(item.id, 0)}
+                      onClick={() => {
+                        setPendingDeleteId(item.id);
+                      }}
                       className="px-3 py-2 rounded-xl border border-black/10 bg-white text-sm"
                     >
                       Remove

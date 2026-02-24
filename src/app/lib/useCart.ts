@@ -5,8 +5,8 @@ import { getCart } from "./cartClient";
 
 export function useCart() {
   const [cart, setCart] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [loading, setLoading] = useState<Boolean>(false);
+  const [dropdownOpen, setDropdownOpen] = useState<Boolean>(false);
 
   const unitPriceMap = useRef<Record<string, number>>({});
   const timers = useRef<Record<string, NodeJS.Timeout>>({});
@@ -42,6 +42,18 @@ export function useCart() {
       setLoading(false);
     }
   }, []);
+  useEffect(() => {
+    const onUpdated = () => fetchCart();
+    const onOpen = () => setDropdownOpen(true);
+
+    window.addEventListener('cart:updated', onUpdated);
+    window.addEventListener('cart:open', onOpen);
+
+    return () => {
+      window.removeEventListener('cart:updated', onUpdated);
+      window.removeEventListener('cart:open', onOpen);
+    };
+  }, [fetchCart]);
 
   useEffect(() => {
     fetchCart();
@@ -167,7 +179,7 @@ export function useCart() {
         }
 
         await fetchCart(); // sync UI with server
-        setDropdownOpen(true);
+        //setDropdownOpen(true);
       } catch (err) {
         console.error("Error removing item:", err);
         await fetchCart(); // revert optimistic remove

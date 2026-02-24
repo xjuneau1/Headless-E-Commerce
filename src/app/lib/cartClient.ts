@@ -1,4 +1,3 @@
-// app/lib/cartClient.ts
 
 type CartApiError = {
   error: string;
@@ -76,6 +75,8 @@ export async function addToCart({
       };
       throw err;
     }
+    window.dispatchEvent(new CustomEvent("cart:updated"));
+    window.dispatchEvent(new Event("cart:open"));
 
     return json as { cartId?: string };
   };
@@ -93,7 +94,6 @@ export async function addToCart({
     if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
 
     await getCart();
-   
 
     return json;
   } catch (err: any) {
@@ -112,8 +112,6 @@ export async function addToCart({
       if (returnedCartId) window.localStorage.setItem("cartId", returnedCartId);
 
       await getCart();
-     
-
       return json;
     }
 

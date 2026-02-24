@@ -8,7 +8,7 @@ import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import FilterBar from "./filterbar";
 import ProductViewerBanner from "./viewerbanner";
-
+import { useCartContext } from "@/app/lib/cartProvider";
 type ProductsProp = StorefrontProduct[] | { data: StorefrontProduct[] };
 
 function normalizeProducts(input: ProductsProp): StorefrontProduct[] {
@@ -69,6 +69,7 @@ export default function ProductViewer({
   featuredIds?: number[];
   handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void;
 }) {
+  const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
   // ✅ filters
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
@@ -319,8 +320,8 @@ export default function ProductViewer({
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
       await addToCart({ productId, quantity: 1 });
-      // dispatch is already in addToCart
-      window.dispatchEvent(new Event("cart:open")); // open dropdown
+      fetchCart(); // refresh cart contents
+      setDropdownOpen(true); // open cart dropdown on success
     } catch (err: any) {
       console.error("Quick add failed:", err);
 
@@ -384,7 +385,7 @@ export default function ProductViewer({
     (visibleCount < filteredProducts.length || !!remotePageInfo?.hasNextPage);
 
   return (
-    <div className="flex flex-col w-full h-full items-center">
+    <div  id={"products"}  className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner total={remoteProducts.length} filtered={filteredProducts.length} />
 
       <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg bg-white overflow-hidden">

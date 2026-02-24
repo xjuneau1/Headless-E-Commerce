@@ -1,12 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
-import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
-import { addToCart } from "@/app/lib/cartClient";
 type ShowModalOpts = { startOnSuccess?: boolean };
-type ButtonMode = "default" | "select" | "loading";
 export default function Featured({
   featured,
   handleShowModal,
@@ -147,92 +144,6 @@ function FeaturedCard({
           )}
         </div>
       </div>
-
-{/*       
-      <div className="mt-3 h-[44px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-        {total > 1 ? (
-          <div className="flex items-center">
-            <button
-              onClick={prevImage}
-              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
-              type="button"
-              title="Previous image"
-            >
-              <FaArrowLeft />
-            </button>
-
-            <span className="text-xs text-gray-500 w-[64px] text-center">{`${currentIndex + 1}/${total}`}</span>
-
-            <button
-              onClick={nextImage}
-              className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition"
-              type="button"
-              title="Next image"
-            >
-              <FaArrowRight />
-            </button>
-          </div>
-        ) : (
-          <div className="opacity-0 select-none">
-            <span className="text-xs w-[64px] text-center">0/0</span>
-          </div>
-        )}
-      </div>
-
-      
-      <div className="h-[54px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-        {total > 1 ? (
-          <div className="w-full overflow-x-auto">
-            <div className="flex gap-2 px-1 pb-1 justify-center">
-              {normalizedImages.map((img, idx) => (
-                <button
-                  key={img.url}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCurrentIndex(idx);
-                  }}
-                  className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
-                    } bg-white shadow-sm hover:shadow transition`}
-                  title={`Image ${idx + 1}`}
-                >
-                  <Image src={img.url} alt={img.altText ?? product.name} width={44} height={44} className="rounded-lg object-contain p-1" />
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="opacity-0 select-none">thumbs</div>
-        )}
-      </div>
-
-      
-      <div className="mt-3 min-h-[72px] flex items-start justify-center">
-        <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
-          {description}
-        </p>
-      </div>
-
-      
-      <div className="mt-auto pt-4">
-        <div className="w-full flex items-center justify-between">
-          <p className="text-base font-semibold text-gray-900">{price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}</p>
-
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleQuickAdd(e, product);
-            }}
-            disabled={!!adding[product.entityId]} // we still disable only while *actually* adding
-            className={getButtonClasses(product.entityId)}
-            type="button"
-            title="Add 1 to cart"
-          >
-            {getButtonLabel(product.entityId)}
-          </button>
-        </div>
-      </div> */}
     </div>
   );
 }
