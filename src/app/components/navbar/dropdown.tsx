@@ -47,13 +47,13 @@ export default function Dropdown() {
 
 
           <ul className="flex flex-col divide-y divide-black/10 text-sm font-semibold">
-            <Link href="/" className="px-4 py-3 hover:bg-black/5 transition">
+            <Link onClick={handleShowMenu} href="/" className="px-4 py-3 hover:bg-black/5 transition">
               Home
             </Link>
-            <Link href="/products" className="px-4 py-3 hover:bg-black/5 transition">
+            <Link onClick={handleShowMenu} href="/products" className="px-4 py-3 hover:bg-black/5 transition">
               Products
             </Link>
-            <Link href="/cart" className="px-4 py-3 hover:bg-black/5 transition">
+            <Link onClick={handleShowMenu} href="/cart" className="px-4 py-3 hover:bg-black/5 transition">
               Cart
             </Link>
           </ul>

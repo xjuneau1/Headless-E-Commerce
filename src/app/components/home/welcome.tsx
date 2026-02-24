@@ -1,5 +1,5 @@
 import ImageSlider from "./carousel/imageslider";
-
+import Link from "next/link";
 export default function Welcome() {
 
   return (
@@ -16,12 +16,12 @@ export default function Welcome() {
             your operations running smoothly.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a
+            <Link
               href="/products"
               className="px-6 py-3 rounded-xl bg-black text-white text-sm font-semibold shadow-sm hover:shadow-md transition hover:scale-[1.02]"
             >
               Shop Products
-            </a>
+            </Link>
 
             <a
               href="tel:4078451927"

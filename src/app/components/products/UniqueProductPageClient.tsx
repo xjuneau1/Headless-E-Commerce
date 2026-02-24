@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import { useCartContext } from "@/app/lib/cartProvider";
@@ -80,6 +80,10 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   useEffect(() => {
     purchase.setSelectedOptions({});
     purchase.setQuantity(1);
+    // scroll to the top of the page when we land on a new product
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.entityId]);
 
@@ -102,7 +106,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       {/* ✅ wider, centered layout without a visible outer container */}
       <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8 py-10">
         {/* header (no boxed background) */}
@@ -254,7 +258,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 return (
                   <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block">
                     <div className=" rounded-2xl border border-black/10 bg-white p-4">
-                      <div className="relative w-full h-40 rounded-2xl bg-gray-50 overflow-hidden">
+                      <div className="relative w-full h-40 rounded-2xl overflow-hidden">
                         {rpImages[0]?.url ? (
                           <Image
                             src={rpImages[0].url}
@@ -297,6 +301,18 @@ function GalleryPanelFlat({
   const [idx, setIdx] = useState(0);
   const total = images.length;
 
+  // swipe support
+  const touchStartX = useRef(0);
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    const threshold = 40; // pixels
+    if (deltaX > threshold) prev();
+    else if (deltaX < -threshold) next();
+  };
+
   useEffect(() => setIdx(0), [productName]);
 
   const current = images[idx] ?? null;
@@ -307,9 +323,13 @@ function GalleryPanelFlat({
   return (
     <div className="w-full flex flex-col gap-2">
       {/* Main image */}
-      <div className="relative w-full rounded-2xl bg-gray-50 overflow-hidden
+      <div
+        className="relative w-full rounded-2xl overflow-hidden
                 aspect-[4/3] lg:aspect-square
-                max-h-[420px] lg:max-h-[520px]">
+                max-h-[420px] lg:max-h-[520px]"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {current?.url ? (
           <Image
             src={current.url}
@@ -367,13 +387,10 @@ function GalleryPanelFlat({
                   key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg transition hover:cursor-pointer ${i === idx
-                    ? "ring-2 ring-black/30"
-                    : "ring-1 ring-black/10 hover:ring-black/20"
-                    } bg-white`}
+                  className={`shrink-0 rounded-lg transition hover:cursor-pointer bg-white`}
                   title={`Image ${i + 1}`}
                 >
-                  <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden bg-gray-50">
+                  <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden">
                     <Image
                       src={img.url}
                       alt={img.alt ?? fallbackAlt}

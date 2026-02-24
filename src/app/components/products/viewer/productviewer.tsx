@@ -90,6 +90,23 @@ export default function ProductViewer({
   // ✅ image state
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
+  // swipe support for cards (mobile)
+  const touchStartX = useRef(0);
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEndCard = (e: React.TouchEvent, productId: number, totalImages: number) => {
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    const threshold = 40; // pixels
+    if (deltaX > threshold) {
+      prevImage(productId, totalImages);
+    } else if (deltaX < -threshold) {
+      nextImage(productId, totalImages);
+    }
+    // stop propagation so we don't trigger card click
+    e.stopPropagation();
+  };
+
   // ✅ Quick add UI
   const [adding, setAdding] = useState<Record<number, boolean>>({});
   const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
@@ -458,7 +475,10 @@ export default function ProductViewer({
                     </div>
 
                     {/* IMAGE */}
-                    <div className="mt-3 w-full flex justify-center">
+                    <div className="mt-3 w-full flex justify-center"
+                         onTouchStart={handleTouchStart}
+                         onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
+                    >
                       <div className="relative w-[220px] h-[220px] rounded-2xl overflow-hidden">
                         {currentImg?.url ? (
                           <Image

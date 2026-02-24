@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { FaShoppingCart } from "react-icons/fa";
@@ -31,6 +32,7 @@ export default function CartDropdown() {
     const btnRef = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const prevCartCount = useRef(cartCount);
+    const justMounted = useRef(true);
 
     // bump animation
     useEffect(() => {
@@ -40,13 +42,19 @@ export default function CartDropdown() {
         return () => clearTimeout(t);
     }, [cartCount]);
 
-    // open dropdown on new item
+    const pathname = usePathname();
+
     useEffect(() => {
-        if (cartCount > prevCartCount.current) {
-            setDropdownOpen(true);
+        // skip the very first update after mount; it usually corresponds to
+        // the initial fetch which can bump the count when the page is loaded with an existing cart
+        if (justMounted.current) {
+            justMounted.current = false;
+            prevCartCount.current = cartCount;
+            return;
         }
+
         prevCartCount.current = cartCount;
-    }, [cartCount]);
+    }, [cartCount, pathname]);
 
     const items = useMemo(() => {
         if (!cart?.lineItems) return [];
@@ -106,11 +114,17 @@ export default function CartDropdown() {
                     <div
                         ref={panelRef}
                         onMouseDown={(e) => e.stopPropagation()}
-                        className="hidden sm:block absolute mt-3 z-50 overflow-hidden shadow-lg w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-black/10 bg-white left-42 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-0"
+                        className="fixed inset-0 z-50 overflow-auto bg-white
+                                   sm:inset-auto sm:absolute sm:mt-3 sm:overflow-hidden sm:shadow-lg
+                                   sm:w-[360px] sm:max-w-[calc(100vw-2rem)]
+                                   sm:rounded-2xl sm:border sm:border-black/10
+                                   sm:left-1/2 sm:-translate-x-1/2
+                                   sm:p-0
+                                   lg:left-auto lg:translate-x-0 lg:right-0"
                     >
                         <div className="flex items-center justify-between px-4 py-3 border-b border-black/10">
                             <div className="text-sm font-semibold text-gray-900">Cart</div>
-                            <button type="button" onClick={() => setDropdownOpen(false)} className="text-gray-500 hover:text-gray-900 text-xl leading-none hover:cursor-pointer">&times;</button>
+                            <button type="button" onClick={() => setDropdownOpen(false)} className="text-gray-500 hover:text-gray-900 text-3xl leading-none hover:cursor-pointer">&times;</button>
                         </div>
 
                         <div className="max-h-[360px] overflow-auto">
@@ -144,7 +158,7 @@ export default function CartDropdown() {
                                                     <div className="text-sm font-semibold text-gray-900 truncate">{it.name}</div>
                                                     <div className="flex items-center gap-2 mt-1">
                                                         <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); it.quantity > 1 ? debouncedUpdate(id, it.quantity - 1) : setPendingDeleteId(id); }} className="w-6 h-6 rounded-md border border-black/20 text-sm font-semibold flex items-center justify-center hover:bg-black/5 transition hover:cursor-pointer">–</button>
-                                                        <input type="number" min={1} value={it.quantity} className="text-xs font-medium w-10 text-center border rounded" onChange={(e) => debouncedUpdate(id, Number(e.target.value))} onClick={(e) => e.stopPropagation()} />
+                                                        <div className="text-xs font-medium w-10 text-center border rounded">{it.quantity}</div>
                                                         <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); debouncedUpdate(id, it.quantity + 1); }} className="w-6 h-6 rounded-md border border-black/20 text-sm font-semibold flex items-center justify-center hover:bg-black/5 transition hover:cursor-pointer">+</button>
                                                     </div>
                                                 </div>

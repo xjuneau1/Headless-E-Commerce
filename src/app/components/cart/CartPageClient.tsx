@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState, useEffect } from "react";
 import { useCartContext } from "@/app/lib/cartProvider";
-import { set } from "js-cookie";
+import toProductUrl from "@/app/lib/utils/toProductUrl";
+
 
 type UIItem = {
   id: string;
@@ -19,24 +21,26 @@ type UIItem = {
   extendedSalePrice?: { value: number; currencyCode: string };
   extendedListPrice?: { value: number; currencyCode: string };
   unitPrice: number;
+  productPath?: string;
 };
 
 export default function CartPageClient() {
   const {
     cart,
     loading,
-    fetchCart,
     updateQuantity,
     removeItem,
     unitPriceMap,
-    cartCount,
-    dropdownOpen,
-    setDropdownOpen,
   } = useCartContext();
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   /* ---------------- MAP CART ITEMS ---------------- */
+
+  // scroll to top on mount
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const allCartItems: UIItem[] = useMemo(() => {
     if (!cart) return [];
@@ -81,6 +85,7 @@ export default function CartPageClient() {
         extendedSalePrice: i.extendedSalePrice ?? undefined,
         extendedListPrice: i.extendedListPrice ?? undefined,
         unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
+        productPath: i.productPath ?? i.path ?? undefined,
       };
     };
 
@@ -173,7 +178,7 @@ export default function CartPageClient() {
         <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-8 shadow-sm text-center">
           <h1 className="text-2xl font-bold">Your cart is empty</h1>
           <p className="text-gray-600 mt-2">
-            Browse products and add something you love.
+            Browse our line of high-quality air compressors.
           </p>
           <a
             href="/products"
@@ -189,8 +194,8 @@ export default function CartPageClient() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="mx-auto w-full max-w-6xl px-4 md:px-8 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10" style={{ contain: 'layout style paint' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 auto-rows-max" style={{ contain: 'layout' }}>
           {/* ITEMS */}
           <div className="lg:col-span-2 flex flex-col gap-4">
             {allCartItems.map((item) => {
@@ -198,81 +203,82 @@ export default function CartPageClient() {
               const id = item.id;
               const isPendingDelete = pendingDeleteId === id;
               return isPendingDelete ? (
-                <div key={item.id} className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div key={item.id} className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 min-h-[140px]">
                   <div className="flex flex-col gap-3 w-full rounded-xl border border-red-200 bg-red-50 p-4">
                     <div className="text-sm font-medium text-red-700">Remove this item from your cart?</div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">Remove</button>
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition">Cancel</button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition hover:cursor-pointer">Remove</button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition hover:cursor-pointer">Cancel</button>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+                  className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 min-h-[140px]"
                 >
-                  <div className="shrink-0">
-                    <div className="relative w-[92px] h-[92px] rounded-2xl bg-gray-50 border border-black/5 overflow-hidden">
-                      {item.image_url ? (
-                        <Image
-                          src={item.image_url}
-                          alt={item.name}
-                          fill
-                          className="object-contain p-2"
-                          sizes="92px"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">
-                          No image
-                        </div>
-                      )}
+                  {/* Link wraps product details only */}
+                  <Link
+                    href={item.productEntityId ? `${toProductUrl(item.productPath)}?id=${item.productEntityId}` : "#"}
+                    className="flex flex-1 min-w-0 items-center gap-4 hover:border-b border-black/10 rounded-xl transition ease-in-out duration-300"
+                  >
+                    <div className="shrink-0">
+                      <div className="relative w-[92px] h-[92px] rounded-2xl overflow-hidden aspect-square">
+                        {item.image_url ? (
+                          <Image
+                            src={item.image_url}
+                            alt={item.name}
+                            fill
+                            priority
+                            loading="eager"
+                            className="object-contain p-2"
+                            sizes="92px"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">
+                            No image
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-gray-900">
-                      {item.name}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-gray-900 line-clamp-2 leading-tight">
+                        {item.name}
+                      </div>
+
+                      <div className="mt-2 font-semibold leading-tight">
+                        ${unitPrice.toFixed(2)}
+                      </div>
                     </div>
+                  </Link>
 
-                    <div className="mt-2 font-semibold">
-                      ${unitPrice.toFixed(2)}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
+                  {/* Quantity controls outside Link */}
+                  <div className="flex items-center gap-3 shrink-0">
                     <button
-                      onClick={() => {
-                        if (item.quantity > 1) {
-                          updateQuantity(item.id, item.quantity - 1);
-                        } else {
-                          setPendingDeleteId(item.id);
-                        }
-                      }
-                      }
-                      className="w-10 h-10 rounded-xl border border-black/10 bg-white"
+                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      onClick={(e) => { e.stopPropagation(); if (item.quantity > 1) { updateQuantity(item.id, item.quantity - 1); } else { setPendingDeleteId(item.id); } }}
+                      className="w-10 h-10 rounded-xl border border-black/10 bg-white hover:cursor-pointer hover:bg-gray-50 transition flex items-center justify-center flex-shrink-0"
                     >
                       −
                     </button>
 
-                    <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
+                    <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold flex-shrink-0 leading-tight">
                       {item.quantity}
                     </div>
 
                     <button
-                      onClick={() =>
-                        updateQuantity(item.id, item.quantity + 1)
-                      }
-                      className="w-10 h-10 rounded-xl border border-black/10 bg-white"
+                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      onClick={(e) => { e.stopPropagation(); updateQuantity(item.id, item.quantity + 1); }}
+                      className="w-10 h-10 rounded-xl border border-black/10 bg-white hover:cursor-pointer hover:bg-gray-50 transition flex items-center justify-center flex-shrink-0"
                     >
                       +
                     </button>
 
                     <button
-                      onClick={() => {
-                        setPendingDeleteId(item.id);
-                      }}
-                      className="px-3 py-2 rounded-xl border border-black/10 bg-white text-sm"
+                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      onClick={(e) => { e.stopPropagation(); setPendingDeleteId(item.id); }}
+                      className="px-3 py-2 rounded-xl border border-black/10 bg-white text-sm hover:cursor-pointer hover:bg-red-50 transition flex-shrink-0 whitespace-nowrap"
                     >
                       Remove
                     </button>
@@ -284,7 +290,7 @@ export default function CartPageClient() {
 
           {/* SUMMARY */}
           <div className="lg:col-span-1">
-            <div className="rounded-2xl border border-black/10 bg-white shadow-sm p-5 sticky top-6">
+            <div className="rounded-2xl border border-black/10 bg-white shadow-sm p-5 sticky top-6 min-h-[280px]">
               <h2 className="text-lg font-bold text-gray-900">
                 Order Summary
               </h2>
@@ -308,7 +314,7 @@ export default function CartPageClient() {
               </div>
 
               <button
-                className="mt-5 w-full px-5 py-3 rounded-xl bg-black text-white"
+                className="mt-5 w-full px-5 py-3 rounded-xl bg-black text-white hover:cursor-pointer "
                 onClick={handleCheckout}
                 disabled={checkoutLoading}
               >

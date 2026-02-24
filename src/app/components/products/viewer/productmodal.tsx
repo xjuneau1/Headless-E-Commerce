@@ -231,7 +231,9 @@ export default function ProductModal({
   const isAddToCartState =
     purchase.canAddToCart && !adding && !addedFlash;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overscroll-contain">
+    <div
+      className="fixed inset-0 z-50 flex flex-col sm:items-center sm:justify-center overscroll-contain sm:p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+    >
       {/* overlay */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
@@ -239,9 +241,9 @@ export default function ProductModal({
       <div
         ref={modalRef}
         className="
-        relative w-full max-w-[92vw] h-[92vh]
-        rounded-2xl overflow-hidden
-        border border-black/10
+        relative w-full h-full
+        sm:w-full sm:max-w-[92vw] sm:h-[92vh]
+        sm:rounded-2xl sm:border border-black/10
         bg-white
         flex flex-col
         min-h-0
@@ -256,7 +258,7 @@ export default function ProductModal({
           className="flex-1 flex flex-col min-h-0"
         >
           {/* header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-black/10">
+          <div className="flex items-center justify-between px-6 py-6 sm:py-4 border-b border-black/10">
             <div className="min-w-0 pr-4 py-4">
               <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2">
                 {currentProduct.name}
@@ -274,7 +276,7 @@ export default function ProductModal({
           </div>
 
           {/* scroll area */}
-          <div className="flex-1 min-h-0 overflow-auto p-6">
+          <div className="flex-1 min-h-0 overflow-auto p-6 space-y-6">
             {/* TOP: product details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* LEFT: gallery */}

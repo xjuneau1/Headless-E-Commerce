@@ -123,8 +123,6 @@ export function useCart() {
             throw new Error(json?.error || "Cart update failed");
           }
 
-          await fetchCart(); // sync UI with server
-          setDropdownOpen(true);
         } catch (err) {
           console.error("Error updating cart:", err);
           await fetchCart(); // revert optimistic update
