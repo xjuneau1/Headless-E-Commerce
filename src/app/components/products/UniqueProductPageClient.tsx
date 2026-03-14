@@ -67,10 +67,29 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   const fallbackAlt = product.defaultImage?.altText ?? product.name;
 
-  const priceVal = product.prices?.salePrice?.value ?? product.prices?.price?.value ?? null;
+  const selectedVariantPrice = useMemo(() => {
+    const variantPrices = purchase.selectedVariantData?.prices;
+    const value = variantPrices?.salePrice?.value ?? variantPrices?.price?.value ?? null;
+    const currencyCode =
+      variantPrices?.salePrice?.currencyCode ??
+      variantPrices?.price?.currencyCode ??
+      null;
+
+    if (value == null) return null;
+    return { value, currencyCode };
+  }, [purchase.selectedVariantData]);
+
+  const priceVal =
+    selectedVariantPrice?.value ??
+    product.prices?.salePrice?.value ??
+    product.prices?.price?.value ??
+    null;
 
   const currency =
-    product.prices?.salePrice?.currencyCode ?? product.prices?.price?.currencyCode ?? "USD";
+    selectedVariantPrice?.currencyCode ??
+    product.prices?.salePrice?.currencyCode ??
+    product.prices?.price?.currencyCode ??
+    "USD";
 
   const displayPrice = useMemo(() => {
     if (priceVal == null) return null;
@@ -79,6 +98,8 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   useEffect(() => {
     purchase.setSelectedOptions({});
+    purchase.setSelectedVariantId(null);
+    setVariantMenuOpen(false);
     purchase.setQuantity(1);
     // scroll to the top of the page when we land on a new product
     if (typeof window !== "undefined") {
@@ -90,6 +111,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
+  const [variantMenuOpen, setVariantMenuOpen] = useState(false);
   const { fetchCart, setDropdownOpen } = useCartContext();
 
   const handleAdd = async () => {
@@ -100,6 +122,9 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
       await purchase.addToCart();
       fetchCart();
       setDropdownOpen(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("ADD TO CART ERROR:", message, err);
     } finally {
       setAdding(false);
     }
@@ -160,49 +185,72 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   </div>
                 </div>
               </div>
-              {/* options (remove shadow) */}
-              {purchase.hasOptions && (
+              {/* variant/options (remove shadow) */}
+              {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
                 <div className="rounded-2xl border border-black/10 bg-white p-5">
-                  <h3 className="text-sm uppercase tracking-widest text-gray-500">Options</h3>
+                  <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                    {purchase.hasVariantSelection ? "Variant" : "Options"}
+                  </h3>
 
-                  <div className="mt-4 grid grid-cols-1 gap-4">
-                    {purchase.optionGroups.map((group: any) => (
-                      <div key={group.optionId}>
-                        <label className="block mb-2 font-semibold">
-                          {group.name}
-                          {group.isRequired ? <span className="text-red-500"> *</span> : null}
-                        </label>
-
-                        <select
-                          className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10"
-                          value={purchase.selectedOptions[group.optionId] ?? ""}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            if (raw === "") {
-                              purchase.setSelectedOptions((prev: any) => {
-                                const copy = { ...prev };
-                                delete copy[group.optionId];
-                                return copy;
-                              });
-                              return;
-                            }
-                            purchase.handleSelectChange(group.optionId, Number(raw));
-                          }}
-                        >
-                          <option value="">Select {group.name}</option>
-                          {group.values.map((v: any) => (
-                            <option key={v.valueId} value={v.valueId}>
-                              {v.label}
-                            </option>
-                          ))}
-                        </select>
+                  {purchase.hasVariantSelection ? (
+                    <>
+                      <div className="mt-4">
+                        <VariantDropdown
+                          options={purchase.variantChoices}
+                          selectedId={purchase.selectedVariantId}
+                          placeholder="Select a Configuration"
+                          isOpen={variantMenuOpen}
+                          setIsOpen={setVariantMenuOpen}
+                          onSelect={(id) => purchase.setSelectedVariantId(id)}
+                        />
                       </div>
-                    ))}
-                  </div>
 
-                  <div className="mt-4 text-sm text-gray-500">
-                    {purchase.buildVariantLabel() || "No options selected."}
-                  </div>
+                      <div className="mt-4 text-sm text-gray-500">
+                        {purchase.buildVariantLabel() || "No variant selected."}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="mt-4 grid grid-cols-1 gap-4">
+                        {purchase.optionGroups.map((group: any) => (
+                          <div key={group.optionId}>
+                            <label className="block mb-2 font-semibold">
+                              {group.name}
+                              {group.isRequired ? <span className="text-red-500"> *</span> : null}
+                            </label>
+
+                            <select
+                              className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10"
+                              value={purchase.selectedOptions[group.optionId] ?? ""}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === "") {
+                                  purchase.setSelectedOptions((prev: any) => {
+                                    const copy = { ...prev };
+                                    delete copy[group.optionId];
+                                    return copy;
+                                  });
+                                  return;
+                                }
+                                purchase.handleSelectChange(group.optionId, Number(raw));
+                              }}
+                            >
+                              <option value="">Select {group.name}</option>
+                              {group.values.map((v: any) => (
+                                <option key={v.valueId} value={v.valueId}>
+                                  {v.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 text-sm text-gray-500">
+                        {purchase.buildVariantLabel() || "No options selected."}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -220,7 +268,13 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   `}
                   type="button"
                 >
-                  {adding ? "Adding…" : purchase.hasOptions && !purchase.canAddToCart ? "Select Options" : "Add to Cart"}
+                  {adding
+                    ? "Adding…"
+                    : (purchase.hasVariantSelection || purchase.hasOptionSelection) && !purchase.canAddToCart
+                      ? purchase.hasVariantSelection
+                        ? "Select a Configuration"
+                        : "Select Options"
+                      : "Add to Cart"}
                 </button>
 
                 <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
@@ -284,6 +338,93 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
         
       </div>
       </div>
+    </div>
+  );
+}
+
+function VariantDropdown({
+  options,
+  selectedId,
+  placeholder,
+  isOpen,
+  setIsOpen,
+  onSelect,
+}: {
+  options: { variantId: number; label: string }[];
+  selectedId: number | null;
+  placeholder: string;
+  isOpen: boolean;
+  setIsOpen: (next: boolean) => void;
+  onSelect: (id: number | null) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [isOpen, setIsOpen]);
+
+  const selected = options.find((option) => option.variantId === selectedId) ?? null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        className="w-full min-h-[52px] rounded-xl border border-black/10 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-black/10 hover:cursor-pointer"
+        onClick={() => setIsOpen(!isOpen)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <span className={`text-sm leading-5 whitespace-normal break-words ${selected ? "text-black" : "text-gray-500"}`}>
+            {selected?.label ?? placeholder}
+          </span>
+          <span className="text-gray-500 pt-0.5">▾</span>
+        </div>
+      </button>
+
+      {isOpen && (
+        <div
+          className="absolute z-30 mt-2 w-full rounded-xl border border-black/10 bg-white shadow-lg max-h-[50vh] overflow-y-auto overscroll-contain"
+          role="listbox"
+        >
+          <button
+            type="button"
+            className="w-full px-3 py-2.5 text-left text-sm text-gray-500 hover:bg-gray-50"
+            onClick={() => {
+              onSelect(null);
+              setIsOpen(false);
+            }}
+          >
+            {placeholder}
+          </button>
+
+          {options.map((option) => {
+            const active = option.variantId === selectedId;
+            return (
+              <button
+                key={option.variantId}
+                type="button"
+                className={`w-full px-3 py-2.5 text-left text-sm leading-5 whitespace-normal break-words hover:bg-gray-50 ${active ? "bg-gray-100 font-semibold" : ""}`}
+                onClick={() => {
+                  onSelect(option.variantId);
+                  setIsOpen(false);
+                }}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

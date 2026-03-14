@@ -36,7 +36,6 @@ export async function GET(req: Request) {
                 productEntityId
                 variantEntityId
                 imageUrl
-                selectedOptions { name }
                 extendedSalePrice { value currencyCode }
                 extendedListPrice { value currencyCode }
               }
@@ -47,6 +46,14 @@ export async function GET(req: Request) {
     `;
 
     const json = await storefrontGraphQL(query, { cartId });
+    if (json?.errors?.length) {
+      console.error("GET CART GRAPHQL ERROR:", JSON.stringify(json.errors, null, 2));
+      return NextResponse.json(
+        { error: "Storefront GraphQL request failed", details: json.errors },
+        { status: 500 }
+      );
+    }
+
     const cart = json?.data?.site?.cart ?? null;
     
     return NextResponse.json({ cart }, { status: 200 });

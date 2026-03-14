@@ -32,6 +32,6 @@ export default async function ProductsPage() {
   const products: StorefrontProduct[] = productsJson.products ?? [];
   const categories: CategoryNode[] = categoriesJson.categories ?? [];
   const featured: StorefrontProduct[] = featuredJson.products ?? [];
-
+  console.log("Fetched products:", products);
   return <ProductPageClient products={products} categories={categories} featured={featured} />;
 }

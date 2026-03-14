@@ -38,7 +38,7 @@ export default function Navbar() {
             <NavLink href="/products">Products</NavLink>
           </div>
 
-          {/* MIDDLE: cart */}
+          {/* RIGHT: cart */}
           <div className="hidden md:flex items-center ml-auto">
             <CartDropdown />
           </div>

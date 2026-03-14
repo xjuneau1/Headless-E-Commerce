@@ -63,6 +63,17 @@ export async function GET(req: Request) {
                         }
                       }
                       prices { price { value currencyCode } salePrice { value currencyCode } }
+                      variants(first: 100) {
+                        edges {
+                          node {
+                            entityId
+                            prices {
+                              price { value currencyCode }
+                              salePrice { value currencyCode }
+                            }
+                          }
+                        }
+                      }
                       availabilityV2 { status description }
                       categories { edges { node { entityId name } } }
                     }
@@ -152,6 +163,35 @@ export async function GET(req: Request) {
                   }
                 }
 
+                variants {
+                  edges {
+                    node {
+                      id
+                      entityId
+                      sku
+                      isPurchasable
+                      defaultImage { url(width: 640) }
+                      prices { price { value currencyCode } salePrice { value currencyCode } }
+                      options {
+                        edges {
+                          node {
+                            entityId
+                            displayName
+                            values {
+                              edges {
+                                node {
+                                  entityId
+                                  label
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                      
                 productOptions{
                   edges {
                       node {

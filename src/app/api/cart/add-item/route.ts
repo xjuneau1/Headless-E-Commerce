@@ -26,6 +26,14 @@ function isVariantRequiredMessage(msg: string) {
   );
 }
 
+function isVariantNotPurchasableMessage(msg: string) {
+  const s = msg.toLowerCase();
+  return (
+    s.includes("not purchasable") ||
+    s.includes("variant") && s.includes("purchasable")
+  );
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
@@ -133,6 +141,28 @@ export async function POST(req: Request) {
 
     const errMsg = extractGraphQLErrorMessage(json);
     if (errMsg) {
+      if (isVariantNotPurchasableMessage(errMsg)) {
+        return NextResponse.json(
+          {
+            error: "Variant not purchasable",
+            code: "VARIANT_NOT_PURCHASABLE",
+            message: errMsg,
+          },
+          { status: 422 }
+        );
+      }
+
+      if (isVariantNotPurchasableMessage(errMsg)) {
+        return NextResponse.json(
+          {
+            error: "Variant not purchasable",
+            code: "VARIANT_NOT_PURCHASABLE",
+            message: errMsg,
+          },
+          { status: 422 }
+        );
+      }
+
       if (!variantId && isVariantRequiredMessage(errMsg)) {
         return NextResponse.json(
           { error: "Variant required", code: "VARIANT_REQUIRED", message: errMsg },

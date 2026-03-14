@@ -7,6 +7,19 @@ type CartApiError = {
   raw?: any;
 };
 
+function toCartError(err: CartApiError): Error & { code?: string; status?: number; raw?: any } {
+  const readable = err.message || err.error || "Failed to add item to cart";
+  const wrapped = new Error(readable) as Error & {
+    code?: string;
+    status?: number;
+    raw?: any;
+  };
+  wrapped.code = err.code;
+  wrapped.status = err.status;
+  wrapped.raw = err.raw;
+  return wrapped;
+}
+
 async function safeReadJson(res: Response): Promise<any | null> {
   try {
     return await res.json();
@@ -33,13 +46,13 @@ export async function addToCart({
   variantId?: number;
 }) {
   if (!Number.isFinite(productId)) {
-    throw { error: "productId is required", code: "MISSING_PRODUCT" } satisfies CartApiError;
+    throw toCartError({ error: "productId is required", code: "MISSING_PRODUCT" });
   }
 
   const qty = Math.max(1, Number(quantity) || 1);
 
   if (typeof window === "undefined") {
-    throw { error: "addToCart must run in the browser", code: "BROWSER_ONLY" } satisfies CartApiError;
+    throw toCartError({ error: "addToCart must run in the browser", code: "BROWSER_ONLY" });
   }
 
   let cartId = window.localStorage.getItem("cartId"); // UUID string
@@ -63,7 +76,7 @@ export async function addToCart({
           status: res.status,
           message: text ? text.slice(0, 300) : res.statusText,
         };
-        throw err;
+        throw toCartError(err);
       }
 
       const err: CartApiError = {
@@ -73,7 +86,7 @@ export async function addToCart({
         status: res.status,
         raw: json,
       };
-      throw err;
+      throw toCartError(err);
     }
     window.dispatchEvent(new CustomEvent("cart:updated"));
     window.dispatchEvent(new Event("cart:open"));
@@ -139,7 +152,16 @@ export async function getCart() {
   const json = await safeReadJson(res);
 
   if (!res.ok) {
-    console.error("getCart failed:", json);
+    // A stale cart id is expected sometimes (expired/invalid carts).
+    if (typeof window !== "undefined" && (res.status === 400 || res.status === 404)) {
+      window.localStorage.removeItem("cartId");
+    }
+
+    if (process.env.NODE_ENV !== "production") {
+      const details = json && Object.keys(json).length > 0 ? json : { status: res.status };
+      console.warn("getCart request not ok:", details);
+    }
+
     return null;
   }
 

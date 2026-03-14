@@ -4,9 +4,25 @@ import { useEffect, useMemo, useState } from "react";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 
-function getPrice(p: StorefrontProduct): number | null {
-  const v = p?.prices?.salePrice?.value ?? p?.prices?.price?.value ?? null;
-  return typeof v === "number" ? v : null;
+function getPriceRange(p: StorefrontProduct): { min: number; max: number } | null {
+  const variantValues = ((p as any)?.variants?.edges ?? [])
+    .map((e: any) => {
+      const node = e?.node;
+      return node?.prices?.salePrice?.value ?? node?.prices?.price?.value ?? null;
+    })
+    .filter((v: any): v is number => typeof v === "number");
+
+  if (variantValues.length > 0) {
+    return {
+      min: Math.min(...variantValues),
+      max: Math.max(...variantValues),
+    };
+  }
+
+  const base = p?.prices?.salePrice?.value ?? p?.prices?.price?.value ?? null;
+  if (typeof base === "number") return { min: base, max: base };
+
+  return null;
 }
 
 function getBrandName(p: any): string | null {
@@ -102,7 +118,10 @@ export default function FilterBar({
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
 
   const prices = useMemo(() => {
-    return safeProducts.map(getPrice).filter((v): v is number => typeof v === "number");
+    return safeProducts
+      .map(getPriceRange)
+      .filter((r): r is { min: number; max: number } => !!r)
+      .flatMap((r) => [r.min, r.max]);
   }, [safeProducts]);
 
   const minAvailable = useMemo(() => (prices.length ? Math.min(...prices) : 0), [prices]);

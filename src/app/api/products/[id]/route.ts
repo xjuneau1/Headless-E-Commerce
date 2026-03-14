@@ -68,6 +68,11 @@ export async function GET(
             node {
               entityId
               sku
+              isPurchasable
+              prices {
+                price { value currencyCode }
+                salePrice { value currencyCode }
+              }
 
               options {
                 edges {

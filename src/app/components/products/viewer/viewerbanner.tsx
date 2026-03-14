@@ -8,7 +8,7 @@ export default function ProductViewerBanner({
   filtered: number;
 }) {
   return (
-    <div className="w-full px-4 md:px-8 mt-8 mb-8">
+    <div className="w-full px-4 md:px-8">
       <div className="relative overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 md:p-8">
 

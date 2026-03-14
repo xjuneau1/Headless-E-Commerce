@@ -51,19 +51,18 @@ export default function Featured({
           <div className="text-black/60 text-sm md:hidden mb-4">Swipe to view →</div>
           <div className="flex flex-row gap-6 w-full overflow-x-auto pb-3 justify-start md:justify-center scroll-smooth">
             {featured.map((product) => (
-              <div key={product.entityId} className="min-w-[320px] md:min-w-0 md:w-1/4 border border-black/5 rounded-2xl bg-white">
-                <FeaturedCard
-                  
-                  key={product.entityId}
-                  product={product}
-                  handleShowModal={handleShowModal}
-                  size="small"
-                />
-              </div>
+              <FeaturedCard
+                key={product.entityId}
+                product={product}
+                handleShowModal={handleShowModal}
+                size="small"
+                cardClassName="min-w-[320px] md:min-w-0 md:w-1/4"
+              />
             ))}
           </div>
         </div>
       )}
+      <div id={"products"} className="mt-4">{" "}</div>
     </>
   );
 }
@@ -72,11 +71,13 @@ function FeaturedCard({
   product,
   size,
   handleShowModal,
+  cardClassName,
   
 }: {
   product: StorefrontProduct;
   size: "small" | "large";
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
+  cardClassName?: string;
   
 }) {
   const frame = size === "small" ? 220 : 260; // image frame size (consistent)
@@ -107,10 +108,11 @@ function FeaturedCard({
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
         group relative w-full rounded-2xl ${padding}
-        hover:border-black/10 bg-white
-        hover:shadow-sm hover:shadow-md transition
+        border border-black/10 bg-white
+        hover:shadow-md transition-transform duration-200 ease-out
         flex flex-col
         hover:cursor-pointer hover:-translate-y-[2px]
+        ${cardClassName ?? ""}
       `}
     >
       {/* TITLE */}

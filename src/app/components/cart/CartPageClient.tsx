@@ -22,6 +22,8 @@ type UIItem = {
   extendedListPrice?: { value: number; currencyCode: string };
   unitPrice: number;
   productPath?: string;
+  variantDetails: string[];
+  hasVariantDetails: boolean;
 };
 
 export default function CartPageClient() {
@@ -60,6 +62,29 @@ export default function CartPageClient() {
           ? localStorage.getItem(`variantLabel:${key}`) || ""
           : "";
 
+      const serverVariantLabel = Array.isArray(i.selectedOptions)
+        ? i.selectedOptions
+            .map((opt: any) => {
+              const name = String(opt?.name ?? "").trim();
+              const value = String(opt?.value ?? "").trim();
+              if (!name && !value) return null;
+              if (name && value) return `${name}: ${value}`;
+              return name || value;
+            })
+            .filter(Boolean)
+            .join(" / ")
+        : "";
+
+          const variantLabel = serverVariantLabel || storedLabel || undefined;
+          const variantDetails = variantLabel
+          ? variantLabel
+            .split(" / ")
+            .map((part:any) => part.trim())
+            .filter(Boolean)
+          : [];
+
+          const hasVariantDetails = variantDetails.some((detail:any) => detail.includes(":"));
+
       const qty = Math.max(1, Number(i.quantity) || 1);
       const lineTotalRaw =
         i.extendedSalePrice?.value ?? i.extendedListPrice?.value ?? 0;
@@ -81,11 +106,13 @@ export default function CartPageClient() {
         sku: i.sku ?? undefined,
         productEntityId: productId,
         variantEntityId: i.variantEntityId ?? undefined,
-        variantLabel: storedLabel,
+        variantLabel,
         extendedSalePrice: i.extendedSalePrice ?? undefined,
         extendedListPrice: i.extendedListPrice ?? undefined,
         unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
         productPath: i.productPath ?? i.path ?? undefined,
+        variantDetails,
+        hasVariantDetails,
       };
     };
 
@@ -217,10 +244,10 @@ export default function CartPageClient() {
                   key={item.id}
                   className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 min-h-[140px]"
                 >
-                  {/* Link wraps product details only */}
+                  
                   <Link
                     href={item.productEntityId ? `${toProductUrl(item.productPath)}?id=${item.productEntityId}` : "#"}
-                    className="flex flex-1 min-w-0 items-center gap-4 hover:border-b border-black/10 rounded-xl transition ease-in-out duration-300"
+                    className="flex flex-1 min-w-0 items-center gap-4 hover:cursor-pointer rounded-xl transition ease-in-out duration-300"
                   >
                     <div className="shrink-0">
                       <div className="relative w-[92px] h-[92px] rounded-2xl overflow-hidden aspect-square">
@@ -247,13 +274,29 @@ export default function CartPageClient() {
                         {item.name}
                       </div>
 
+                      {item.hasVariantDetails ? (
+                        <div className="mt-1 text-sm text-gray-600 leading-snug break-words">
+                          {item.variantDetails.length > 0 ? (
+                            item.variantDetails.map((detail, idx) => (
+                              <div key={`${item.id}-variant-${idx}`}>{detail}</div>
+                            ))
+                          ) : (
+                            <div>{item.variantLabel}</div>
+                          )}
+                        </div>
+                      ) : item.sku ? (
+                        <div className="mt-1 text-sm text-gray-600 leading-snug break-words">
+                          SKU: {item.sku}
+                        </div>
+                      ) : null}
+
                       <div className="mt-2 font-semibold leading-tight">
                         ${unitPrice.toFixed(2)}
                       </div>
                     </div>
                   </Link>
 
-                  {/* Quantity controls outside Link */}
+                  
                   <div className="flex items-center gap-3 shrink-0">
                     <button
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}

@@ -74,6 +74,33 @@ export default async function ProductPage({
               node {
                 entityId
                 sku
+                isPurchasable
+                prices {
+                  price { value currencyCode }
+                  salePrice { value currencyCode }
+                }
+                inventory {
+                  isInStock
+                  aggregated {
+                    availableToSell
+                  }
+                }
+                options {
+                  edges {
+                    node {
+                      entityId
+                      displayName
+                      values {
+                        edges {
+                          node {
+                            entityId
+                            label
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }

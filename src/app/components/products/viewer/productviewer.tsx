@@ -34,9 +34,31 @@ function getImageUrls(p: StorefrontProduct): { url: string; alt?: string }[] {
   return urls;
 }
 
-function getPrice(p: StorefrontProduct): number | null {
-  const v = p?.prices?.salePrice?.value ?? p?.prices?.price?.value ?? null;
-  return typeof v === "number" ? v : null;
+function getPriceRange(p: StorefrontProduct): { min: number; max: number } | null {
+  const variantValues = ((p as any)?.variants?.edges ?? [])
+    .map((e: any) => {
+      const node = e?.node;
+      return node?.prices?.salePrice?.value ?? node?.prices?.price?.value ?? null;
+    })
+    .filter((v: any): v is number => typeof v === "number");
+
+  if (variantValues.length > 0) {
+    return {
+      min: Math.min(...variantValues),
+      max: Math.max(...variantValues),
+    };
+  }
+
+  const base = p?.prices?.salePrice?.value ?? p?.prices?.price?.value ?? null;
+  if (typeof base === "number") return { min: base, max: base };
+
+  return null;
+}
+
+function formatPriceRange(range: { min: number; max: number } | null): string {
+  if (!range) return "Price unavailable";
+  if (Math.abs(range.max - range.min) < 0.005) return `$${range.min.toFixed(2)}`;
+  return `$${range.min.toFixed(2)} - $${range.max.toFixed(2)}`;
 }
 
 function clamp(n: number, min: number, max: number) {
@@ -243,10 +265,12 @@ export default function ProductViewer({
 
     if (priceFilter.min != null || priceFilter.max != null) {
       list = list.filter((p) => {
-        const price = getPrice(p);
-        if (price == null) return false;
-        if (priceFilter.min != null && price < priceFilter.min) return false;
-        if (priceFilter.max != null && price > priceFilter.max) return false;
+        const range = getPriceRange(p);
+        if (!range) return false;
+
+        // overlap test between product range and selected filter range
+        if (priceFilter.min != null && range.max < priceFilter.min) return false;
+        if (priceFilter.max != null && range.min > priceFilter.max) return false;
         return true;
       });
     }
@@ -402,7 +426,7 @@ export default function ProductViewer({
     (visibleCount < filteredProducts.length || !!remotePageInfo?.hasNextPage);
 
   return (
-    <div  id={"products"}  className="flex flex-col w-full h-full items-center">
+    <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner total={remoteProducts.length} filtered={filteredProducts.length} />
 
       <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg bg-white overflow-hidden">
@@ -451,7 +475,7 @@ export default function ProductViewer({
                 );
                 const currentImg = images[currentIndex] ?? null;
 
-                const price = getPrice(p);
+                const priceRange = getPriceRange(p);
 
                 return (
                   <div
@@ -577,7 +601,7 @@ export default function ProductViewer({
                     <div className="mt-auto pt-4">
                       <div className="w-full flex items-center justify-between gap-3">
                         <p className="text-base font-semibold text-gray-900">
-                          {price !== null ? `$${price.toFixed(2)}` : "Price unavailable"}
+                          {formatPriceRange(priceRange)}
                         </p>
 
                         <button

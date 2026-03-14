@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 
 export default function TopBanner() {
@@ -9,12 +10,12 @@ export default function TopBanner() {
         {/* top strip */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-2">
           <div className="py-3">
-          <Link
+          {/* <Link
             href="/"
             className="text-xl sm:text-2xl font-bold text-black tracking-wide hover:opacity-90 transition"
           >
-            Atlantic Compressor
-          </Link>
+            <Image width={150} height={40} src="/images/logo.png" alt="Atlantic Compressor Logo" />
+          </Link> */}
         </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5 text-sm">
             <a
