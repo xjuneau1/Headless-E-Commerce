@@ -4,6 +4,34 @@ import Image from "next/image";
 import { useState } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 type ShowModalOpts = { startOnSuccess?: boolean };
+
+function getProductStartingPriceText(product: StorefrontProduct): string {
+  const sale = product.prices?.salePrice?.value;
+  const base = product.prices?.price?.value;
+  const defaultValue = sale ?? base ?? null;
+  if (typeof defaultValue === "number") {
+    return `Starting at $${defaultValue.toFixed(2)}`;
+  }
+
+  const variants = ((product as any)?.variants?.edges ?? [])
+    .map((e: any) => e?.node)
+    .filter(Boolean);
+  const fallbackValue = variants
+    .map((variant: any) => {
+      const variantSale = variant?.prices?.salePrice?.value;
+      const variantBase = variant?.prices?.price?.value;
+      const value = variantSale ?? variantBase ?? null;
+      return typeof value === "number" ? value : null;
+    })
+    .find((v: number | null): v is number => v != null);
+
+  if (fallbackValue != null) {
+    return `Starting at $${fallbackValue.toFixed(2)}`;
+  }
+
+  return "Starting at Price unavailable";
+}
+
 export default function Featured({
   featured,
   handleShowModal,
@@ -17,7 +45,7 @@ export default function Featured({
   return (
     <>
       {featured.length === 1 && (
-        <div className="flex flex-col md:flex-row p-4 justify-center mb-16">
+        <div className="mb-16 flex min-h-[66vh] flex-col items-center justify-center px-6 py-8 md:flex-row">
 
           {featured.map((product) => (
             <FeaturedCard
@@ -32,7 +60,7 @@ export default function Featured({
       )}
 
       {featured.length > 1 && featured.length < 3 && (
-        <div className="flex flex-col md:flex-row p-4 gap-8 justify-center w-full mb-16">
+        <div className="mb-16 flex min-h-[66vh] w-full flex-col items-center justify-center gap-10 px-6 py-8 md:flex-row">
           {featured.map((product) => (
             <FeaturedCard
               
@@ -46,17 +74,29 @@ export default function Featured({
       )}
 
       {featured.length >= 3 && (
-        <div className="flex flex-col justify-center items-center p-2 w-full mb-16">
-          {/* ✅ make cards horizontally scrollable on small screens */}
-          <div className="text-black/60 text-sm md:hidden mb-4">Swipe to view →</div>
-          <div className="flex flex-row gap-6 w-full overflow-x-auto pb-3 justify-start md:justify-center scroll-smooth">
+        <div className="mb-16 flex min-h-[66vh] w-full flex-col items-center justify-center px-6 py-8">
+          <div className="mb-4 text-sm text-black/60 md:hidden">Swipe to view →</div>
+
+          <div className="flex w-full flex-row items-center justify-start gap-6 overflow-x-auto pb-3 scroll-smooth md:hidden">
             {featured.map((product) => (
               <FeaturedCard
                 key={product.entityId}
                 product={product}
                 handleShowModal={handleShowModal}
                 size="small"
-                cardClassName="min-w-[320px] md:min-w-0 md:w-1/4"
+                cardClassName="min-w-[320px]"
+              />
+            ))}
+          </div>
+
+          <div className="hidden w-full max-w-[1320px] justify-items-center gap-8 md:grid md:grid-cols-2 md:gap-10 xl:grid-cols-3">
+            {featured.map((product) => (
+              <FeaturedCard
+                key={product.entityId}
+                product={product}
+                handleShowModal={handleShowModal}
+                size="small"
+                cardClassName="w-full max-w-[380px]"
               />
             ))}
           </div>
@@ -102,6 +142,7 @@ function FeaturedCard({
 
   const total = normalizedImages.length;
   const currentImg = total ? normalizedImages[currentIndex] : null;
+  const priceRangeText = getProductStartingPriceText(product);
 
   return (
     <div
@@ -145,6 +186,10 @@ function FeaturedCard({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="mt-2 text-center text-base font-semibold text-[#1E3A5F]">
+        {priceRangeText}
       </div>
     </div>
   );

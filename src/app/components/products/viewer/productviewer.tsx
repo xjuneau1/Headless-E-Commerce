@@ -408,7 +408,7 @@ export default function ProductViewer({
 
     return `
       px-4 py-2 rounded-xl
-      bg-black hover:bg-blue-600 text-white
+      border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#162E4B] text-white
       shadow-sm hover:shadow-md transition hover:scale-[1.03]
       disabled:opacity-60 hover:cursor-pointer
       ${isBusy ? "cursor-wait" : ""}
@@ -485,9 +485,10 @@ export default function ProductViewer({
                       handleShowModal(true, productId);
                     }}
                     className="
-                      group relative w-full  p-5
-                      hover:shadow-md rounded-3xl
-                      transition hover:shadow-md hover:cursor-pointer
+                      group relative w-full rounded-2xl p-5
+                      border border-[#D9DEE4] bg-white
+                      transition-transform duration-200 ease-out
+                      hover:shadow-md hover:-translate-y-[-4px] hover:cursor-pointer
                       flex flex-col min-h-[600px]
                     "
                   >
@@ -503,7 +504,7 @@ export default function ProductViewer({
                          onTouchStart={handleTouchStart}
                          onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
                     >
-                      <div className="relative w-[220px] h-[220px] rounded-2xl overflow-hidden">
+                      <div className="relative h-[220px] w-[220px] overflow-hidden rounded-xl border border-[#1E3A5F]/12 bg-white/80">
                         {currentImg?.url ? (
                           <Image
                             fill
@@ -529,21 +530,21 @@ export default function ProductViewer({
                               e.stopPropagation();
                               prevImage(productId, totalImages);
                             }}
-                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition hover:cursor-pointer"
+                            className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
                             type="button"
                             title="Previous image"
                           >
                             <FaArrowLeft />
                           </button>
 
-                          <span className="text-xs text-gray-500 w-[64px] text-center">{`${currentIndex + 1}/${totalImages}`}</span>
+                          <span className="w-[64px] text-center text-xs text-gray-600">{`${currentIndex + 1}/${totalImages}`}</span>
 
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               nextImage(productId, totalImages);
                             }}
-                            className="m-2 p-2 rounded-xl border border-black/10 bg-white shadow-sm hover:shadow hover:scale-105 transition hover:cursor-pointer"
+                            className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
                             type="button"
                             title="Next image"
                           >
@@ -570,8 +571,10 @@ export default function ProductViewer({
                                   e.stopPropagation();
                                   setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
                                 }}
-                                className={`shrink-0 rounded-lg border ${idx === currentIndex ? "border-black" : "border-transparent"
-                                  } bg-white shadow-sm hover:shadow transition`}
+                                className={`shrink-0 rounded-md border transition ${idx === currentIndex
+                                  ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
+                                  : "border-[#1E3A5F]/15 bg-white"
+                                  }`}
                                 title={`Image ${idx + 1}`}
                               >
                                 <Image
@@ -579,7 +582,7 @@ export default function ProductViewer({
                                   alt={img.alt ?? p.defaultImage?.altText ?? p.name}
                                   width={44}
                                   height={44}
-                                  className="rounded-lg object-contain p-1"
+                                  className="rounded-md object-contain p-1"
                                 />
                               </button>
                             ))}
@@ -600,7 +603,7 @@ export default function ProductViewer({
                     {/* BOTTOM */}
                     <div className="mt-auto pt-4">
                       <div className="w-full flex items-center justify-between gap-3">
-                        <p className="text-base font-semibold text-gray-900">
+                        <p className="text-base font-semibold text-[#1E3A5F]">
                           {formatPriceRange(priceRange)}
                         </p>
 

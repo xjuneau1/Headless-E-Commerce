@@ -131,14 +131,15 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2]">
       {/* ✅ wider, centered layout without a visible outer container */}
       <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8 py-10">
         {/* header (no boxed background) */}
         <div className="pb-6">
-          <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight">
+          <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight text-gray-900">
             {product.name}
           </h1>
+          <div className="mt-4 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
         </div>
 
         {/* body (no outer border/card) */}
@@ -154,28 +155,28 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
             {/* RIGHT */}
             <div className="flex flex-col gap-5">
               {/* price + qty (remove shadow) */}
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <div className="text-sm uppercase tracking-widest text-gray-500">Price</div>
-                    <div className="text-2xl font-bold mt-1">{displayPrice ?? "Price unavailable"}</div>
+                    <div className="mt-1 text-2xl font-bold text-gray-900">{displayPrice ?? "Price unavailable"}</div>
                   </div>
 
                   <div className="flex flex-col items-end">
                     <span className="text-sm uppercase tracking-widest text-gray-500">Quantity</span>
                     <div className="mt-2 flex items-center gap-2">
                       <button
-                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer disabled:cursor-not-allowed"
+                        className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer disabled:cursor-not-allowed"
                         onClick={() => handleQty(purchase.quantity - 1)}
                         type="button"
                       >
                         −
                       </button>
-                      <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
+                      <div className="flex h-10 w-12 items-center justify-center rounded-xl border border-[#1E3A5F]/15 bg-white font-semibold text-gray-900">
                         {purchase.quantity}
                       </div>
                       <button
-                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer disabled:cursor-not-allowed"
+                        className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer disabled:cursor-not-allowed"
                         onClick={() => handleQty(purchase.quantity + 1)}
                         type="button"
                       >
@@ -187,7 +188,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               </div>
               {/* variant/options (remove shadow) */}
               {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
-                <div className="rounded-2xl border border-black/10 bg-white p-5">
+                <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <h3 className="text-sm uppercase tracking-widest text-gray-500">
                     {purchase.hasVariantSelection ? "Variant" : "Options"}
                   </h3>
@@ -205,7 +206,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                         />
                       </div>
 
-                      <div className="mt-4 text-sm text-gray-500">
+                      <div className="mt-4 text-sm text-gray-600">
                         {purchase.buildVariantLabel() || "No configuration selected."}
                       </div>
                     </>
@@ -220,7 +221,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                             </label>
 
                             <select
-                              className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10"
+                              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
                               value={purchase.selectedOptions[group.optionId] ?? ""}
                               onChange={(e) => {
                                 const raw = e.target.value;
@@ -246,7 +247,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                         ))}
                       </div>
 
-                      <div className="mt-4 text-sm text-gray-500">
+                      <div className="mt-4 text-sm text-gray-600">
                         {purchase.buildVariantLabel() || "No options selected."}
                       </div>
                     </>
@@ -255,14 +256,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               )}
 
               {/* CTA (remove shadows) */}
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <button
                   disabled={!purchase.canAddToCart || adding}
                   onClick={handleAdd}
                   className={`
                     w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
                     ${purchase.canAddToCart && !adding
-                                      ? "bg-black text-white hover:opacity-90"
+                                      ? "border border-[#1E3A5F] bg-[#1E3A5F] text-white hover:bg-[#162E4B]"
                                       : "bg-gray-300 text-gray-700 cursor-not-allowed"
                                     }
                   `}
@@ -281,7 +282,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               </div>
 
               {/* description (no border/shadow) */}
-              <div className="rounded-2xl bg-white p-5 border border-black/10">
+              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
 
                 {product.description ? (
@@ -304,14 +305,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
         {/* related products */}
         {relatedProducts.length > 0 && (
           <div className="my-16 md:mt-32">
-            <h2 className="text-xl font-bold mb-4">Related Products</h2>
+            <h2 className="mb-4 text-xl font-bold text-gray-900">Related Products</h2>
             <div className="flex flex-row flex-wrap items-center justify-center gap-6">
               {relatedProducts.map((rp) => {
                 const rpImages = getImageUrls(rp);
                 const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
                 return (
                   <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block">
-                    <div className=" rounded-2xl border border-black/10 bg-white p-4">
+                    <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-4 transition hover:border-[#1E3A5F]/30">
                       <div className="relative w-full h-40 rounded-2xl overflow-hidden">
                         {rpImages[0]?.url ? (
                           <Image
@@ -327,7 +328,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                           </div>
                         )}
                       </div>
-                      <div className="mt-2 font-semibold text-sm">{rp.name}</div>
+                      <div className="mt-2 text-sm font-semibold text-gray-900">{rp.name}</div>
                     </div>
                   </Link>
                 );
@@ -378,7 +379,7 @@ function VariantDropdown({
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        className="w-full min-h-[52px] rounded-xl border border-black/10 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-black/10 hover:cursor-pointer"
+        className="w-full min-h-[52px] rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -393,7 +394,7 @@ function VariantDropdown({
 
       {isOpen && (
         <div
-          className="absolute z-30 mt-2 w-full rounded-xl border border-black/10 bg-white shadow-lg max-h-[50vh] overflow-y-auto overscroll-contain"
+          className="absolute z-30 mt-2 max-h-[50vh] w-full overflow-y-auto overscroll-contain rounded-xl border border-[#1E3A5F]/15 bg-white shadow-lg"
           role="listbox"
         >
           <button
@@ -467,7 +468,7 @@ function GalleryPanelFlat({
       <div
         className="relative w-full rounded-2xl overflow-hidden
                 aspect-[4/3] lg:aspect-square
-                max-h-[420px] lg:max-h-[520px]"
+                max-h-[420px] lg:max-h-[520px] border border-[#1E3A5F]/12 bg-white/80"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -493,11 +494,11 @@ function GalleryPanelFlat({
           <div className="flex items-center">
             <button
               onClick={prev}
-              className="mx-1 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:cursor-pointer"
+              className="mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
               type="button"
               title="Previous image"
             >
-              <span className="text-lg">‹</span>
+              <span className="text-lg mx-2">‹</span>
             </button>
 
             <span className="text-xs text-gray-500 w-[64px] text-center">
@@ -506,11 +507,11 @@ function GalleryPanelFlat({
 
             <button
               onClick={next}
-              className="mx-1 p-2 rounded-xl bg-white/80 hover:bg-white transition hover:cursor-pointer"
+              className="mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
               type="button"
               title="Next image"
             >
-              <span className="text-lg">›</span>
+              <span className="text-lg mx-2">›</span>
             </button>
           </div>
         ) : (
@@ -528,10 +529,10 @@ function GalleryPanelFlat({
                   key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg transition hover:cursor-pointer bg-white`}
+                  className={`shrink-0 rounded-md border transition hover:cursor-pointer ${i === idx ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8" : "border-[#1E3A5F]/15 bg-white"}`}
                   title={`Image ${i + 1}`}
                 >
-                  <div className="relative w-[44px] h-[44px] rounded-lg overflow-hidden">
+                  <div className="relative h-[44px] w-[44px] overflow-hidden rounded-md">
                     <Image
                       src={img.url}
                       alt={img.alt ?? fallbackAlt}

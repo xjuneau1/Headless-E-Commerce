@@ -17,6 +17,15 @@ type ProductModalProps = {
 
 type Img = { url: string; alt?: string };
 
+function getStartingAtPriceText(product: StorefrontProduct): string {
+  const sale = product.prices?.salePrice?.value;
+  const base = product.prices?.price?.value;
+  const value = sale ?? base ?? null;
+  return typeof value === "number"
+    ? `Starting at $${value.toFixed(2)}`
+    : "Starting at Price unavailable";
+}
+
 function getImageUrlsFromDetailOrProduct(
   productDetail: any | null,
   currentProduct: StorefrontProduct
@@ -272,19 +281,17 @@ export default function ProductModal({
     purchase.canAddToCart && !adding && !addedFlash;
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col sm:items-center sm:justify-center overscroll-contain sm:p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-50 flex flex-col overscroll-contain bg-black/70 backdrop-blur-sm sm:items-center sm:justify-center sm:p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      {/* overlay */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-
       {/* shell */}
       <div
         ref={modalRef}
         className="
-        relative w-full h-full
+        relative z-10 w-full h-full
         sm:w-full sm:max-w-[92vw] sm:h-[92vh]
-        sm:rounded-2xl sm:border border-black/10
-        bg-white
+        rounded-none sm:rounded-2xl border-0 sm:border border-[#1E3A5F]/15
+        bg-[#EEF2F6]
+        overflow-hidden
         flex flex-col
         min-h-0
       "
@@ -295,12 +302,12 @@ export default function ProductModal({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
-          className="flex-1 flex flex-col min-h-0"
+          className="flex-1 flex flex-col min-h-0 bg-[#EEF2F6]"
         >
           {/* header */}
-          <div className="flex items-center justify-between px-6 py-6 sm:py-4 border-b border-black/10">
+          <div className="flex items-center justify-between rounded-none sm:rounded-t-2xl border-b border-black/10 bg-white px-6 py-6 sm:py-4">
             <div className="min-w-0 pr-4 py-4">
-              <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2">
+              <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2 text-gray-900">
                 {currentProduct.name}
               </h2>
             </div>
@@ -316,7 +323,7 @@ export default function ProductModal({
           </div>
 
           {/* scroll area */}
-          <div className="flex-1 min-h-0 overflow-auto p-6 space-y-6">
+          <div className="flex-1 min-h-0 overflow-auto bg-[#EEF2F6] p-6 space-y-6">
             {/* TOP: product details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* LEFT: gallery */}
@@ -329,7 +336,7 @@ export default function ProductModal({
               {/* RIGHT: product info */}
               <div className="flex flex-col justify-center gap-5">
                 {/* description */}
-                <div className="relative rounded-2xl border border-black/10 bg-white p-8 pb-16">
+                <div className="relative rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-8 pb-16">
                   <h3 className="text-md uppercase tracking-widest text-gray-500">
                     Description
                   </h3>
@@ -350,8 +357,8 @@ export default function ProductModal({
                     className="
                       absolute bottom-4 right-4
                       inline-flex items-center
-                      text-sm font-semibold text-gray-600
-                      hover:text-black transition
+                      text-sm font-semibold text-[#1E3A5F]
+                      hover:text-[#162E4B] transition
                     "
                   >
                     View Product Page →
@@ -359,11 +366,11 @@ export default function ProductModal({
                 </div>
 
                 {/* price + qty */}
-                <div className="rounded-2xl border border-black/10 bg-white p-5">
+                <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <div className="text-sm uppercase tracking-widest text-gray-500">Price</div>
-                      <div className="text-2xl font-bold mt-1">
+                      <div className="mt-1 text-2xl font-bold text-gray-900">
                         {displayPriceText}
                       </div>
                     </div>
@@ -372,17 +379,17 @@ export default function ProductModal({
                       <span className="text-sm uppercase tracking-widest text-gray-500">Quantity</span>
                       <div className="mt-2 flex items-center gap-2">
                         <button
-                          className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
+                          className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
                           onClick={() => handleQuantityChange(purchase.quantity - 1)}
                           type="button"
                         >
                           −
                         </button>
-                        <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold">
+                        <div className="flex h-10 w-12 items-center justify-center rounded-xl border border-[#1E3A5F]/15 bg-white font-semibold text-gray-900">
                           {purchase.quantity}
                         </div>
                         <button
-                          className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer"
+                          className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
                           onClick={() => handleQuantityChange(purchase.quantity + 1)}
                           type="button"
                         >
@@ -395,7 +402,7 @@ export default function ProductModal({
 
                 {/* variant/options */}
                 {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
-                  <div className="rounded-2xl border border-black/10 bg-white p-5">
+                  <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                     <h3 className="text-sm uppercase tracking-widest text-gray-500">
                       {purchase.hasVariantSelection ? "Variant" : "Options"}
                     </h3>
@@ -411,7 +418,7 @@ export default function ProductModal({
                           onSelect={(id) => purchase.setSelectedVariantId(id)}
                         />
 
-                        <div className="mt-4 text-sm text-gray-500">
+                        <div className="mt-4 text-sm text-gray-600">
                           {purchase.buildVariantLabel() || "No configuration selected."}
                         </div>
                       </div>
@@ -426,7 +433,7 @@ export default function ProductModal({
                               </label>
 
                               <select
-                                className="w-full rounded-xl border border-black/10 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-black/10 hover:cursor-pointer"
+                                className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
                                 value={purchase.selectedOptions[group.optionId] ?? ""}
                                 onChange={(e) => {
                                   const raw = e.target.value;
@@ -452,7 +459,7 @@ export default function ProductModal({
                           ))}
                         </div>
 
-                        <div className="mt-4 text-sm text-gray-500">
+                        <div className="mt-4 text-sm text-gray-600">
                           {purchase.buildVariantLabel() || "No options selected."}
                         </div>
                       </>
@@ -461,7 +468,7 @@ export default function ProductModal({
                 )}
 
                 {/* CTA */}
-                <div className="rounded-2xl border border-black/10 bg-white p-5">
+                <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <button
                     disabled={!purchase.canAddToCart || adding}
                     onClick={handleAddToCart}
@@ -473,7 +480,7 @@ export default function ProductModal({
                         ? "bg-gray-300 text-gray-700 cursor-not-allowed"
                         : addedFlash
                           ? "bg-emerald-600 text-white"
-                          : "bg-black text-white"
+                          : "border border-[#1E3A5F] bg-[#1E3A5F] text-white hover:bg-[#162E4B]"
                       }
 
                       ${adding ? "opacity-90 cursor-wait" : ""}
@@ -510,35 +517,46 @@ export default function ProductModal({
                   {relatedProducts.slice(0, 8).map((p) => {
                     const firstImage = p.images?.edges?.[0]?.node?.url ?? null;
                     const secondImage = p.images?.edges?.[1]?.node?.url ?? null;
+                    const startingAtText = getStartingAtPriceText(p);
                     return (
                       <Link
                         key={p.entityId}
                         href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
                         className="
-                        group rounded-2xl p-3 text-left
-                        bg-white border border-black/10
-                        transition
+                        group relative w-full rounded-2xl p-5 text-left
+                        border border-[#D9DEE4] bg-white
+                        hover:shadow-md transition-transform duration-200 ease-out
+                        hover:-translate-y-[-4px]
                         block
                       "
                       >
-                        <div className="relative w-full aspect-square rounded-xl overflow-hidden">
-                          {p.defaultImage?.url ? (
-                            <Image
-                              src={secondImage || firstImage || p.defaultImage?.url}
-                              alt={p.defaultImage.altText ?? p.name}
-                              fill
-                              className="object-contain p-3 transition-transform group-hover:scale-[1.02]"
-                              sizes="520px"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
-                              No image
-                            </div>
-                          )}
+                        <div className="min-h-[56px] flex items-center justify-center">
+                          <div className="text-center text-lg font-semibold leading-snug line-clamp-2">
+                            {p.name}
+                          </div>
                         </div>
 
-                        <div className="mt-2 text-sm font-semibold leading-snug line-clamp-2">
-                          {p.name}
+                        <div className="mt-3 w-full flex justify-center">
+                          <div className="relative h-[220px] w-[220px] overflow-hidden">
+                            {p.defaultImage?.url ? (
+                              <Image
+                                src={secondImage || firstImage || p.defaultImage?.url}
+                                alt={p.defaultImage.altText ?? p.name}
+                                width={220}
+                                height={220}
+                                className="object-contain p-3"
+                                sizes="220px"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gray-100 text-sm text-gray-500">
+                                No image
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-4 text-center text-base text-[#1E3A5F]">
+                          {startingAtText}
                         </div>
                       </Link>
                     )
@@ -591,7 +609,7 @@ function VariantDropdown({
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        className="w-full min-h-[52px] rounded-xl border border-black/10 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-black/10 hover:cursor-pointer"
+        className="w-full min-h-[52px] rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -606,7 +624,7 @@ function VariantDropdown({
 
       {isOpen && (
         <div
-          className="absolute z-30 mt-2 w-full rounded-xl border border-black/10 bg-white shadow-lg max-h-[50vh] overflow-y-auto overscroll-contain"
+          className="absolute z-30 mt-2 max-h-[50vh] w-full overflow-y-auto overscroll-contain rounded-xl border border-[#1E3A5F]/15 bg-white shadow-lg"
           role="listbox"
         >
           <button
@@ -669,7 +687,7 @@ function GalleryPanelFlat({
     <div className="rounded-2xl bg-transparent">
       {/* main image */}
       <div className="flex justify-center">
-        <div className="relative w-full max-w-[520px] aspect-square rounded-2xl bg-gray-50 overflow-hidden">
+        <div className="relative w-full max-w-[520px] aspect-square rounded-2xl border border-[#1E3A5F]/12 bg-white/80 overflow-hidden">
           {current?.url ? (
             <Image
               src={current.url}
@@ -693,7 +711,7 @@ function GalleryPanelFlat({
           <div className="flex items-center justify-center">
             <div
               onClick={prev}
-              className="flex flex-col items-center justify-center px-4 m-2 text-2xl rounded-full bg-white/80 hover:bg-white border transition hover:scale-105 hover:cursor-pointer"
+              className="m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
               title="Previous image"
             >
               <span className="pb-1">‹</span>
@@ -705,7 +723,7 @@ function GalleryPanelFlat({
 
             <div
               onClick={next}
-              className="flex flex-col items-center justify-center px-4 m-2 text-2xl rounded-full bg-white/80 hover:bg-white border transition hover:scale-105 hover:cursor-pointer"
+              className="m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
               title="Next image"
             >
               <span className="pb-1">›</span>
@@ -726,13 +744,13 @@ function GalleryPanelFlat({
                   key={`${img.url}-${i}`}
                   type="button"
                   onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-lg transition hover:cursor-pointer ${i === idx
-                    ? "ring-2 ring-black/30"
-                    : "ring-1 ring-black/10 hover:ring-black/20"
-                    } bg-white`}
+                  className={`shrink-0 rounded-md border transition hover:cursor-pointer ${i === idx
+                    ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
+                    : "border-[#1E3A5F]/15 bg-white"
+                    }`}
                   title={`Image ${i + 1}`}
                 >
-                  <div className="relative w-[52px] h-[52px] rounded-lg overflow-hidden bg-gray-50">
+                  <div className="relative h-[52px] w-[52px] overflow-hidden rounded-md bg-white">
                     <Image
                       src={img.url}
                       alt={img.alt ?? fallbackAlt}
