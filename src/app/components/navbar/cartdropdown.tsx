@@ -144,6 +144,26 @@ export default function CartDropdown() {
         };
     }, [dropdownOpen]);
 
+    // desktop/tablet outside click: close only when click is outside both button and panel
+    useEffect(() => {
+        if (!dropdownOpen) return;
+        if (typeof window === "undefined") return;
+        if (!window.matchMedia("(min-width: 640px)").matches) return;
+
+        const onDocumentMouseDown = (e: MouseEvent) => {
+            const target = e.target as Element | null;
+            if (!target) return;
+
+            if (target.closest("[data-cartdropdown-button='true']")) return;
+            if (target.closest("[data-cartdropdown-panel='true']")) return;
+
+            setDropdownOpen(false);
+        };
+
+        document.addEventListener("mousedown", onDocumentMouseDown);
+        return () => document.removeEventListener("mousedown", onDocumentMouseDown);
+    }, [dropdownOpen, setDropdownOpen]);
+
     useEffect(() => {
         setMounted(true);
     }, []);
@@ -221,7 +241,13 @@ export default function CartDropdown() {
                             </div>
                         );
 
-                        return href ? <Link key={id} href={href}>{Row}</Link> : <div key={id}>{Row}</div>;
+                        return href ? (
+                            <Link key={id} href={href} onClick={() => setDropdownOpen(false)}>
+                                {Row}
+                            </Link>
+                        ) : (
+                            <div key={id}>{Row}</div>
+                        );
                     })}
                 </div>
             )}
@@ -233,6 +259,7 @@ export default function CartDropdown() {
             {/* Cart button */}
             <button
                 ref={btnRef}
+                data-cartdropdown-button="true"
                 type="button"
                 onClick={() => setDropdownOpen((v) => !v)}
                 className="relative z-50 inline-flex items-center gap-2 rounded-full border border-transparent px-4 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-gray-700 transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F] md:text-base"
@@ -284,13 +311,9 @@ export default function CartDropdown() {
                         document.body
                     )}
 
-                    {/* desktop/tablet overlay catches outside clicks */}
-                    <div
-                        className="hidden sm:block fixed inset-0 z-40"
-                        onMouseDown={() => setDropdownOpen(false)}
-                    />
                     <div
                         ref={panelRef}
+                        data-cartdropdown-panel="true"
                         onMouseDown={(e) => e.stopPropagation()}
                         className="hidden sm:block sm:inset-auto sm:absolute sm:z-[120] sm:mt-3 sm:overflow-hidden sm:bg-[#EEF2F6] sm:shadow-[0_18px_50px_rgba(30,58,95,0.18)]
                                    sm:w-[440px] sm:max-w-[calc(100vw-2rem)]
