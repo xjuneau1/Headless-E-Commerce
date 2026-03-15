@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, useEffect } from "react";
+import { FaTrashAlt } from "react-icons/fa";
 import { useCartContext } from "@/app/lib/cartProvider";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
 
@@ -191,7 +192,7 @@ export default function CartPageClient() {
   if (loading)
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="rounded-2xl border border-black/10 bg-white px-6 py-4 shadow-sm">
+        <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white px-6 py-4 shadow-sm">
           <p className="text-gray-700 font-semibold">Loading cart…</p>
         </div>
       </div>
@@ -201,15 +202,15 @@ export default function CartPageClient() {
 
   if (!cart)
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center px-6">
-        <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-8 shadow-sm text-center">
+      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-[#EEF2F6] px-6">
+        <div className="w-full max-w-lg rounded-2xl border border-[#1E3A5F]/15 bg-white p-8 shadow-sm text-center">
           <h1 className="text-2xl font-bold">Your cart is empty</h1>
           <p className="text-gray-600 mt-2">
             Browse our line of high-quality air compressors.
           </p>
           <a
             href="/products"
-            className="inline-flex mt-6 px-5 py-3 rounded-xl bg-black text-white shadow-sm hover:shadow-md transition"
+            className="mt-6 inline-flex rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-white shadow-sm transition hover:bg-[#162E4B] hover:shadow-md"
           >
             View Products
           </a>
@@ -220,7 +221,7 @@ export default function CartPageClient() {
   /* ---------------- MAIN RENDER ---------------- */
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#EEF2F6]">
       <div className="mx-auto w-full max-w-6xl px-4 py-10" style={{ contain: 'layout style paint' }}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 auto-rows-max" style={{ contain: 'layout' }}>
           {/* ITEMS */}
@@ -230,7 +231,7 @@ export default function CartPageClient() {
               const id = item.id;
               const isPendingDelete = pendingDeleteId === id;
               return isPendingDelete ? (
-                <div key={item.id} className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 min-h-[140px]">
+                <div key={item.id} className="flex min-h-[140px] flex-col gap-4 rounded-2xl border border-[#1E3A5F]/15 bg-white shadow-sm p-4 md:p-5 sm:flex-row sm:items-center">
                   <div className="flex flex-col gap-3 w-full rounded-xl border border-red-200 bg-red-50 p-4">
                     <div className="text-sm font-medium text-red-700">Remove this item from your cart?</div>
                     <div className="flex gap-2">
@@ -242,15 +243,14 @@ export default function CartPageClient() {
               ) : (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-black/10 bg-white shadow-sm p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 min-h-[140px]"
+                  className="flex min-h-[132px] flex-col rounded-xl border border-[#1E3A5F]/12 bg-white p-4 transition hover:border-[#1E3A5F]/28 hover:bg-white sm:min-h-[116px] sm:p-3"
                 >
-                  
-                  <Link
-                    href={item.productEntityId ? `${toProductUrl(item.productPath)}?id=${item.productEntityId}` : "#"}
-                    className="flex flex-1 min-w-0 items-center gap-4 hover:cursor-pointer rounded-xl transition ease-in-out duration-300"
-                  >
-                    <div className="shrink-0">
-                      <div className="relative w-[92px] h-[92px] rounded-2xl overflow-hidden aspect-square">
+                  <div className="flex items-start gap-4 sm:gap-3">
+                    <Link
+                      href={item.productEntityId ? `${toProductUrl(item.productPath)}?id=${item.productEntityId}` : "#"}
+                      className="flex min-w-0 flex-1 items-start gap-4 rounded-lg sm:gap-3"
+                    >
+                      <div className="relative h-20 w-20 shrink-0 self-center overflow-hidden sm:h-16 sm:w-16">
                         {item.image_url ? (
                           <Image
                             src={item.image_url}
@@ -259,71 +259,75 @@ export default function CartPageClient() {
                             priority
                             loading="eager"
                             className="object-contain p-2"
-                            sizes="92px"
+                            sizes="64px"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">
+                          <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
                             No image
                           </div>
                         )}
                       </div>
-                    </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-gray-900 line-clamp-2 leading-tight">
-                        {item.name}
+                      <div className="min-w-0 flex-1 flex flex-col">
+                        <div className="line-clamp-2 break-words text-base font-semibold leading-snug text-gray-900 sm:line-clamp-1 sm:text-sm">
+                          {item.name}
+                        </div>
+
+                        {item.hasVariantDetails ? (
+                          <div className="mt-1 w-full text-xs leading-tight text-gray-500 sm:text-[11px]">
+                            {item.variantDetails.length > 0 ? (
+                              item.variantDetails.map((detail, idx) => (
+                                <div key={`${item.id}-variant-${idx}`} className="line-clamp-2">{detail}</div>
+                              ))
+                            ) : (
+                              <div>{item.variantLabel}</div>
+                            )}
+                          </div>
+                        ) : item.sku ? (
+                          <div className="mt-1 w-full text-xs leading-tight text-gray-500 sm:text-[11px]">
+                            <div className="line-clamp-2">SKU: {item.sku}</div>
+                          </div>
+                        ) : null}
+                      </div>
+                    </Link>
+
+                    <div className="mt-2 flex items-center gap-2 self-start">
+                      <button
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={(e) => { e.stopPropagation(); if (item.quantity > 1) { updateQuantity(item.id, item.quantity - 1); } else { setPendingDeleteId(item.id); } }}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-[#1E3A5F]/25 text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#1E3A5F]/8 sm:h-6 sm:w-6 sm:text-sm"
+                      >
+                        –
+                      </button>
+
+                      <div className="w-12 rounded border border-[#1E3A5F]/15 bg-white text-center text-sm font-medium text-gray-700 sm:w-10 sm:text-xs">
+                        {item.quantity}
                       </div>
 
-                      {item.hasVariantDetails ? (
-                        <div className="mt-1 text-sm text-gray-600 leading-snug break-words">
-                          {item.variantDetails.length > 0 ? (
-                            item.variantDetails.map((detail, idx) => (
-                              <div key={`${item.id}-variant-${idx}`}>{detail}</div>
-                            ))
-                          ) : (
-                            <div>{item.variantLabel}</div>
-                          )}
-                        </div>
-                      ) : item.sku ? (
-                        <div className="mt-1 text-sm text-gray-600 leading-snug break-words">
-                          SKU: {item.sku}
-                        </div>
-                      ) : null}
-
-                      <div className="mt-2 font-semibold leading-tight">
-                        ${unitPrice.toFixed(2)}
-                      </div>
+                      <button
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={(e) => { e.stopPropagation(); updateQuantity(item.id, item.quantity + 1); }}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-[#1E3A5F]/25 text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#1E3A5F]/8 sm:h-6 sm:w-6 sm:text-sm"
+                      >
+                        +
+                      </button>
                     </div>
-                  </Link>
+                  </div>
 
-                  
-                  <div className="flex items-center gap-3 shrink-0">
-                    <button
-                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                      onClick={(e) => { e.stopPropagation(); if (item.quantity > 1) { updateQuantity(item.id, item.quantity - 1); } else { setPendingDeleteId(item.id); } }}
-                      className="w-10 h-10 rounded-xl border border-black/10 bg-white hover:cursor-pointer hover:bg-gray-50 transition flex items-center justify-center flex-shrink-0"
-                    >
-                      −
-                    </button>
-
-                    <div className="w-12 h-10 rounded-xl border border-black/10 bg-gray-50 flex items-center justify-center font-semibold flex-shrink-0 leading-tight">
-                      {item.quantity}
+                  <div className="mt-3 flex items-center justify-between border-t border-[#1E3A5F]/12 pt-3">
+                    <div className="text-base font-semibold text-gray-900 sm:text-sm">
+                      ${unitPrice.toFixed(2)}
                     </div>
-
-                    <button
-                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                      onClick={(e) => { e.stopPropagation(); updateQuantity(item.id, item.quantity + 1); }}
-                      className="w-10 h-10 rounded-xl border border-black/10 bg-white hover:cursor-pointer hover:bg-gray-50 transition flex items-center justify-center flex-shrink-0"
-                    >
-                      +
-                    </button>
 
                     <button
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                       onClick={(e) => { e.stopPropagation(); setPendingDeleteId(item.id); }}
-                      className="px-3 py-2 rounded-xl border border-black/10 bg-white text-sm hover:cursor-pointer hover:bg-red-50 transition flex-shrink-0 whitespace-nowrap"
+                      type="button"
+                      title="Remove item"
+                      aria-label={`Remove ${item.name} from cart`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-red-300 text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:h-7 sm:w-7"
                     >
-                      Remove
+                      <FaTrashAlt className="text-sm text-red-600 sm:text-xs" />
                     </button>
                   </div>
                 </div>
@@ -333,7 +337,7 @@ export default function CartPageClient() {
 
           {/* SUMMARY */}
           <div className="lg:col-span-1">
-            <div className="rounded-2xl border border-black/10 bg-white shadow-sm p-5 sticky top-6 min-h-[280px]">
+            <div className="sticky top-6 min-h-[280px] rounded-2xl border border-[#1E3A5F]/15 bg-white shadow-sm p-5">
               <h2 className="text-lg font-bold text-gray-900">
                 Order Summary
               </h2>
@@ -345,19 +349,19 @@ export default function CartPageClient() {
                 </span>
               </div>
 
-              <div className="my-4 border-t border-black/10" />
+              <div className="my-4 border-t border-[#1E3A5F]/15" />
 
               <div className="flex items-center justify-between">
                 <span className="text-gray-900 font-semibold">
                   Total
                 </span>
-                <span className="text-xl font-bold">
+                <span className="text-xl font-bold text-[#1E3A5F]">
                   ${totalPrice.toFixed(2)}
                 </span>
               </div>
 
               <button
-                className="mt-5 w-full px-5 py-3 rounded-xl bg-black text-white hover:cursor-pointer "
+                className="mt-5 w-full rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
                 onClick={handleCheckout}
                 disabled={checkoutLoading}
               >
