@@ -165,7 +165,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                     <span className="text-sm uppercase tracking-widest text-gray-500">Quantity</span>
                     <div className="mt-2 flex items-center gap-2">
                       <button
-                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
+                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer disabled:cursor-not-allowed"
                         onClick={() => handleQty(purchase.quantity - 1)}
                         type="button"
                       >
@@ -175,7 +175,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                         {purchase.quantity}
                       </div>
                       <button
-                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50"
+                        className="w-10 h-10 rounded-xl border border-black/10 bg-white transition hover:bg-gray-50 hover:cursor-pointer disabled:cursor-not-allowed"
                         onClick={() => handleQty(purchase.quantity + 1)}
                         type="button"
                       >
@@ -206,7 +206,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       </div>
 
                       <div className="mt-4 text-sm text-gray-500">
-                        {purchase.buildVariantLabel() || "No variant selected."}
+                        {purchase.buildVariantLabel() || "No configuration selected."}
                       </div>
                     </>
                   ) : (
@@ -413,7 +413,7 @@ function VariantDropdown({
               <button
                 key={option.variantId}
                 type="button"
-                className={`w-full px-3 py-2.5 text-left text-sm leading-5 whitespace-normal break-words hover:bg-gray-50 ${active ? "bg-gray-100 font-semibold" : ""}`}
+                className={`w-full px-3 py-2.5 text-left text-sm leading-5 whitespace-normal break-words hover:bg-gray-50 hover:cursor-pointer ${active ? "bg-gray-100 font-semibold" : ""}`}
                 onClick={() => {
                   onSelect(option.variantId);
                   setIsOpen(false);

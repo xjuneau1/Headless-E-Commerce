@@ -108,10 +108,10 @@ function FeaturedCard({
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
         group relative w-full rounded-2xl ${padding}
-        border border-black/10 bg-white
+        border border-[#D9DEE4] bg-white
         hover:shadow-md transition-transform duration-200 ease-out
         flex flex-col
-        hover:cursor-pointer hover:-translate-y-[2px]
+        hover:cursor-pointer hover:-translate-y-[-4px]
         ${cardClassName ?? ""}
       `}
     >

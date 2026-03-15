@@ -412,7 +412,7 @@ export default function ProductModal({
                         />
 
                         <div className="mt-4 text-sm text-gray-500">
-                          {purchase.buildVariantLabel() || "No variant selected."}
+                          {purchase.buildVariantLabel() || "No configuration selected."}
                         </div>
                       </div>
                     ) : (

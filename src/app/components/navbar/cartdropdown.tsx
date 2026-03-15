@@ -90,13 +90,13 @@ export default function CartDropdown() {
                 ref={btnRef}
                 type="button"
                 onClick={() => setDropdownOpen((v) => !v)}
-                className="relative z-50 px-3 py-2 rounded-xl text-md md:text-lg font-semibold transition inline-flex items-center gap-2 hover:cursor-pointer hover:bg-gray-100"
+                className="relative z-50 inline-flex items-center gap-2 rounded-full border border-transparent px-4 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-gray-700 transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F] md:text-base"
             >
                 <span>Cart</span>
                 <span className="relative inline-flex items-center justify-center">
-                    <FaShoppingCart className="text-[18px]" />
+                    <FaShoppingCart className="text-[17px]" />
                     {cartCount > 0 && (
-                        <span className={`absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center transition-transform duration-200 ${bump ? "scale-125" : "scale-100"}`}>
+                        <span className={`absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#1E3A5F] px-1 text-[11px] font-bold text-white transition-transform duration-200 ${bump ? "scale-125" : "scale-100"}`}>
                             {cartCount > 99 ? "99+" : cartCount}
                         </span>
                     )}

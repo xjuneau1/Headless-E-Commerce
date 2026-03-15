@@ -1,33 +1,27 @@
 "use client";
 
-export default function ProductViewerBanner({
-  total,
-  filtered,
-}: {
-  total: number;
-  filtered: number;
-}) {
+export default function ProductViewerBanner() {
   return (
-    <div className="w-full px-4 md:px-8">
-      <div className="relative overflow-hidden">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 md:p-8">
+    <div className=" w-full bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 pt-8 md:px-8">
+      <div className="flex flex-col items-start gap-6 p-6 md:p-8">
+        <div className="max-w-2xl">
+          <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-gray-500">
+            <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
+            Product Catalog
+          </p>
 
-          {/* LEFT */}
-          <div className="max-w-2xl">
-            <p className="text-xs uppercase tracking-[0.25em] text-gray-500">
-              Product Catalog
-            </p>
+          <h2 className="mt-3 text-3xl font-bold leading-tight text-gray-900 md:text-4xl">
+            Browse our
+            <span className="block text-[#1E3A5F]">
+              Products
+            </span>
+          </h2>
 
-            <h2 className="mt-3 text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-              Browse our Products
-            </h2>
+          <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
 
-            <p className="mt-4 text-base md:text-lg text-gray-600">
-              Explore everything we offer — from Air Compressors to Parts —
-              all in one place.
-            </p>
-
-          </div>
+          <p className="mt-4 text-base text-gray-600 md:text-lg">
+            Explore everything we offer - from Air Compressors to Parts - all in one place.
+          </p>
         </div>
       </div>
     </div>

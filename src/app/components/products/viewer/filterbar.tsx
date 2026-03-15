@@ -63,9 +63,8 @@ function RemovePill({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="
-        text-xs px-2.5 py-1 rounded-xl
-        border border-black/10 bg-white
-        text-gray-600 hover:text-gray-900 hover:border-black/30
+        rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em]
+        text-[#1E3A5F] hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8
         transition hover:cursor-pointer
       "
       title="Remove filter"
@@ -86,7 +85,7 @@ function SectionTitle({
 }) {
   return (
     <div className="flex items-center justify-between px-2">
-      <h4 className="text-sm uppercase tracking-widest text-gray-500">{title}</h4>
+      <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">{title}</h4>
       {showRemove ? <RemovePill onClick={onRemove} /> : <div className="w-[66px]" />}
     </div>
   );
@@ -249,17 +248,17 @@ export default function FilterBar({
     <div
       className="
         relative w-full md:w-1/6
-        p-4
+        border-b border-black/10 bg-linear-to-b from-[#F4F6F8] to-[#ECEFF3] p-4 md:border-b-0 md:border-r
         flex flex-col gap-6
       "
     >
       {/* header */}
       <div className="flex items-center justify-between px-2">
-        <h3 className="text-sm uppercase tracking-widest text-gray-500">Filters</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#1E3A5F]">Filters</h3>
         <button
           type="button"
           onClick={clearAll}
-          className="text-xs text-gray-500 hover:text-gray-900 transition hover:cursor-pointer border rounded-2xl p-1 hover:bg-gray-400 hover:text-white hover:border-black/40"
+          className="rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
         >
           Clear All
         </button>
@@ -285,17 +284,17 @@ export default function FilterBar({
                   type="button"
                   className={`
                   relative group w-full text-left
-                  px-4 py-2 rounded-xl transition-all duration-200 border hover:cursor-pointer
+                  px-4 py-2 rounded-full transition-all duration-200 border hover:cursor-pointer
                   ${isActive
-                      ? "border-1 border-black bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10"
-                      : "bg-white text-gray-800 border-black/10 hover:border-black/30"
+                      ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/10 text-[#1E3A5F]"
+                      : "bg-white/80 text-gray-800 border-[#1E3A5F]/12 hover:border-[#1E3A5F]/35 hover:bg-white"
                     }
                 `}
                 >
                   <span className="relative z-10 flex items-center justify-between">
-                    <span className="font-medium">{category.name}</span>
+                    <span className="font-medium truncate">{category.name}</span>
                     <span
-                      className={`w-2 h-2 rounded-full ${isActive ? "bg-white" : "bg-black opacity-70"
+                      className={`h-2 w-2 rounded-full ${isActive ? "bg-[#1E3A5F]" : "bg-gray-500"
                         }`}
                     />
                   </span>
@@ -326,7 +325,7 @@ export default function FilterBar({
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleBrand(b)}
-                    className="h-4 w-4 rounded border-black/20"
+                    className="h-4 w-4 rounded border-[#1E3A5F]/30 text-[#1E3A5F] focus:ring-[#1E3A5F]/30"
                   />
                   <span className="truncate">{b}</span>
                 </label>
@@ -353,7 +352,7 @@ export default function FilterBar({
               value={minInput}
               onChange={(e) => setMinInput(e.target.value.replace(/[^\d.]/g, ""))}
               placeholder={prices.length ? String(Math.floor(minAvailable)) : ""}
-              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
             />
           </div>
 
@@ -364,7 +363,7 @@ export default function FilterBar({
               value={maxInput}
               onChange={(e) => setMaxInput(e.target.value.replace(/[^\d.]/g, ""))}
               placeholder={prices.length ? String(Math.ceil(maxAvailable)) : ""}
-              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
             />
           </div>
         </div>
@@ -376,7 +375,7 @@ export default function FilterBar({
                 key={p.label}
                 type="button"
                 onClick={() => setQuickRange(p.min, p.max)}
-                className="px-3 py-1.5 rounded-xl border border-black/10 bg-white text-sm hover:border-black/30 transition"
+                className="rounded-full border border-[#1E3A5F]/15 bg-white/80 px-3 py-1.5 text-sm text-gray-700 transition hover:border-[#1E3A5F]/35 hover:bg-white"
               >
                 {p.label}
               </button>

@@ -19,40 +19,37 @@ export default function FeaturedBanner({ count }: { count: number }) {
   };
 
   return (
-    <div className="w-full px-4 md:px-8 mt-8 mb-8">
-      <div className="relative overflow-hidden ">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 md:p-8">
-          {/* LEFT */}
-          <div className="max-w-2xl">
-            <p className="text-xs uppercase tracking-[0.25em] text-gray-500">
-              Featured Compressors
-            </p>
+    <div className="mb-8 w-full border-b border-t border-black/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 py-16 md:px-8">
+      <div className="flex flex-col items-start justify-between gap-6 p-6 md:flex-row md:items-center md:p-8">
+        <div className="max-w-2xl">
+          <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-gray-500">
+            <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
+            Featured Compressors
+          </p>
 
-            <h2 className="mt-3 text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-              Compressors that stand out from the crowd
-            </h2>
+          <h2 className="mt-3 text-3xl font-bold leading-tight text-gray-900 md:text-4xl">
+            Compressors that stand out
+            <span className="block text-[#1E3A5F]">
+              from the crowd
+            </span>
+          </h2>
 
-            <p className="mt-4 text-base md:text-lg text-gray-600">
-              A curated selection of our best-selling and most popular compressors, handpicked just for you.
-            </p>
-          </div>
+          <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
 
-          {/* RIGHT */}
+          <p className="mt-4 text-base text-gray-600 md:text-lg">
+            A curated selection of our best-selling and most popular compressors,
+            handpicked just for you.
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center">
           <div className="flex items-center">
             <motion.a
               href="#products"
               onClick={handleScrollToProducts}
-              whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 28 }}
-              className="
-                inline-flex items-center justify-center
-                px-6 py-3 rounded-xl
-                bg-black text-white
-                text-sm font-semibold
-                shadow-sm hover:shadow-md
-                transition
-              "
+              className="inline-flex items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[#162E4B] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
             >
               Shop all products →
             </motion.a>

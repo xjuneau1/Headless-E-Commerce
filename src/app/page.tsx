@@ -34,9 +34,10 @@ export default async function HomePage() {
     <div className="w-full h-full overflow-hidden flex flex-col items-center">
 
       <Welcome />
+      <About />
       <Products products={products} />
 
-      <About />
+      
     </div>
   )
 }

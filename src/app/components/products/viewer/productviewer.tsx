@@ -427,9 +427,9 @@ export default function ProductViewer({
 
   return (
     <div className="flex flex-col w-full h-full items-center">
-      <ProductViewerBanner total={remoteProducts.length} filtered={filteredProducts.length} />
+      <ProductViewerBanner />
 
-      <div className="flex flex-col w-full h-full md:flex-row m-4 rounded-2xl shadow-lg bg-white overflow-hidden">
+      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl shadow-lg bg-white overflow-hidden">
         <FilterBar
           categories={categories}
           products={remoteProducts}
