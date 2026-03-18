@@ -16,6 +16,80 @@ type ProductModalProps = {
 };
 
 type Img = { url: string; alt?: string };
+type DescriptionSection = { heading: string; items: string[] };
+
+function getNonShopAllCategoryIds(edges: any[] | undefined): number[] {
+  return (edges ?? [])
+    .map((e) => e?.node)
+    .filter(Boolean)
+    .filter((node: any) => {
+      const name = String(node?.name ?? "").trim().toLowerCase();
+      return name !== "shop all";
+    })
+    .map((node: any) => Number(node?.entityId))
+    .filter((id: number) => Number.isFinite(id));
+}
+
+const SPEC_HEADINGS = new Set([
+  "General Specifications",
+  "Operating Pressure",
+  "Max. inlet temperature",
+  "Flow rate",
+  "Pressure dew point",
+  "Power supply",
+  "Refrigerant",
+]);
+
+function isLikelySpecHeading(label: string): boolean {
+  const value = label.trim();
+  if (!value) return false;
+  if (value.length > 80) return false;
+  if (!/^[A-Z]/.test(value)) return false;
+  if (!/^[A-Za-z0-9@/%().,+\- ]+$/.test(value)) return false;
+  return true;
+}
+
+function buildDescriptionSections(text: string): DescriptionSection[] {
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const sections: DescriptionSection[] = [];
+  let current: DescriptionSection | null = null;
+
+  const ensureCurrent = (): DescriptionSection => {
+    if (!current) {
+      current = { heading: "Overview", items: [] };
+      sections.push(current);
+    }
+    return current;
+  };
+
+  for (const line of lines) {
+    const match = line.match(/^([^:]{2,60}):\s*(.*)$/);
+    const maybeHeading = match?.[1]?.trim() ?? "";
+    const rest = match?.[2]?.trim() ?? "";
+
+    if (SPEC_HEADINGS.has(line)) {
+      current = { heading: line, items: [] };
+      sections.push(current);
+      continue;
+    }
+
+    if (SPEC_HEADINGS.has(maybeHeading) || isLikelySpecHeading(maybeHeading)) {
+      current = { heading: maybeHeading, items: [] };
+      if (rest) current.items.push(rest);
+      sections.push(current);
+      continue;
+    }
+
+    const activeSection = ensureCurrent();
+    activeSection.items.push(line.replace(/^[-*•]\s*/, ""));
+  }
+
+  return sections;
+}
 
 function getStartingAtPriceText(product: StorefrontProduct): string {
   const sale = product.prices?.salePrice?.value;
@@ -74,7 +148,7 @@ export default function ProductModal({
   handleCloseModal,
 }: ProductModalProps) {
   const { fetchCart, setDropdownOpen } = useCartContext();
-
+  console.log("Rendering ProductModal for product:", currentProduct);
   const [adding, setAdding] = useState(false);
   const [addedFlash, setAddedFlash] = useState(false);
 
@@ -174,28 +248,31 @@ export default function ProductModal({
   );
 
   
-  const primaryCategoryId = useMemo(() => {
-    const edges = (productDetail?.categories?.edges ??
-      currentProduct?.categories?.edges ??
-      []) as any[];
-    return edges?.[0]?.node?.entityId ?? null;
+  const currentCategoryIds = useMemo(() => {
+    const edges =
+      (productDetail?.categories?.edges ??
+        currentProduct?.categories?.edges ??
+        []) as any[];
+    return getNonShopAllCategoryIds(edges);
   }, [currentProduct, productDetail]);
 
   const [relatedProducts, setRelatedProducts] = useState<StorefrontProduct[]>([]);
 
   useEffect(() => {
-    if (!primaryCategoryId) {
+    if (!currentCategoryIds.length) {
       setRelatedProducts([]);
       return;
     }
+
+    const currentCategorySet = new Set(currentCategoryIds);
     const filtered = products.filter((p) => {
-      const edges = p.categories?.edges ?? [];
-      return edges.some((e) => e?.node?.entityId === primaryCategoryId);
+      const ids = getNonShopAllCategoryIds((p.categories?.edges ?? []) as any[]);
+      return ids.some((id) => currentCategorySet.has(id));
     });
 
 
     setRelatedProducts(filtered.filter((p) => p.entityId !== currentProduct.entityId));
-  }, [primaryCategoryId, products, currentProduct.entityId]);
+  }, [currentCategoryIds, products, currentProduct.entityId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,6 +352,11 @@ export default function ProductModal({
     return desc ? stripHtml(String(desc)) : "";
   }, [productDetail, currentProduct]);
 
+  const descriptionSections = useMemo(
+    () => (descriptionText ? buildDescriptionSections(descriptionText) : []),
+    [descriptionText]
+  );
+
   const isAddToCartState =
     purchase.canAddToCart && !adding && !addedFlash;
   return (
@@ -319,11 +401,13 @@ export default function ProductModal({
 
           <div className="flex-1 min-h-0 overflow-auto bg-[#EEF2F6] p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <GalleryPanelFlat
-                images={images.slice(1, 10)} 
-                productName={currentProduct.name}
-                fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
-              />
+              <div className="lg:sticky lg:top-6 lg:self-start">
+                <GalleryPanelFlat
+                  images={images.slice(1, 10)} 
+                  productName={currentProduct.name}
+                  fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
+                />
+              </div>
 
               <div className="flex flex-col justify-center gap-5">
                 <div className="relative rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-8 pb-16">
@@ -331,10 +415,36 @@ export default function ProductModal({
                     Description
                   </h3>
 
-                  {descriptionText ? (
-                    <p className="text-lg text-gray-700 leading-relaxed mt-3 pb-4 whitespace-pre-line">
-                      {descriptionText}
-                    </p>
+                  {descriptionSections.length > 0 ? (
+                    <div className="mt-3 pb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {descriptionSections.map((section, sectionIdx) => {
+                        const isOverview = section.heading.toLowerCase() === "overview";
+                        const hasSingleItem = section.items.length === 1;
+
+                        return (
+                          <div
+                            key={`${section.heading}-${sectionIdx}`}
+                            className={`rounded-xl border border-[#1E3A5F]/12 bg-white/70 p-3 ${isOverview ? "md:col-span-2" : ""}`}
+                          >
+                            <h4 className="text-sm font-semibold text-[#1E3A5F] tracking-wide uppercase">
+                              {section.heading}
+                            </h4>
+
+                            {hasSingleItem ? (
+                              <p className="mt-1 text-sm text-gray-700 leading-relaxed">
+                                {section.items[0]}
+                              </p>
+                            ) : section.items.length > 1 ? (
+                              <ul className="mt-1 list-disc pl-5 space-y-0.5 text-sm text-gray-700 leading-relaxed">
+                                {section.items.map((item, itemIdx) => (
+                                  <li key={`${section.heading}-${itemIdx}`}>{item}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
                   ) : (
                     <p className="text-gray-500 text-sm mt-3">
                       {detailLoading ? "Loading description..." : "Description unavailable."}
@@ -517,7 +627,7 @@ export default function ProductModal({
               <div className="mt-10">
                 <h3 className="text-xl font-semibold mb-4">Related Products</h3>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {relatedProducts.slice(0, 8).map((p) => {
                     const firstImage = p.images?.edges?.[0]?.node?.url ?? null;
                     const secondImage = p.images?.edges?.[1]?.node?.url ?? null;
@@ -573,93 +683,6 @@ export default function ProductModal({
           </div>
         </motion.div>
       </div>
-    </div>
-  );
-}
-
-function VariantDropdown({
-  options,
-  selectedId,
-  placeholder,
-  isOpen,
-  setIsOpen,
-  onSelect,
-}: {
-  options: { variantId: number; label: string }[];
-  selectedId: number | null;
-  placeholder: string;
-  isOpen: boolean;
-  setIsOpen: (next: boolean) => void;
-  onSelect: (id: number | null) => void;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [isOpen, setIsOpen]);
-
-  const selected = options.find((option) => option.variantId === selectedId) ?? null;
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        className="w-full min-h-[52px] rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <span className={`text-sm leading-5 whitespace-normal break-words ${selected ? "text-black" : "text-gray-500"}`}>
-            {selected?.label ?? placeholder}
-          </span>
-          <span className="text-gray-500 pt-0.5">▾</span>
-        </div>
-      </button>
-
-      {isOpen && (
-        <div
-          className="absolute z-30 mt-2 max-h-[50vh] w-full overflow-y-auto overscroll-contain rounded-xl border border-[#1E3A5F]/15 bg-white shadow-lg"
-          role="listbox"
-        >
-          <button
-            type="button"
-            className="w-full px-3 py-2.5 text-left text-sm text-gray-500 hover:bg-gray-50"
-            onClick={() => {
-              onSelect(null);
-              setIsOpen(false);
-            }}
-          >
-            {placeholder}
-          </button>
-
-          {options.map((option) => {
-            const active = option.variantId === selectedId;
-            return (
-              <button
-                key={option.variantId}
-                type="button"
-                className={`w-full px-3 py-2.5 text-left text-sm leading-5 whitespace-normal break-words hover:bg-gray-50 ${active ? "bg-gray-100 font-semibold" : ""}`}
-                onClick={() => {
-                  onSelect(option.variantId);
-                  setIsOpen(false);
-                }}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

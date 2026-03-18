@@ -26,11 +26,93 @@ type Product = {
     salePrice?: { value?: number | null; currencyCode?: string | null } | null;
   } | null;
   path?: string;
+  categories?: {
+    edges?: {
+      node?: {
+        entityId?: number | null;
+        name?: string | null;
+      } | null;
+    }[];
+  } | null;
   options?: any;
   variants?: any;
 };
 
 type Img = { url: string; alt?: string };
+type DescriptionSection = { heading: string; items: string[] };
+
+const SPEC_HEADINGS = new Set([
+  "General Specifications",
+  "Operating Pressure",
+  "Max. inlet temperature",
+  "Flow rate",
+  "Pressure dew point",
+  "Power supply",
+  "Refrigerant",
+]);
+
+function isLikelySpecHeading(label: string): boolean {
+  const value = label.trim();
+  if (!value) return false;
+  if (value.length > 80) return false;
+  if (!/^[A-Z]/.test(value)) return false;
+  if (!/^[A-Za-z0-9@/%().,+\- ]+$/.test(value)) return false;
+  return true;
+}
+
+function buildDescriptionSections(text: string): DescriptionSection[] {
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const sections: DescriptionSection[] = [];
+  let current: DescriptionSection | null = null;
+
+  const ensureCurrent = (): DescriptionSection => {
+    if (!current) {
+      current = { heading: "Overview", items: [] };
+      sections.push(current);
+    }
+    return current;
+  };
+
+  for (const line of lines) {
+    const match = line.match(/^([^:]{2,60}):\s*(.*)$/);
+    const maybeHeading = match?.[1]?.trim() ?? "";
+    const rest = match?.[2]?.trim() ?? "";
+
+    if (SPEC_HEADINGS.has(line)) {
+      current = { heading: line, items: [] };
+      sections.push(current);
+      continue;
+    }
+
+    if (SPEC_HEADINGS.has(maybeHeading) || isLikelySpecHeading(maybeHeading)) {
+      current = { heading: maybeHeading, items: [] };
+      if (rest) current.items.push(rest);
+      sections.push(current);
+      continue;
+    }
+
+    const activeSection = ensureCurrent();
+    activeSection.items.push(line.replace(/^[-*•]\s*/, ""));
+  }
+
+  return sections;
+}
+
+function getNonShopAllCategoryIds(edges: any[] | undefined): number[] {
+  return (edges ?? [])
+    .map((e) => e?.node)
+    .filter(Boolean)
+    .filter((node: any) => {
+      const name = String(node?.name ?? "").trim().toLowerCase();
+      return name !== "shop all";
+    })
+    .map((node: any) => Number(node?.entityId))
+    .filter((id: number) => Number.isFinite(id));
+}
 
 function getImageUrls(p: Product): Img[] {
   const edges = p.images?.edges ?? [];
@@ -60,10 +142,37 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     productId: product.entityId,
     productDetail: product,
   });
-
-  const description = stripHtml(product.description);
+  
+  const descriptionText = stripHtml(product.description);
+  const descriptionSections = useMemo(
+    () => (descriptionText ? buildDescriptionSections(descriptionText) : []),
+    [descriptionText]
+  );
 
   const images = useMemo(() => getImageUrls(product), [product]);
+
+  const filteredRelatedProducts = useMemo(() => {
+    const currentIds = new Set(getNonShopAllCategoryIds((product.categories?.edges ?? []) as any[]));
+    if (currentIds.size === 0) {
+      return relatedProducts.filter((rp) => rp.entityId !== product.entityId);
+    }
+
+    const hasCategoryDataOnRelated = relatedProducts.some(
+      (rp) => (rp.categories?.edges?.length ?? 0) > 0
+    );
+
+    // Product page related query may not include categories; in that case keep
+    // server-provided related products rather than filtering everything out.
+    if (!hasCategoryDataOnRelated) {
+      return relatedProducts.filter((rp) => rp.entityId !== product.entityId);
+    }
+
+    return relatedProducts.filter((rp) => {
+      if (rp.entityId === product.entityId) return false;
+      const rpIds = getNonShopAllCategoryIds((rp.categories?.edges ?? []) as any[]);
+      return rpIds.some((id) => currentIds.has(id));
+    });
+  }, [product, relatedProducts]);
 
   const fallbackAlt = product.defaultImage?.altText ?? product.name;
 
@@ -139,12 +248,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
         </div>
 
         <div className="pb-10">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start lg:items-center">
-            <GalleryPanelFlat
-              images={images.slice(2, 10)}
-              productName={product.name}
-              fallbackAlt={fallbackAlt}
-            />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <GalleryPanelFlat
+                images={images.slice(2, 10)}
+                productName={product.name}
+                fallbackAlt={fallbackAlt}
+              />
+            </div>
 
             <div className="flex flex-col gap-5">
               <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
@@ -289,9 +400,35 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
 
-                {product.description ? (
-                  <div className="text-gray-700 leading-relaxed mt-3 prose prose-sm max-w-none">
-                    {description}
+                {descriptionSections.length > 0 ? (
+                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {descriptionSections.map((section, sectionIdx) => {
+                      const isOverview = section.heading.toLowerCase() === "overview";
+                      const hasSingleItem = section.items.length === 1;
+
+                      return (
+                        <div
+                          key={`${section.heading}-${sectionIdx}`}
+                          className={`rounded-xl border border-[#1E3A5F]/12 bg-white/70 p-3 ${isOverview ? "md:col-span-2" : ""}`}
+                        >
+                          <h4 className="text-sm font-semibold text-[#1E3A5F] tracking-wide uppercase">
+                            {section.heading}
+                          </h4>
+
+                          {hasSingleItem ? (
+                            <p className="mt-1 text-sm text-gray-700 leading-relaxed">
+                              {section.items[0]}
+                            </p>
+                          ) : section.items.length > 1 ? (
+                            <ul className="mt-1 list-disc pl-5 space-y-0.5 text-sm text-gray-700 leading-relaxed">
+                              {section.items.map((item, itemIdx) => (
+                                <li key={`${section.heading}-${itemIdx}`}>{item}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-gray-500 text-sm mt-3">Description unavailable.</p>
@@ -306,15 +443,15 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
         </div>
         <div>
-        {relatedProducts.length > 0 && (
+        {filteredRelatedProducts.length > 0 && (
           <div className="my-16 md:mt-32">
             <h2 className="mb-4 text-xl font-bold text-gray-900">Related Products</h2>
-            <div className="flex flex-row flex-wrap items-center justify-center gap-6">
-              {relatedProducts.map((rp) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredRelatedProducts.map((rp) => {
                 const rpImages = getImageUrls(rp);
                 const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
                 return (
-                  <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block">
+                  <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block w-full">
                     <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-4 transition hover:border-[#1E3A5F]/30">
                       <div className="relative w-full h-40 rounded-2xl overflow-hidden">
                         {rpImages[0]?.url ? (

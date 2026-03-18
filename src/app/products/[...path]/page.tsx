@@ -116,13 +116,22 @@ export default async function ProductPage({
     return <div className="p-8">Product not found.</div>;
   }
 
-  
+  const productCategoryNodes = (product.categories?.edges ?? [])
+    .map((e: any) => e?.node)
+    .filter(Boolean);
+
+  const nonShopAllCategoryIds = productCategoryNodes
+    .filter((node: any) => String(node?.name ?? "").trim().toLowerCase() !== "shop all")
+    .map((node: any) => Number(node?.entityId))
+    .filter((id: number) => Number.isFinite(id));
+
+  // Fallback to first category only if no non-Shop-All category exists.
   const primaryCategoryId =
-    product.categories?.edges?.[0]?.node?.entityId;
+    nonShopAllCategoryIds[0] ?? Number(product.categories?.edges?.[0]?.node?.entityId);
 
   let relatedProducts: any[] = [];
 
-  if (primaryCategoryId) {
+  if (Number.isFinite(primaryCategoryId)) {
     const RELATED_QUERY = `
       query RelatedProducts($categoryId: Int!) {
         site {
@@ -148,6 +157,14 @@ export default async function ProductPage({
                   prices {
                     price { value currencyCode }
                     salePrice { value currencyCode }
+                  }
+                  categories {
+                    edges {
+                      node {
+                        entityId
+                        name
+                      }
+                    }
                   }
                 }
               }
