@@ -7,14 +7,29 @@ type CartApiError = {
   raw?: any;
 };
 
+function isVariantRequiredMessage(msg: string): boolean {
+  const s = msg.toLowerCase();
+  return (
+    s.includes("variant id is required") ||
+    (s.includes("has options") && s.includes("required")) ||
+    (s.includes("option") && (s.includes("required") || s.includes("please select"))) ||
+    s.includes("must choose") ||
+    s.includes("must select")
+  );
+}
+
 function toCartError(err: CartApiError): Error & { code?: string; status?: number; raw?: any } {
   const readable = err.message || err.error || "Failed to add item to cart";
+  const normalizedCode =
+    err.code === "VARIANT_REQUIRED" || isVariantRequiredMessage(readable)
+      ? "VARIANT_REQUIRED"
+      : err.code;
   const wrapped = new Error(readable) as Error & {
     code?: string;
     status?: number;
     raw?: any;
   };
-  wrapped.code = err.code;
+  wrapped.code = normalizedCode;
   wrapped.status = err.status;
   wrapped.raw = err.raw;
   return wrapped;

@@ -99,7 +99,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   useEffect(() => {
     purchase.setSelectedOptions({});
     purchase.setSelectedVariantId(null);
-    setVariantMenuOpen(false);
     purchase.setQuantity(1);
     // scroll to the top of the page when we land on a new product
     if (typeof window !== "undefined") {
@@ -111,7 +110,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
-  const [variantMenuOpen, setVariantMenuOpen] = useState(false);
   const { fetchCart, setDropdownOpen } = useCartContext();
 
   const handleAdd = async () => {
@@ -190,68 +188,85 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
                 <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <h3 className="text-sm uppercase tracking-widest text-gray-500">
-                    {purchase.hasVariantSelection ? "Variant" : "Options"}
+                    {purchase.hasVariantSelection ? "Configure" : "Options"}
                   </h3>
 
-                  {purchase.hasVariantSelection ? (
-                    <>
-                      <div className="mt-4">
-                        <VariantDropdown
-                          options={purchase.variantChoices}
-                          selectedId={purchase.selectedVariantId}
-                          placeholder="Select a Configuration"
-                          isOpen={variantMenuOpen}
-                          setIsOpen={setVariantMenuOpen}
-                          onSelect={(id) => purchase.setSelectedVariantId(id)}
-                        />
-                      </div>
+                  <div className="mt-4 grid grid-cols-1 gap-4">
+                    {(purchase.hasVariantSelection
+                      ? purchase.variantOptionGroups
+                      : purchase.optionGroups
+                    ).map((group: any) => {
+                      const available = purchase.hasVariantSelection
+                        ? purchase.getAvailableValuesForOption(group.optionId)
+                        : null;
 
-                      <div className="mt-4 text-sm text-gray-600">
-                        {purchase.buildVariantLabel() || "No configuration selected."}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="mt-4 grid grid-cols-1 gap-4">
-                        {purchase.optionGroups.map((group: any) => (
-                          <div key={group.optionId}>
-                            <label className="block mb-2 font-semibold">
-                              {group.name}
-                              {group.isRequired ? <span className="text-red-500"> *</span> : null}
-                            </label>
+                      const displayName = group.name.toLowerCase() === "configuration" ? "Type" : group.name;
+                      return (
+                        <div key={group.optionId}>
+                          <label className="block mb-2 font-semibold">
+                            {displayName}
+                            {group.isRequired ? <span className="text-red-500"> *</span> : null}
+                          </label>
 
-                            <select
-                              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                              value={purchase.selectedOptions[group.optionId] ?? ""}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                if (raw === "") {
-                                  purchase.setSelectedOptions((prev: any) => {
-                                    const copy = { ...prev };
-                                    delete copy[group.optionId];
-                                    return copy;
-                                  });
-                                  return;
+                          <select
+                            className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
+                            value={purchase.selectedOptions[group.optionId] ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === "") {
+                                purchase.setSelectedOptions((prev: any) => {
+                                  const copy = { ...prev };
+                                  delete copy[group.optionId];
+                                  return copy;
+                                });
+                                return;
+                              }
+                              const newValueId = Number(raw);
+                              purchase.setSelectedOptions((prev: any) => {
+                                const updated = { ...prev, [group.optionId]: newValueId };
+                                if (purchase.hasVariantSelection) {
+                                  for (const otherGroup of purchase.variantOptionGroups) {
+                                    if (otherGroup.optionId === group.optionId) continue;
+                                    const currentVal = updated[otherGroup.optionId];
+                                    if (currentVal == null) continue;
+                                    const still = purchase.getAvailableValuesForOption(
+                                      otherGroup.optionId,
+                                      updated
+                                    );
+                                    if (!still.has(currentVal)) {
+                                      delete updated[otherGroup.optionId];
+                                    }
+                                  }
                                 }
-                                purchase.handleSelectChange(group.optionId, Number(raw));
-                              }}
-                            >
-                              <option value="">Select {group.name}</option>
-                              {group.values.map((v: any) => (
-                                <option key={v.valueId} value={v.valueId}>
-                                  {v.label}
+                                return updated;
+                              });
+                            }}
+                          >
+                            <option value="">Select {displayName}</option>
+                            {group.values.map((v: any) => {
+                              const unavailable = available != null && !available.has(v.valueId);
+                              return (
+                                <option
+                                  key={v.valueId}
+                                  value={v.valueId}
+                                  disabled={unavailable}
+                                >
+                                  {v.label}{unavailable ? " (unavailable)" : ""}
                                 </option>
-                              ))}
-                            </select>
-                          </div>
-                        ))}
-                      </div>
+                              );
+                            })}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                      <div className="mt-4 text-sm text-gray-600">
-                        {purchase.buildVariantLabel() || "No options selected."}
-                      </div>
-                    </>
-                  )}
+                  <div className="mt-4 text-sm text-gray-600">
+                    {purchase.buildVariantLabel() ||
+                      (purchase.hasVariantSelection
+                        ? "Select all options to configure."
+                        : "No options selected.")}
+                  </div>
                 </div>
               )}
 
@@ -272,9 +287,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   {adding
                     ? "Adding…"
                     : (purchase.hasVariantSelection || purchase.hasOptionSelection) && !purchase.canAddToCart
-                      ? purchase.hasVariantSelection
-                        ? "Select a Configuration"
-                        : "Select Options"
+                      ? "Select Options"
                       : "Add to Cart"}
                 </button>
 

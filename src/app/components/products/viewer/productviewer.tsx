@@ -79,6 +79,14 @@ function getRoundedStars(p: any): number {
   return clamp(Math.round(avg), 1, 5);
 }
 
+function isVariantRequiredError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.code === "VARIANT_REQUIRED") return true;
+  const msg = String(e.message ?? "").toLowerCase();
+  return msg.includes("variant id is required") || (msg.includes("has options") && msg.includes("required"));
+}
+
 type ButtonMode = "default" | "select" | "loading";
 
 export default function ProductViewer({
@@ -163,7 +171,7 @@ export default function ProductViewer({
   const setSelectOptionsUiFor = (productId: number) => {
     clearTimersFor(productId);
 
-    setQuickAddMsg((prev) => ({ ...prev, [productId]: "Select Options" }));
+    setQuickAddMsg((prev) => ({ ...prev, [productId]: "Make a Selection" }));
     setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
 
     const open = window.setTimeout(() => {
@@ -364,12 +372,12 @@ export default function ProductViewer({
       fetchCart(); // refresh cart contents
       setDropdownOpen(true); // open cart dropdown on success
     } catch (err: any) {
-      console.error("Quick add failed:", err);
-
-      if (err?.code === "VARIANT_REQUIRED") {
+      if (isVariantRequiredError(err)) {
         setSelectOptionsUiFor(productId);
         return;
       }
+
+      console.error("Quick add failed:", err);
 
       clearTimersFor(productId);
       setQuickAddMsg((prev) => ({ ...prev, [productId]: "Try Again" }));
@@ -389,17 +397,16 @@ export default function ProductViewer({
     if (mode === "select") {
       return `
         px-4 py-2 rounded-xl
-        bg-amber-500 hover:bg-amber-600 text-white
+        bg-slate-500 hover:bg-slate-600 text-white
         shadow-sm hover:shadow-md transition
         hover:scale-[1.03]
-        ring-2 ring-amber-300/70
       `;
     }
 
     if (mode === "loading") {
       return `
         px-4 py-2 rounded-xl
-        bg-amber-500 text-white
+        bg-slate-500 text-white
         shadow-sm transition
         opacity-95
         cursor-wait

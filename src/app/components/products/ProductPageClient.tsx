@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import ProductViewer from "../products/viewer/productviewer";
 import ProductModal from "./viewer/productmodal";
 import Featured from "../products/viewer/featured";
@@ -23,10 +23,19 @@ export default function ProductPageClient({
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
 
+  const modalProducts = useMemo(() => {
+    const map = new Map<number, StorefrontProduct>();
+    for (const p of allProducts) map.set(p.entityId, p);
+    for (const p of featured) {
+      if (!map.has(p.entityId)) map.set(p.entityId, p);
+    }
+    return Array.from(map.values());
+  }, [allProducts, featured]);
+
   const handleShowModal = (show: boolean, id: number, opts?: ShowModalOpts) => {
     setShowModal(show);
 
-    const p = allProducts.find((x) => x.entityId === id) || null;
+    const p = modalProducts.find((x) => x.entityId === id) || null;
     setCurrentProduct(p);
   };
 
@@ -43,7 +52,7 @@ export default function ProductPageClient({
     <>
       {showModal && currentProduct && (
         <ProductModal
-          products={allProducts}
+          products={modalProducts}
           currentProduct={currentProduct}
           handleCloseModal={handleCloseModal}
         />
