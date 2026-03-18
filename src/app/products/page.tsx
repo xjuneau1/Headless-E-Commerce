@@ -28,7 +28,7 @@ export default async function ProductsPage() {
     getCategories(),
     getFeaturedProducts(),
   ]);
-  // ✅ Unwrap arrays from your API responses
+  
   const products: StorefrontProduct[] = productsJson.products ?? [];
   const categories: CategoryNode[] = categoriesJson.categories ?? [];
   const featured: StorefrontProduct[] = featuredJson.products ?? [];

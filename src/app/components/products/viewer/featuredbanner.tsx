@@ -14,7 +14,7 @@ export default function FeaturedBanner({ count }: { count: number }) {
       block: "start",
     });
 
-    // Optional: keep the hash updated without the default jump
+    
     history.pushState(null, "", "#products");
   };
 

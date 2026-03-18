@@ -30,7 +30,7 @@ function getImageUrlsFromDetailOrProduct(
   productDetail: any | null,
   currentProduct: StorefrontProduct
 ): Img[] {
-  // Prefer hydrated detail images (these are usually richer / full gallery)
+  
   const detailEdges = productDetail?.images?.edges ?? [];
   const detailUrls: Img[] = detailEdges
     .map((e: any) => {
@@ -43,7 +43,7 @@ function getImageUrlsFromDetailOrProduct(
 
   if (detailUrls.length > 0) return detailUrls;
 
-  // Fallback to product list images if present
+  
   const listEdges = currentProduct?.images?.edges ?? [];
   const listUrls: Img[] = listEdges
     .map((e: any) => {
@@ -56,7 +56,7 @@ function getImageUrlsFromDetailOrProduct(
 
   if (listUrls.length > 0) return listUrls;
 
-  // Final fallback: defaultImage
+  
   if (currentProduct?.defaultImage?.url) {
     return [
       {
@@ -78,7 +78,7 @@ export default function ProductModal({
   const [adding, setAdding] = useState(false);
   const [addedFlash, setAddedFlash] = useState(false);
 
-  // Hydrated detail payload from /api/products/[id]
+  
   const [productDetail, setProductDetail] = useState<any | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -119,7 +119,7 @@ export default function ProductModal({
     purchase.setQuantity(1);
     setAddedFlash(false);
     setAdding(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [currentProduct.entityId]);
 
   const handleQuantityChange = (value: number) => {
@@ -167,13 +167,13 @@ export default function ProductModal({
     return v != null ? `$${Number(v).toFixed(2)}` : "Price unavailable";
   }, [currentProduct, productDetail, purchase.selectedVariantData, variantPriceRange]);
 
-  // ✅ Full image list (viewer-like) based on detail first
+  
   const images = useMemo(
     () => getImageUrlsFromDetailOrProduct(productDetail, currentProduct),
     [productDetail, currentProduct]
   );
 
-  // ✅ Related products (unchanged)
+  
   const primaryCategoryId = useMemo(() => {
     const edges = (productDetail?.categories?.edges ??
       currentProduct?.categories?.edges ??
@@ -236,15 +236,15 @@ export default function ProductModal({
     try {
       setAdding(true);
       await purchase.addToCart();
-      fetchCart(); // sync with server
-      // ✅ quick UI feedback (no separate success screen)
+      fetchCart(); 
+      
       setAddedFlash(true);
 
-      // ✅ close the product modal, then open navbar cart dropdown
+      
       window.setTimeout(() => {
         handleCloseModal();
 
-        // wait a tick so navbar/cart listener is definitely active after modal unmount
+        
         window.setTimeout(() => {
           setDropdownOpen(true);
         }, 50);
@@ -281,7 +281,6 @@ export default function ProductModal({
     <div
       className="fixed inset-0 z-50 flex flex-col overscroll-contain bg-black/70 backdrop-blur-sm sm:items-center sm:justify-center sm:p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      {/* shell */}
       <div
         ref={modalRef}
         className="
@@ -294,7 +293,6 @@ export default function ProductModal({
         min-h-0
       "
       >
-        {/* keep the product transition only */}
         <motion.div
           key={currentProduct.entityId}
           initial={{ opacity: 0, y: 12 }}
@@ -302,7 +300,6 @@ export default function ProductModal({
           exit={{ opacity: 0, y: -12 }}
           className="flex-1 flex flex-col min-h-0 bg-[#EEF2F6]"
         >
-          {/* header */}
           <div className="flex items-center justify-between rounded-none sm:rounded-t-2xl border-b border-black/10 bg-white px-6 py-6 sm:py-4">
             <div className="min-w-0 pr-4 py-4">
               <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2 text-gray-900">
@@ -320,20 +317,15 @@ export default function ProductModal({
             </button>
           </div>
 
-          {/* scroll area */}
           <div className="flex-1 min-h-0 overflow-auto bg-[#EEF2F6] p-6 space-y-6">
-            {/* TOP: product details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {/* LEFT: gallery */}
               <GalleryPanelFlat
-                images={images.slice(1, 10)} // limit to 10 images for sanity
+                images={images.slice(1, 10)} 
                 productName={currentProduct.name}
                 fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
               />
 
-              {/* RIGHT: product info */}
               <div className="flex flex-col justify-center gap-5">
-                {/* description */}
                 <div className="relative rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-8 pb-16">
                   <h3 className="text-md uppercase tracking-widest text-gray-500">
                     Description
@@ -349,7 +341,6 @@ export default function ProductModal({
                     </p>
                   )}
 
-                  {/* View Product Page */}
                   <Link
                     href={`${toProductUrl(currentProduct.path)}?id=${currentProduct.entityId}`}
                     className="
@@ -363,7 +354,6 @@ export default function ProductModal({
                   </Link>
                 </div>
 
-                {/* price + qty */}
                 <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
@@ -398,14 +388,12 @@ export default function ProductModal({
                   </div>
                 </div>
 
-                {/* variant/options */}
                 {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
                   <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                     <h3 className="text-sm uppercase tracking-widest text-gray-500">
                       {purchase.hasVariantSelection ? "Configure" : "Options"}
                     </h3>
 
-                    {/* Both variant-based and pure-option products now use per-axis dropdowns */}
                     <div className="mt-4 grid grid-cols-1 gap-4">
                       {(purchase.hasVariantSelection
                         ? purchase.variantOptionGroups
@@ -413,7 +401,7 @@ export default function ProductModal({
                       ).map((group: any) => {
                         const available = purchase.hasVariantSelection
                           ? purchase.getAvailableValuesForOption(group.optionId)
-                          : null; // pure-option products don't need availability gating
+                          : null; 
 
                         const displayName = group.name.toLowerCase() === "configuration" ? "Type" : group.name;
                         return (
@@ -439,7 +427,7 @@ export default function ProductModal({
                                 const newValueId = Number(raw);
                                 purchase.setSelectedOptions((prev: any) => {
                                   const updated = { ...prev, [group.optionId]: newValueId };
-                                  // Cascade-clear other selections that are no longer valid
+                                  
                                   if (purchase.hasVariantSelection) {
                                     for (const otherGroup of purchase.variantOptionGroups) {
                                       if (otherGroup.optionId === group.optionId) continue;
@@ -487,7 +475,6 @@ export default function ProductModal({
                   </div>
                 )}
 
-                {/* CTA */}
                 <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <button
                     disabled={!purchase.canAddToCart || adding}
@@ -526,7 +513,6 @@ export default function ProductModal({
               </div>
             </div>
 
-            {/* BOTTOM: related products */}
             {relatedProducts.length > 0 && (
               <div className="mt-10">
                 <h3 className="text-xl font-semibold mb-4">Related Products</h3>
@@ -678,10 +664,7 @@ function VariantDropdown({
   );
 }
 
-/**
- * ✅ Flat, viewer-like gallery: arrows + counter + thumbs
- * Uses `images` (detail first) so users can see all product images.
- */
+
 function GalleryPanelFlat({
   images,
   productName,
@@ -703,7 +686,6 @@ function GalleryPanelFlat({
 
   return (
     <div className="rounded-2xl bg-transparent">
-      {/* main image */}
       <div className="flex justify-center">
         <div className="relative w-full max-w-[520px] aspect-square rounded-2xl border border-[#1E3A5F]/12 bg-white/80 overflow-hidden">
           {current?.url ? (
@@ -723,7 +705,6 @@ function GalleryPanelFlat({
         </div>
       </div>
 
-      {/* arrows / counter */}
       <div className="mt-4 flex items-center justify-center">
         {total > 1 ? (
           <div className="flex items-center justify-center">
@@ -752,7 +733,6 @@ function GalleryPanelFlat({
         )}
       </div>
 
-      {/* thumbnails */}
       <div className="h-[60px] flex items-center justify-center">
         {total > 1 ? (
           <div className="w-full overflow-x-auto">

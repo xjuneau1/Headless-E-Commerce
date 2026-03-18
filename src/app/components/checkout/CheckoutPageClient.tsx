@@ -31,49 +31,49 @@ export default function CheckoutPageClient() {
             }
         }
         loadCheckout();
-        // let mounted = true;
+        
 
-        // async function run() {
-        //   try {
-        //     if (!checkoutId) {
-        //       setError("Missing checkoutId");
-        //       return;
-        //     }
+        
+        
+        
+        
+        
+        
 
-        //     const { createCheckoutService } = await import("@bigcommerce/checkout-sdk");
-        //     const service = createCheckoutService();
+        
+        
 
-        //     // optional: listen for state updates
-        //     const unsubscribe = service.subscribe((state) => {
-        //       if (!mounted) return;
-        //       // state can be large; capture a small snapshot to confirm it's real
-        //       const checkout = state.data.getCheckout();
-        //       const cart = state.data.getCart();
-        //       setSnapshot({
-        //         checkoutId: checkout?.id,
-        //         cartId: cart?.id,
-        //         lineItems: cart?.lineItems?.physicalItems?.length ?? 0,
-        //         status: state.statuses,
-        //         errors: state.errors,
-        //       });
-        //     });
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
 
-        //     await service.loadCheckout(checkoutId);
+        
 
-        //     return () => unsubscribe();
-        //   } catch (e: any) {
-        //     console.error(e);
-        //     if (mounted) setError(e?.message ?? "Checkout error");
-        //   }
-        // }
+        
+        
+        
+        
+        
+        
 
-        // const cleanupPromise = run();
+        
 
-        // return () => {
-        //   mounted = false;
-        //   // if run returned an unsubscribe, it’ll be handled in the promise chain above
-        //   // (keeping it simple here)
-        // };
+        
+        
+        
+        
+        
     }, [checkoutId]);
 
     if (error) return <div className="p-8">Checkout error: {error}</div>;
@@ -88,7 +88,6 @@ export default function CheckoutPageClient() {
                     {JSON.stringify(snapshot, null, 2)}
                 </pre>
             )}
-            {/* Next step: build Shipping/Billing/Payment UI using service methods */}
         </div>
     );
 }

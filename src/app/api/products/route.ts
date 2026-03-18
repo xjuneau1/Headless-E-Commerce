@@ -7,7 +7,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
 
     const keyword = (searchParams.get("keyword") || "").trim();
-    const category = (searchParams.get("category") || "").trim(); // numeric id string
+    const category = (searchParams.get("category") || "").trim(); 
     const minPrice = (searchParams.get("min_price") || "").trim();
     const maxPrice = (searchParams.get("max_price") || "").trim();
 
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 
     const hasAnyFilter = !!keyword || !!category || !!minPrice || !!maxPrice;
 
-    // ✅ 1) FILTERED SEARCH (requires at least one filter)
+    
     if (hasAnyFilter) {
       const QUERY_SEARCH = `
         query ProductsSearch($filters: SearchProductsFiltersInput!, $first: Int, $after: String) {
@@ -89,7 +89,7 @@ export async function GET(req: Request) {
       if (keyword) filters.searchTerm = keyword;
       if (category) filters.categoryEntityId = Number(category);
 
-      // Price filter object (if your schema supports it)
+      
       if (minPrice || maxPrice) {
         filters.price = {
           ...(minPrice ? { minPrice: Number(minPrice) } : {}),
@@ -120,7 +120,7 @@ export async function GET(req: Request) {
       );
     }
 
-    // ✅ 2) UNFILTERED BROWSE (no filters provided)
+    
     const QUERY_BROWSE = `
       query ProductsBrowse($first: Int, $after: String) {
         site {

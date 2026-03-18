@@ -120,7 +120,7 @@ function FeaturedCard({
   cardClassName?: string;
   
 }) {
-  const frame = size === "small" ? 220 : 260; // image frame size (consistent)
+  const frame = size === "small" ? 220 : 260; 
   const padding = size === "small" ? "p-5" : "p-6";
   const titleSize = size === "small" ? "text-lg" : "text-xl";
   const minH = size === "small" ? "min-h-[620px]" : "min-h-[660px]";
@@ -129,7 +129,7 @@ function FeaturedCard({
     .map((e) => e?.node)
     .filter((n): n is { url: string; altText?: string; isDefault?: boolean } => !!n?.url);
 
-  // fallback to defaultImage if edges empty
+  
   const normalizedImages =
     images.length > 0
       ? images
@@ -156,14 +156,12 @@ function FeaturedCard({
         ${cardClassName ?? ""}
       `}
     >
-      {/* TITLE */}
       <div className="min-h-[56px] flex items-center justify-center">
         <h2 className={`${titleSize} text-center font-semibold leading-snug max-h-[3rem] overflow-hidden`}>
           {product.name}
         </h2>
       </div>
 
-      {/* IMAGE */}
       <div className="mt-3 w-full flex justify-center">
         <div
           className="relative overflow-hidden"

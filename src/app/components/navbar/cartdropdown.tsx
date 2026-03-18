@@ -71,7 +71,7 @@ function normalizeImageUrl(raw: string | null): string | null {
     try {
         const parsed = new URL(value);
 
-        // Physical phones cannot resolve localhost from your development machine.
+        
         if ((parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") && typeof window !== "undefined") {
             const current = new URL(window.location.origin);
             parsed.protocol = current.protocol;
@@ -95,7 +95,7 @@ export default function CartDropdown() {
     const prevCartCount = useRef(cartCount);
     const justMounted = useRef(true);
 
-    // bump animation
+    
     useEffect(() => {
         if (cartCount === 0) return;
         setBump(true);
@@ -106,8 +106,8 @@ export default function CartDropdown() {
     const pathname = usePathname();
 
     useEffect(() => {
-        // skip the very first update after mount; it usually corresponds to
-        // the initial fetch which can bump the count when the page is loaded with an existing cart
+        
+        
         if (justMounted.current) {
             justMounted.current = false;
             prevCartCount.current = cartCount;
@@ -134,7 +134,7 @@ export default function CartDropdown() {
 
     const debouncedUpdate = useDebouncedCallback(updateQuantity, 200);
 
-    // close on ESC key; outside clicks handled by overlay div below
+    
     useEffect(() => {
         if (!dropdownOpen) return;
         const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDropdownOpen(false);
@@ -144,7 +144,7 @@ export default function CartDropdown() {
         };
     }, [dropdownOpen]);
 
-    // desktop/tablet outside click: close only when click is outside both button and panel
+    
     useEffect(() => {
         if (!dropdownOpen) return;
         if (typeof window === "undefined") return;
@@ -256,7 +256,6 @@ export default function CartDropdown() {
 
     return (
         <div className="relative">
-            {/* Cart button */}
             <button
                 ref={btnRef}
                 data-cartdropdown-button="true"
@@ -275,7 +274,6 @@ export default function CartDropdown() {
                 </span>
             </button>
 
-            {/* Dropdown */}
             {dropdownOpen && (
                 <>
                     {mounted && createPortal(

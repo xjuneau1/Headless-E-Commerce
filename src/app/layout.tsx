@@ -1,4 +1,4 @@
-// app/layout.tsx
+
 import type { Metadata } from "next";
 import "./globals.css";
 import Navbar from "./components/navbar/navbar";

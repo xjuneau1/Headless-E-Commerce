@@ -12,7 +12,7 @@ export function useCart() {
   const timers = useRef<Record<string, NodeJS.Timeout>>({});
   const updatingRef = useRef(false);
 
-  // Fetch cart from server
+  
   const fetchCart = useCallback(async () => {
     try {
       setLoading(true);
@@ -20,7 +20,7 @@ export function useCart() {
       const nextCart = data?.cart ?? null;
       setCart(nextCart);
 
-      // build unit price map
+      
       if (nextCart?.lineItems) {
         const allItems = [
           ...(nextCart.lineItems.physicalItems ?? []),
@@ -59,7 +59,7 @@ export function useCart() {
     fetchCart();
   }, [fetchCart]);
 
-  // Optimistic patch helper
+  
   const patchQty = useCallback(
     (lineItemId: string, newQty: number) => {
       if (!cart?.lineItems) return cart;
@@ -80,15 +80,15 @@ export function useCart() {
     [cart]
   );
 
-  // Update quantity
+  
   const updateQuantity = useCallback(
     (lineItemId: string, newQty: number) => {
       if (!cart) return;
 
-      // Optimistic UI update
+      
       setCart(patchQty(lineItemId, newQty));
 
-      // Debounce
+      
       if (timers.current[lineItemId]) clearTimeout(timers.current[lineItemId]);
 
       timers.current[lineItemId] = setTimeout(async () => {
@@ -125,7 +125,7 @@ export function useCart() {
 
         } catch (err) {
           console.error("Error updating cart:", err);
-          await fetchCart(); // revert optimistic update
+          await fetchCart(); 
         } finally {
           updatingRef.current = false;
         }
@@ -134,12 +134,12 @@ export function useCart() {
     [cart, patchQty, fetchCart]
   );
 
-  // Remove item
+  
   const removeItem = useCallback(
     async (lineItemId: string) => {
       if (!cart) return;
 
-      // Optimistic remove
+      
       setCart((prev: any) => {
         if (!prev?.lineItems) return prev;
         const filterItems = (items: any[]) => items.filter((i) => String(i.entityId) !== lineItemId);
@@ -168,7 +168,7 @@ export function useCart() {
         const res = await fetch("/api/cart/update", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...body, quantity: 0 }), // quantity 0 triggers deletion
+          body: JSON.stringify({ ...body, quantity: 0 }), 
         });
 
         if (!res.ok) {
@@ -176,11 +176,11 @@ export function useCart() {
           throw new Error(json?.error || "Cart removal failed");
         }
 
-        await fetchCart(); // sync UI with server
-        //setDropdownOpen(true);
+        await fetchCart(); 
+        
       } catch (err) {
         console.error("Error removing item:", err);
-        await fetchCart(); // revert optimistic remove
+        await fetchCart(); 
       }
     },
     [cart, fetchCart]

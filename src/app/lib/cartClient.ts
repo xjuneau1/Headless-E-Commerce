@@ -70,7 +70,7 @@ export async function addToCart({
     throw toCartError({ error: "addToCart must run in the browser", code: "BROWSER_ONLY" });
   }
 
-  let cartId = window.localStorage.getItem("cartId"); // UUID string
+  let cartId = window.localStorage.getItem("cartId"); 
 
   const postAddItem = async (payload: any) => {
     const res = await fetch("/api/cart/add-item", {
@@ -82,7 +82,7 @@ export async function addToCart({
     const json = await safeReadJson(res);
 
     if (!res.ok) {
-      // If server didn't return JSON, grab a small text snippet for debugging
+      
       if (!json) {
         const text = await safeReadText(res);
         const err: CartApiError = {
@@ -110,7 +110,7 @@ export async function addToCart({
   };
 
   try {
-    // attempt using existing cartId
+    
     const json = await postAddItem({
       ...(cartId ? { cartId } : {}),
       productId,
@@ -125,7 +125,7 @@ export async function addToCart({
 
     return json;
   } catch (err: any) {
-    // retry only if cart invalid
+    
     if (err?.code === "CART_INVALID" && cartId) {
       window.localStorage.removeItem("cartId");
       cartId = null;
@@ -143,7 +143,7 @@ export async function addToCart({
       return json;
     }
 
-    // bubble up structured error
+    
     throw err;
   }
 }
@@ -167,7 +167,7 @@ export async function getCart() {
   const json = await safeReadJson(res);
 
   if (!res.ok) {
-    // A stale cart id is expected sometimes (expired/invalid carts).
+    
     if (typeof window !== "undefined" && (res.status === 400 || res.status === 404)) {
       window.localStorage.removeItem("cartId");
     }

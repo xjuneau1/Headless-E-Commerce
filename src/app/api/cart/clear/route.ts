@@ -1,4 +1,4 @@
-// src/app/api/cart/clear/route.ts
+
 import { CartLineItem } from "@/interfaces/Cart";
 import { NextResponse } from "next/server";
 
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Fetch the current cart to get all line item IDs
+    
     const cartRes = await fetch(`/api/cart/get?cartId=${cartId}`);
     if (!cartRes.ok) throw new Error("Failed to fetch cart");
 
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       ...(cartData.data.line_items.digital_items || []),
     ];
 
-    // Remove each line item
+    
     const removePromises = allItems.map((item: CartLineItem) =>
       fetch(`/api/cart/update`, {
         method: "PUT",
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           cartId,
           lineItemId: item.id,
-          quantity: 0, // Setting quantity to 0 removes the item
+          quantity: 0, 
         }),
       })
     );

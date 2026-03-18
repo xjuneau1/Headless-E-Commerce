@@ -1,4 +1,4 @@
-// app/products/[...path]/page.tsx
+
 
 import UniqueProductPageClient from "@/app/components/products/UniqueProductPageClient";
 import { storefrontGraphQL } from "@/app/lib/storefront";
@@ -116,7 +116,7 @@ export default async function ProductPage({
     return <div className="p-8">Product not found.</div>;
   }
 
-  // 🔥 Get primary category
+  
   const primaryCategoryId =
     product.categories?.edges?.[0]?.node?.entityId;
 

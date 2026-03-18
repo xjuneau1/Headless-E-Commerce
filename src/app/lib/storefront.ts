@@ -17,35 +17,35 @@ if (!Number.isFinite(CHANNEL_ID)) throw new Error("Missing/invalid BIGCOMMERCE_C
 export const GRAPHQL_ENDPOINT = `https://store-${STORE_HASH}.mybigcommerce.com/graphql`;
 
 async function getAllowedCorsOrigins(): Promise<string[]> {
-  // BigCommerce only allows up to 2 items
-  // We'll prefer: (1) current request origin, (2) your primary production domain
+  
+  
 
   const PRIMARY_PROD = "https://shop.atlanticcompressor.com";
 
-  // 1) Try to derive origin from the incoming request host
-  // (works on Vercel + dev)
+  
+  
   let runtimeOrigin: string | null = null;
   try {
     const h = await (await import("next/headers")).headers();
-    const host = h.get("host"); // e.g. localhost:3000 or yourapp.vercel.app
+    const host = h.get("host"); 
     if (host) {
       const isLocal = host.startsWith("localhost");
       const proto = isLocal ? "http" : "https";
       runtimeOrigin = `${proto}://${host}`;
     }
   } catch {
-    // ignore
+    
   }
 
-  // 2) If Vercel sets VERCEL_URL, use it
+  
   const vercelOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
 
-  // Build candidates in priority order, then filter & dedupe
+  
   const candidates = [runtimeOrigin, vercelOrigin, PRIMARY_PROD]
     .filter((x): x is string => !!x)
-    .map((x) => x.replace(/\/+$/, "")); // remove trailing slash
+    .map((x) => x.replace(/\/+$/, "")); 
 
-  // Only allow http for localhost; https for everything else
+  
   const cleaned = candidates.filter((o) => {
     if (o.startsWith("http://localhost")) return true;
     return o.startsWith("https://");
@@ -53,13 +53,13 @@ async function getAllowedCorsOrigins(): Promise<string[]> {
 
   const unique = Array.from(new Set(cleaned));
 
-  // Return ONLY first 2 (BigCommerce requirement)
+  
   return unique.slice(0, 2);
 }
 
 
 
-// --- Drop-in replacement ---
+
 export async function createStorefrontToken(): Promise<string> {
   if (!STORE_HASH) throw new Error("Missing BIGCOMMERCE_STORE_HASH");
   if (!ADMIN_TOKEN) throw new Error("Missing BIGCOMMERCE_ACCESS_TOKEN");
@@ -84,14 +84,14 @@ export async function createStorefrontToken(): Promise<string> {
       body: JSON.stringify({
         channel_id: CHANNEL_ID,
         expires_at: Math.floor(Date.now() / 1000) + 60 * 60 * 24,
-        allowed_cors_origins, // recommended for custom domains :contentReference[oaicite:2]{index=2}
+        allowed_cors_origins, 
       }),
     }
   );
 
   const json = await res.json().catch(() => null);
 
-  // token might be returned as { data: { token } } or { token } :contentReference[oaicite:3]{index=3}
+  
   const token = json?.data?.token ?? json?.token ?? null;
 
   if (!res.ok || !token) {
@@ -103,14 +103,14 @@ export async function createStorefrontToken(): Promise<string> {
       body: json,
     });
 
-    // This is the #1 cause: missing "Manage Storefront API Tokens" scope :contentReference[oaicite:4]{index=4}
+    
     throw new Error(`Failed to create storefront token (HTTP ${res.status})`);
   }
 
   return String(token);
 }
 
-// --- Keep this name if your routes already use it ---
+
 export async function getOrCreateStorefrontToken(): Promise<string> {
   const cookieStore = await cookies();
   const existing = cookieStore.get("storefront_token")?.value;
@@ -160,13 +160,13 @@ export async function storefrontGraphQL<T = any>(
     return { res, json, text };
   }
 
-  // 1️⃣ Get current token
+  
   let token = await getOrCreateStorefrontToken();
 
-  // 2️⃣ Execute request
+  
   let { res, json, text } = await executeWithToken(token);
 
-  // 3️⃣ If expired → refresh and retry ONCE
+  
   if (
     res.status === 401 &&
     text.includes("JWT is expired")
@@ -185,14 +185,14 @@ export async function storefrontGraphQL<T = any>(
 
     token = newToken;
 
-    // Retry request
+    
     const retry = await executeWithToken(token);
     res = retry.res;
     json = retry.json;
     text = retry.text;
   }
 
-  // 4️⃣ If still failed → throw structured error
+  
   if (!res.ok) {
     console.error("STOREFRONT GRAPHQL HTTP ERROR:", {
       status: res.status,

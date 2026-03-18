@@ -47,7 +47,7 @@ function getImageUrls(p: Product): Img[] {
     return [{ url: p.defaultImage.url, alt: p.defaultImage.altText ?? undefined }];
   }
 
-  // Ensure default image is included even if edges exist but don't include it
+  
   if (p.defaultImage?.url && !urls.some((x) => x.url === p.defaultImage!.url)) {
     return [{ url: p.defaultImage.url, alt: p.defaultImage.altText ?? undefined }, ...urls];
   }
@@ -100,11 +100,11 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     purchase.setSelectedOptions({});
     purchase.setSelectedVariantId(null);
     purchase.setQuantity(1);
-    // scroll to the top of the page when we land on a new product
+    
     if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [product.entityId]);
 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
@@ -130,9 +130,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   return (
     <div className="min-h-screen bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2]">
-      {/* ✅ wider, centered layout without a visible outer container */}
       <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8 py-10">
-        {/* header (no boxed background) */}
         <div className="pb-6">
           <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight text-gray-900">
             {product.name}
@@ -140,19 +138,15 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
           <div className="mt-4 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
         </div>
 
-        {/* body (no outer border/card) */}
         <div className="pb-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start lg:items-center">
-            {/* LEFT */}
             <GalleryPanelFlat
               images={images.slice(2, 10)}
               productName={product.name}
               fallbackAlt={fallbackAlt}
             />
 
-            {/* RIGHT */}
             <div className="flex flex-col gap-5">
-              {/* price + qty (remove shadow) */}
               <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
@@ -184,7 +178,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   </div>
                 </div>
               </div>
-              {/* variant/options (remove shadow) */}
               {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
                 <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                   <h3 className="text-sm uppercase tracking-widest text-gray-500">
@@ -270,7 +263,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 </div>
               )}
 
-              {/* CTA (remove shadows) */}
               <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <button
                   disabled={!purchase.canAddToCart || adding}
@@ -294,7 +286,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
               </div>
 
-              {/* description (no border/shadow) */}
               <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                 <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
 
@@ -315,7 +306,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
         </div>
         <div>
-        {/* related products */}
         {relatedProducts.length > 0 && (
           <div className="my-16 md:mt-32">
             <h2 className="mb-4 text-xl font-bold text-gray-900">Related Products</h2>
@@ -443,7 +433,7 @@ function VariantDropdown({
   );
 }
 
-/** ✅ Flat gallery (no stacked boxes/shadows) + arrows + thumbs */
+
 function GalleryPanelFlat({
   images,
   productName,
@@ -456,14 +446,14 @@ function GalleryPanelFlat({
   const [idx, setIdx] = useState(0);
   const total = images.length;
 
-  // swipe support
+  
   const touchStartX = useRef(0);
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
   const handleTouchEnd = (e: React.TouchEvent) => {
     const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const threshold = 40; // pixels
+    const threshold = 40; 
     if (deltaX > threshold) prev();
     else if (deltaX < -threshold) next();
   };
@@ -477,7 +467,6 @@ function GalleryPanelFlat({
 
   return (
     <div className="w-full flex flex-col gap-2">
-      {/* Main image */}
       <div
         className="relative w-full rounded-2xl overflow-hidden
                 aspect-[4/3] lg:aspect-square
@@ -501,7 +490,6 @@ function GalleryPanelFlat({
         )}
       </div>
 
-      {/* Arrows / counter */}
       <div className="h-[36px] flex items-center justify-center">
         {total > 1 ? (
           <div className="flex items-center">
@@ -532,7 +520,6 @@ function GalleryPanelFlat({
         )}
       </div>
 
-      {/* Thumbnails */}
       <div className="h-[52px] flex items-center justify-center">
         {total > 1 ? (
           <div className="w-full overflow-x-auto">

@@ -1,4 +1,4 @@
-// app/api/cart/add-item/route.ts
+
 import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../../lib/storefront";
 
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     }
 
     const { cartId, productId, variantId, quantity } = body as {
-      cartId?: string; // UUID
+      cartId?: string; 
       productId?: number;
       variantId?: number;
       quantity?: number;
@@ -54,9 +54,9 @@ export async function POST(req: Request) {
 
     const qty = Math.max(1, Number(quantity) || 1);
 
-    // -------------------------
-    // Create cart (no cartId)
-    // -------------------------
+    
+    
+    
     if (!cartId) {
       const mutation = `
         mutation CreateCart($input: CreateCartInput!) {
@@ -109,9 +109,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ cartId: String(newCartId) }, { status: 200 });
     }
 
-    // -------------------------
-    // Add to existing cart
-    // -------------------------
+    
+    
+    
     const mutation = `
       mutation AddCartLineItems($input: AddCartLineItemsInput!) {
         cart {

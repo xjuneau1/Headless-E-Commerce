@@ -101,7 +101,7 @@ export default function ProductViewer({
 }) {
   const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
-  // ✅ filters
+  
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
   const [brandFilter, setBrandFilter] = useState<string[]>([]);
   const [priceFilter, setPriceFilter] = useState<{ min: number | null; max: number | null }>({
@@ -110,34 +110,34 @@ export default function ProductViewer({
   });
   const [ratingFilter, setRatingFilter] = useState<number | null>(null);
 
-  // ✅ remote pagination (Storefront cursor paging)
-  const LIMIT = 12; // server page size
+  
+  const LIMIT = 12; 
   const [remoteProducts, setRemoteProducts] = useState<StorefrontProduct[]>(productsArray);
   const [remotePageInfo, setRemotePageInfo] = useState<{ hasNextPage: boolean; endCursor: string | null } | null>(null);
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteLoadingMore, setRemoteLoadingMore] = useState(false);
 
-  // ✅ image state
+  
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
 
-  // swipe support for cards (mobile)
+  
   const touchStartX = useRef(0);
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
   const handleTouchEndCard = (e: React.TouchEvent, productId: number, totalImages: number) => {
     const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const threshold = 40; // pixels
+    const threshold = 40; 
     if (deltaX > threshold) {
       prevImage(productId, totalImages);
     } else if (deltaX < -threshold) {
       nextImage(productId, totalImages);
     }
-    // stop propagation so we don't trigger card click
+    
     e.stopPropagation();
   };
 
-  // ✅ Quick add UI
+  
   const [adding, setAdding] = useState<Record<number, boolean>>({});
   const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
   const [quickAddMode, setQuickAddMode] = useState<Record<number, ButtonMode>>({});
@@ -186,7 +186,7 @@ export default function ProductViewer({
     timersRef.current[productId] = { open, clear };
   };
 
-  // keep in sync if parent sends a new first page (SSR/props change)
+  
   useEffect(() => {
     setRemoteProducts(productsArray);
   }, [productsArray]);
@@ -195,7 +195,7 @@ export default function ProductViewer({
     const sp = new URLSearchParams();
     sp.set("limit", String(LIMIT));
 
-    // ✅ server-supported filters (your API supports these)
+    
     if (activeCategoryId != null) sp.set("category", String(activeCategoryId));
     if (priceFilter.min != null) sp.set("min_price", String(priceFilter.min));
     if (priceFilter.max != null) sp.set("max_price", String(priceFilter.max));
@@ -233,7 +233,7 @@ export default function ProductViewer({
       const nextProducts = (data.products ?? []) as StorefrontProduct[];
       const nextInfo = data.pageInfo ?? null;
 
-      // ✅ append, de-dupe by entityId
+      
       setRemoteProducts((prev) => {
         const seen = new Set(prev.map((p) => p.entityId));
         const merged = [...prev];
@@ -247,13 +247,13 @@ export default function ProductViewer({
     }
   }, [activeCategoryId, priceFilter.min, priceFilter.max]);
 
-  // ✅ only refetch server when server-supported filters change
+  
   useEffect(() => {
     fetchFirstPageRemote();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [activeCategoryId, priceFilter.min, priceFilter.max]);
 
-  // ✅ derive filtered products (category + brand + price + rating)
+  
   const filteredProducts = useMemo(() => {
     let list = remoteProducts;
 
@@ -276,7 +276,7 @@ export default function ProductViewer({
         const range = getPriceRange(p);
         if (!range) return false;
 
-        // overlap test between product range and selected filter range
+        
         if (priceFilter.min != null && range.max < priceFilter.min) return false;
         if (priceFilter.max != null && range.min > priceFilter.max) return false;
         return true;
@@ -298,16 +298,16 @@ export default function ProductViewer({
     return list;
   }, [remoteProducts, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
 
-  // ✅ "Load more" style: reveal more cards progressively
-  const STEP = 12; // how many new cards show per click
+  
+  const STEP = 12; 
   const [visibleCount, setVisibleCount] = useState(STEP);
 
-  // reset visible count when filters change (client-side)
+  
   useEffect(() => {
     setVisibleCount(STEP);
   }, [activeCategoryId, brandFilter, priceFilter, ratingFilter]);
 
-  // reset per-product UI when the underlying list changes significantly
+  
   useEffect(() => {
     setCurrentIndices({});
     setQuickAddMsg({});
@@ -321,16 +321,16 @@ export default function ProductViewer({
   );
 
   const handleLoadMore = async () => {
-    // 1) Reveal more already-loaded items
+    
     if (visibleCount < filteredProducts.length) {
       setVisibleCount((c) => Math.min(c + STEP, filteredProducts.length));
       return;
     }
 
-    // 2) If we’ve revealed everything loaded so far, fetch next remote page (if any)
+    
     if (remotePageInfo?.hasNextPage && !remoteLoadingMore) {
       await fetchNextPageRemote();
-      // after new products are appended, show the next chunk
+      
       setVisibleCount((c) => c + STEP);
     }
   };
@@ -369,8 +369,8 @@ export default function ProductViewer({
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
       await addToCart({ productId, quantity: 1 });
-      fetchCart(); // refresh cart contents
-      setDropdownOpen(true); // open cart dropdown on success
+      fetchCart(); 
+      setDropdownOpen(true); 
     } catch (err: any) {
       if (isVariantRequiredError(err)) {
         setSelectOptionsUiFor(productId);
@@ -447,7 +447,6 @@ export default function ProductViewer({
         />
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
-          {/* top header */}
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <h2 className="text-xl font-semibold">Products</h2>
@@ -461,7 +460,6 @@ export default function ProductViewer({
             )}
           </div>
 
-          {/* GRID */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
             {filteredProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
@@ -499,14 +497,12 @@ export default function ProductViewer({
                       flex flex-col min-h-[600px]
                     "
                   >
-                    {/* HEADER */}
                     <div className="min-h-[52px] flex items-center justify-center">
                       <h3 className="text-lg text-center font-semibold leading-snug max-h-[3rem] overflow-hidden">
                         {p.name}
                       </h3>
                     </div>
 
-                    {/* IMAGE */}
                     <div className="mt-3 w-full flex justify-center"
                          onTouchStart={handleTouchStart}
                          onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
@@ -528,7 +524,6 @@ export default function ProductViewer({
                       </div>
                     </div>
 
-                    {/* ARROWS / COUNTER */}
                     <div className="mt-3 h-[44px] flex items-center justify-center">
                       {totalImages > 1 ? (
                         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
@@ -565,7 +560,6 @@ export default function ProductViewer({
                       )}
                     </div>
 
-                    {/* THUMBNAILS */}
                     <div className="h-[54px] flex items-center justify-center">
                       {totalImages > 1 ? (
                         <div className="w-full overflow-x-auto" onClick={(e) => e.stopPropagation()}>
@@ -600,14 +594,12 @@ export default function ProductViewer({
                       )}
                     </div>
 
-                    {/* DESCRIPTION */}
                     <div className="mt-3 min-h-[72px] flex items-start justify-center">
                       <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
                         {description}
                       </p>
                     </div>
 
-                    {/* BOTTOM */}
                     <div className="mt-auto pt-4">
                       <div className="w-full flex items-center justify-between gap-3">
                         <p className="text-base font-semibold text-[#1E3A5F]">
@@ -635,7 +627,6 @@ export default function ProductViewer({
             )}
           </div>
 
-          {/* Load More */}
           {canLoadMore && (
             <div className="flex justify-center pt-2">
               <button

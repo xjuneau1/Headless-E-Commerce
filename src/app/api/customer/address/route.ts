@@ -30,7 +30,7 @@ export async function GET() {
             }
         );
 
-        // BigCommerce might return text instead of JSON if something is wrong
+        
         const text = await res.text();
         let data;
         try {

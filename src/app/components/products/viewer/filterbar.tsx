@@ -35,7 +35,7 @@ function clamp(n: number, min: number, max: number) {
 }
 
 function niceStep(range: number) {
-  // Choose a human-friendly bucket size based on total range
+  
   if (range <= 200) return 25;
   if (range <= 500) return 50;
   if (range <= 1500) return 100;
@@ -136,34 +136,34 @@ export default function FilterBar({
     const max = maxAvailable;
     const range = Math.max(0, max - min);
 
-    // Pick a nice step size, and build 3 middle buckets + under/over (total 5 pills)
+    
     const step = niceStep(range);
 
     const start = roundDown(min, step);
     const end = roundUp(max, step);
 
-    // Aim for ~3 interior buckets (so UI doesn't explode)
+    
     const interiorBuckets = 3;
     const width = Math.max(step, Math.ceil((end - start) / interiorBuckets / step) * step);
 
     const cuts: number[] = [];
     let cursor = start;
 
-    // create 3 cut points (start, start+width, start+2width, start+3width)
+    
     for (let i = 0; i <= interiorBuckets; i++) {
       cuts.push(cursor);
       cursor += width;
     }
 
-    // Ensure last cut reaches end
+    
     if (cuts[cuts.length - 1] < end) cuts[cuts.length - 1] = end;
 
-    const underMax = cuts[1]; // "Under X"
+    const underMax = cuts[1]; 
     const mid1Min = cuts[1];
     const mid1Max = cuts[2];
     const mid2Min = cuts[2];
     const mid2Max = cuts[3];
-    const overMin = cuts[3]; // "X+"
+    const overMin = cuts[3]; 
 
     const pills = [
       { label: "Any", min: null as number | null, max: null as number | null },
@@ -173,7 +173,7 @@ export default function FilterBar({
       { label: `${fmtMoney(overMin)}+`, min: overMin, max: null },
     ];
 
-    // Remove duplicates / weird cases when range is tiny
+    
     const dedup = new Map<string, { label: string; min: number | null; max: number | null }>();
     for (const p of pills) dedup.set(p.label, p);
 
@@ -221,7 +221,7 @@ export default function FilterBar({
     setMaxInput("");
   };
 
-  // ✅ per-filter clears
+  
   const clearCategory = () => {
     setActiveCategory(null);
     showByCategory(null);
@@ -252,7 +252,6 @@ export default function FilterBar({
         flex flex-col gap-6
       "
     >
-      {/* header */}
       <div className="flex items-center justify-between px-2">
         <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#1E3A5F]">Filters</h3>
         <button
@@ -264,7 +263,6 @@ export default function FilterBar({
         </button>
       </div>
 
-      {/* Categories */}
       <div className="flex flex-col gap-3">
         <SectionTitle title="Categories" showRemove={isCategoryApplied} onRemove={clearCategory} />
 
@@ -306,7 +304,6 @@ export default function FilterBar({
       </div>
 
 
-      {/* Brand */}
       <div className="flex flex-col gap-3">
         <SectionTitle title="Brand" showRemove={isBrandApplied} onRemove={clearBrands} />
 
@@ -335,7 +332,6 @@ export default function FilterBar({
         )}
       </div>
 
-      {/* Price */}
       <div className="flex flex-col gap-3">
         <SectionTitle title="Price" showRemove={isPriceApplied} onRemove={clearPrice} />
 

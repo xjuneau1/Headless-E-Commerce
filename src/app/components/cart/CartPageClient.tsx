@@ -38,9 +38,9 @@ export default function CartPageClient() {
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  /* ---------------- MAP CART ITEMS ---------------- */
+  
 
-  // scroll to top on mount
+  
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -133,7 +133,7 @@ export default function CartPageClient() {
     0
   );
 
-  /* ---------------- CHECKOUT ---------------- */
+  
 
   const handleCheckout = async () => {
     try {
@@ -187,7 +187,7 @@ export default function CartPageClient() {
     }
   };
 
-  /* ---------------- LOADING ---------------- */
+  
 
   if (loading)
     return (
@@ -198,7 +198,7 @@ export default function CartPageClient() {
       </div>
     );
 
-  /* ---------------- EMPTY ---------------- */
+  
 
   if (!cart)
     return (
@@ -218,13 +218,12 @@ export default function CartPageClient() {
       </div>
     );
 
-  /* ---------------- MAIN RENDER ---------------- */
+  
 
   return (
     <div className="min-h-screen bg-[#EEF2F6]">
       <div className="mx-auto w-full max-w-6xl px-4 py-10" style={{ contain: 'layout style paint' }}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 auto-rows-max" style={{ contain: 'layout' }}>
-          {/* ITEMS */}
           <div className="lg:col-span-2 flex flex-col gap-4">
             {allCartItems.map((item) => {
               const unitPrice = getUnitPrice(item);
@@ -335,7 +334,6 @@ export default function CartPageClient() {
             })}
           </div>
 
-          {/* SUMMARY */}
           <div className="lg:col-span-1">
             <div className="sticky top-6 min-h-[280px] rounded-2xl border border-[#1E3A5F]/15 bg-white shadow-sm p-5">
               <h2 className="text-lg font-bold text-gray-900">

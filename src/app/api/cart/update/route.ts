@@ -14,12 +14,12 @@ export async function POST(req: Request) {
       variantEntityId,
       sku,
     } = body as {
-      cartId?: string;       // UUID
-      lineItemId?: string;   // UUID
+      cartId?: string;       
+      lineItemId?: string;   
       quantity?: number;
       productEntityId?: number;
       variantEntityId?: number;
-      sku?: string;          // fallback only (simple items)
+      sku?: string;          
     };
 
     if (!cartId || !lineItemId || typeof quantity !== "number") {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // ✅ delete when qty < 1
+    
     if (quantity < 1) {
       const delMutation = `
         mutation DeleteCartLineItem($input: DeleteCartLineItemInput!) {
@@ -49,8 +49,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // ✅ BigCommerce requires product identity on update.
-    // Prefer product+variant (variant products), otherwise product, otherwise sku.
+    
+    
     const hasProductVariant = Number.isFinite(productEntityId) && Number.isFinite(variantEntityId);
     const hasProductOnly = Number.isFinite(productEntityId);
 

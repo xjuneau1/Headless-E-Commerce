@@ -44,7 +44,7 @@ function isVariantPurchasable(variant: any): boolean {
     return availableToSell > 0;
   }
 
-  // If no availability signal is present, keep the variant selectable.
+  
   return true;
 }
 
@@ -74,14 +74,12 @@ function buildVariantChoiceLabel(variant: any): string {
 
 export function useProductPurchase(args: {
   productId: number;
-  productDetail: any | null; // expects same shape you use in modal (options/variants/prices/images)
+  productDetail: any | null; 
 }) {
   const { productId, productDetail } = args;
 
   const [quantity, setQuantity] = useState(1);
-  const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>(
-    {}
-  );
+  const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>({});
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
 
   const handleSelectChange = (optionEntityId: number, valueEntityId: number) => {
@@ -141,11 +139,7 @@ export function useProductPurchase(args: {
   const hasVariantSelection = variantChoices.length > 1;
   const hasOptionSelection = !hasVariants && hasOptions;
 
-  /**
-   * Option groups derived from the variant list itself.
-   * Used when hasVariantSelection is true so the UI shows per-axis dropdowns
-   * instead of a flat pre-composed variant list.
-   */
+  
   const variantOptionGroups = useMemo<OptionGroup[]>(() => {
     if (!hasVariants) return [];
 
@@ -182,18 +176,14 @@ export function useProductPurchase(args: {
     }));
   }, [hasVariants, variantList]);
 
-  /**
-   * Returns the set of valid value IDs for a given option, considering the
-   * current selections for all OTHER options. Pass `overrideSelections` to
-   * compute hypothetically (e.g., before committing a state update).
-   */
+  
   const getAvailableValuesForOption = useCallback(
     (optionId: number, overrideSelections?: Record<number, number>): Set<number> => {
       const sel = overrideSelections ?? selectedOptions;
       const available = new Set<number>();
 
       for (const variant of variantList) {
-        // Build this variant's option → value map
+        
         const vMap: Record<number, number> = {};
         for (const oe of variant?.options?.edges ?? []) {
           const opt = oe?.node;
@@ -202,10 +192,10 @@ export function useProductPurchase(args: {
           if (Number.isFinite(oId) && Number.isFinite(vId)) vMap[oId] = vId;
         }
 
-        // Check if the variant satisfies every CURRENTLY selected option except optionId
+        
         const compatible = Object.entries(sel).every(([id, valId]) => {
           const oid = Number(id);
-          if (oid === optionId) return true; // skip the axis we're computing for
+          if (oid === optionId) return true; 
           return vMap[oid] === valId;
         });
 
@@ -221,10 +211,10 @@ export function useProductPurchase(args: {
 
   const matchedVariantEntityId = useMemo<number | null>(() => {
     if (hasVariants) {
-      // Single purchasable variant — auto-match without requiring selection
+      
       if (variantList.length === 1) return Number(variantList[0]?.entityId) || null;
 
-      // Match by selectedOptions against variantOptionGroups
+      
       const groups = variantOptionGroups;
       if (groups.length === 0) return null;
 
@@ -255,7 +245,7 @@ export function useProductPurchase(args: {
       return null;
     }
 
-    // Option-based matching (no variants)
+    
     if (!variantList.length) return null;
 
     const requiredOptionIds = optionGroups
