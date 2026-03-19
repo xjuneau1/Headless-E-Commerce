@@ -14,7 +14,7 @@ export const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: "Atlantic Compressor",
+  title: "Atlantic Compressor | Industrial Air Compressors, Air Dryers, and Accessories",
   description:
     "Industrial Air Compressors, Air Dryer, Air Tools, Air Accessories, Air Fittings, Air Hose, Air Filters, Air Pumps, Vacuum Pumps, Air Compressor Parts",
 };
