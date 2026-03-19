@@ -248,7 +248,7 @@ export default function FilterBar({
     <div
       className="
         relative w-full md:w-1/6
-        border-b border-black/10 bg-linear-to-b from-[#F4F6F8] to-[#ECEFF3] p-4 md:border-b-0 md:border-r
+        border-b border-black/10 bg-white/75 p-4 md:border-b-0 md:border-r md:border-r-black/10
         flex flex-col gap-6
       "
     >

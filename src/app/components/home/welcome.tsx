@@ -11,8 +11,8 @@ export default function Welcome() {
             <Image
               src="/images/AC_logo_nobg_invert.png"
               alt="Atlantic Compressor logo"
-              width={500}
-              height={60}
+              width={600}
+              height={80}
               className="mb-6"
             />
             {/* <h1 className="mt-6 text-5xl font-extrabold uppercase tracking-[0.08em] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)] sm:text-6xl md:text-7xl lg:text-8xl">

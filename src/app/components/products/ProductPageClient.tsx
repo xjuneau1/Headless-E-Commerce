@@ -22,6 +22,7 @@ export default function ProductPageClient({
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const modalProducts = useMemo(() => {
     const map = new Map<number, StorefrontProduct>();
@@ -63,6 +64,8 @@ export default function ProductPageClient({
       <ProductViewer
         products={allProducts}
         categories={categories}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
         handleShowModal={handleShowModal}
       />
     </>

@@ -35,7 +35,7 @@ export default function Navbar() {
       <div className="flex items-center px-4 py-3">
         <div className="flex shrink-0 items-center">
           <Image
-            src="/images/AC_logo_small.jpg"
+            src="/images/AC_logo_small_nobg.png"
             alt="Atlantic Compressor logo"
             width={50}
             height={50}

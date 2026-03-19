@@ -8,6 +8,7 @@ import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import FilterBar from "./filterbar";
 import ProductViewerBanner from "./viewerbanner";
+import ProductSearchBar from "./searchbar";
 import { useCartContext } from "@/app/lib/cartProvider";
 type ProductsProp = StorefrontProduct[] | { data: StorefrontProduct[] };
 
@@ -87,15 +88,141 @@ function isVariantRequiredError(err: unknown): boolean {
   return msg.includes("variant id is required") || (msg.includes("has options") && msg.includes("required"));
 }
 
+function normalizeSearchText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/&[^;\s]+;?/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function tokenizeSearchText(input: string): string[] {
+  return normalizeSearchText(input).split(/\s+/).filter(Boolean);
+}
+
+function getBigrams(input: string): Set<string> {
+  if (input.length < 2) return new Set([input]);
+
+  const grams = new Set<string>();
+  for (let i = 0; i < input.length - 1; i += 1) {
+    grams.add(input.slice(i, i + 2));
+  }
+  return grams;
+}
+
+function diceCoefficient(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+
+  const aGrams = getBigrams(a);
+  const bGrams = getBigrams(b);
+
+  let overlap = 0;
+  for (const gram of aGrams) {
+    if (bGrams.has(gram)) overlap += 1;
+  }
+
+  return (2 * overlap) / (aGrams.size + bGrams.size);
+}
+
+function subsequenceSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length > b.length ? a : b;
+
+  let matched = 0;
+  let cursor = 0;
+
+  for (let i = 0; i < longer.length && cursor < shorter.length; i += 1) {
+    if (longer[i] === shorter[cursor]) {
+      matched += 1;
+      cursor += 1;
+    }
+  }
+
+  return matched / shorter.length;
+}
+
+function tokenSimilarity(queryToken: string, targetToken: string): number {
+  if (!queryToken || !targetToken) return 0;
+  if (queryToken === targetToken) return 1;
+
+  if (targetToken.startsWith(queryToken)) {
+    return Math.max(0.88, queryToken.length / targetToken.length);
+  }
+
+  if (queryToken.startsWith(targetToken)) {
+    return Math.max(0.7, targetToken.length / queryToken.length);
+  }
+
+  if (targetToken.includes(queryToken) || queryToken.includes(targetToken)) {
+    const ratio = Math.min(queryToken.length, targetToken.length) / Math.max(queryToken.length, targetToken.length);
+    return Math.max(0.6, ratio * 0.8);
+  }
+
+  const dice = diceCoefficient(queryToken, targetToken);
+  const subseq = subsequenceSimilarity(queryToken, targetToken);
+  return Math.max(dice * 0.9, subseq * 0.78);
+}
+
+function scoreProductRelevance(product: StorefrontProduct, queryTokens: string[], normalizedQuery: string): number {
+  const name = normalizeSearchText(product.name ?? "");
+  const brand = normalizeSearchText((product as any)?.brand?.name ?? "");
+  const description = normalizeSearchText(product.description ?? "");
+
+  const fullText = [name, brand, description].filter(Boolean).join(" ");
+  if (!fullText) return 0;
+
+  const nameTokens = tokenizeSearchText(name);
+  const textTokens = tokenizeSearchText(fullText);
+
+  if (textTokens.length === 0 || queryTokens.length === 0) return 0;
+
+  const tokenScores = queryTokens.map((queryToken) => {
+    let best = 0;
+    for (const candidate of textTokens) {
+      const score = tokenSimilarity(queryToken, candidate);
+      if (score > best) best = score;
+      if (best >= 0.999) break;
+    }
+    return best;
+  });
+
+  const strongMatches = tokenScores.filter((score) => score >= 0.45).length;
+  if (strongMatches === 0) return 0;
+
+  const avgTokenScore = tokenScores.reduce((sum, score) => sum + score, 0) / tokenScores.length;
+
+  let score = avgTokenScore * 80 + (strongMatches / queryTokens.length) * 20;
+
+  if (name.includes(normalizedQuery)) score += 25;
+  else if (fullText.includes(normalizedQuery)) score += 15;
+
+  const startsWithBoost = queryTokens.reduce((sum, queryToken) => {
+    const hasPrefix = nameTokens.some((token) => token.startsWith(queryToken));
+    return sum + (hasPrefix ? 3 : 0);
+  }, 0);
+
+  score += Math.min(startsWithBoost, 12);
+
+  return score;
+}
+
 type ButtonMode = "default" | "select" | "loading";
 
 export default function ProductViewer({
   products,
   categories,
+  searchQuery,
+  onSearchQueryChange,
   handleShowModal,
 }: {
   products: ProductsProp;
   categories: CategoryNode[];
+  searchQuery?: string;
+  onSearchQueryChange?: (nextValue: string) => void;
   featuredIds?: number[];
   handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void;
 }) {
@@ -295,8 +422,25 @@ export default function ProductViewer({
       list = attempt;
     }
 
+    const normalizedQuery = normalizeSearchText(searchQuery ?? "");
+    if (normalizedQuery.length > 0) {
+      const queryTokens = tokenizeSearchText(normalizedQuery);
+
+      list = list
+        .map((product) => ({
+          product,
+          score: scoreProductRelevance(product, queryTokens, normalizedQuery),
+        }))
+        .filter((entry) => entry.score >= 40)
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.product.name.localeCompare(b.product.name);
+        })
+        .map((entry) => entry.product);
+    }
+
     return list;
-  }, [remoteProducts, activeCategoryId, brandFilter, priceFilter, ratingFilter]);
+  }, [remoteProducts, activeCategoryId, brandFilter, priceFilter, ratingFilter, searchQuery]);
 
   
   const STEP = 12; 
@@ -305,7 +449,7 @@ export default function ProductViewer({
   
   useEffect(() => {
     setVisibleCount(STEP);
-  }, [activeCategoryId, brandFilter, priceFilter, ratingFilter]);
+  }, [activeCategoryId, brandFilter, priceFilter, ratingFilter, searchQuery]);
 
   
   useEffect(() => {
@@ -435,8 +579,14 @@ export default function ProductViewer({
   return (
     <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner />
+      <ProductSearchBar
+        value={searchQuery ?? ""}
+        onChange={(next) => {
+          if (onSearchQueryChange) onSearchQueryChange(next);
+        }}
+      />
 
-      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl shadow-lg bg-white overflow-hidden">
+      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-hidden">
         <FilterBar
           categories={categories}
           products={remoteProducts}
@@ -446,7 +596,7 @@ export default function ProductViewer({
           onChangeRating={setRatingFilter}
         />
 
-        <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6">
+        <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6 bg-white/75">
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
               <h2 className="text-xl font-semibold">Products</h2>
@@ -636,7 +786,8 @@ export default function ProductViewer({
                 className="
                   px-5 py-3 rounded-xl
                   border border-black/10
-                  bg-white shadow-sm hover:shadow
+                  bg-white shadow-sm hover:shadow hover:cursor-pointer
+                  hover:bg-gray-100
                   disabled:opacity-50 transition
                 "
               >
