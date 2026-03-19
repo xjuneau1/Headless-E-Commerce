@@ -8,9 +8,9 @@ type ImageSliderProps = {
 
 export default function ImageSlider({ children }: ImageSliderProps) {
   const images = [
-    "/images/CPBG 20-34 group 1.jpg",
-    "/images/LIne Filters CP.png",
-    "/images/mattei.jpg",
+    "/images/CP_Maxigroup.jpg",
+    "/images/CPVSm40D_ CPCm50.png",
+    "/images/CPXHT_Group25_50_75_125.jpg",
   ];
 
   const [currentIndex, setCurrentIndex] = useState(0);

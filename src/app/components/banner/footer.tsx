@@ -1,9 +1,23 @@
+import Image from "next/image";
+
 export default function Footer() {
     return (
         <>
-            <div className="flex flex-col justify-center items-center w-full h-full p-6 bg-[#F5F7FA] border-t border-gray-100">
-                <p className="text-black text-center font-bold">© 2025 Atlantic Compressor. All rights reserved.</p>
-                <p className="text-black text-center font-bold text-xs">Created by Juneau Digital Designs</p>
+            <div className="flex w-full h-full flex-col items-center justify-center border-t border-gray-100 bg-[#F5F7FA] px-6 py-8 text-center">
+                <Image
+                    src="/images/AC_logo_nobg.png"
+                    alt="Atlantic Compressor logo"
+                    width={250}
+                    height={80}
+                />
+                <p className="mb-4 text-base font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
+                    Powered by <Image src="/images/bigcommerce-ar21.svg" alt="BigCommerce logo" width={150} height={50} className="inline-block" />
+                </p>
+                <p className="font-bold text-black">© 2025 Atlantic Compressor. All rights reserved.</p>
+
+                <p className="mt-4 text-[11px] tracking-[0.08em] text-gray-500 opacity-80">
+                    created by Juneau Digital Designs
+                </p>
             </div>
         </>
     )

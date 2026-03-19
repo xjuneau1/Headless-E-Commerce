@@ -1,5 +1,6 @@
 "use client";
 
+
 export default function TopBanner() {
   return (
     <div className="relative w-full border-b border-black/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] text-gray-700">

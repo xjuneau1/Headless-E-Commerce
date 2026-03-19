@@ -1,3 +1,4 @@
+import Image from "next/image";
 import ImageSlider from "./carousel/imageslider";
 import Link from "next/link";
 export default function Welcome() {
@@ -7,12 +8,19 @@ export default function Welcome() {
       <div className="mx-auto flex w-full max-w-6xl items-center px-4 py-16 sm:px-6 md:px-8">
         <div className="relative max-w-3xl text-white">
           <div className="relative z-10">
-            <h1 className="mt-6 text-5xl font-extrabold uppercase tracking-[0.08em] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)] sm:text-6xl md:text-7xl lg:text-8xl">
+            <Image
+              src="/images/AC_logo_nobg_invert.png"
+              alt="Atlantic Compressor logo"
+              width={500}
+              height={60}
+              className="mb-6"
+            />
+            {/* <h1 className="mt-6 text-5xl font-extrabold uppercase tracking-[0.08em] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)] sm:text-6xl md:text-7xl lg:text-8xl">
               Atlantic
               <span className="block text-[#D7E5F5] [text-shadow:0_0_30px_rgba(74,109,150,0.45)]">
                 Compressor
               </span>
-            </h1>
+            </h1> */}
 
             <div className="mt-5 h-1 w-28 rounded-full bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
 

@@ -3,10 +3,6 @@ export default function About() {
     <section className="w-full bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-6 pb-4 pt-12 md:px-10">
       <div className="mx-auto max-w-7xl text-center">
 
-        <p className="text-xs uppercase tracking-[0.25em] text-gray-500 mb-4">
-          Atlantic Compressor
-        </p>
-
         <h2 className="text-4xl font-extrabold leading-tight text-gray-900 md:text-5xl">
           Powering businesses with
           <span className="block text-[#1E3A5F]">

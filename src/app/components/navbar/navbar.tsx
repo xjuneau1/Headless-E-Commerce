@@ -3,7 +3,7 @@
 import Dropdown from "./dropdown";
 import Link from "next/link";
 import CartDropdown from "./cartdropdown";
-
+import Image from "next/image";
 function NavLink({
   href,
   children,
@@ -32,20 +32,31 @@ export default function Navbar() {
 
   return (
     <header className="w-full border-b border-black/10 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto max-w-6xl px-4">
-        <div className="flex items-center py-3">
-          <div className="hidden md:flex items-center gap-3">
-            <NavLink href="/">Home</NavLink>
-            <NavLink href="/products">Products</NavLink>
-          </div>
+      <div className="flex items-center px-4 py-3">
+        <div className="flex shrink-0 items-center">
+          <Image
+            src="/images/AC_logo_small.jpg"
+            alt="Atlantic Compressor logo"
+            width={50}
+            height={50}
+          />
+        </div>
 
-          <div className="ml-auto hidden items-center md:flex">
-            <CartDropdown />
-          </div>
+        <div className="ml-4 flex w-full items-center">
+          <div className="mx-auto flex w-full max-w-6xl items-center">
+            <div className="hidden items-center gap-3 md:flex">
+              <NavLink href="/">Home</NavLink>
+              <NavLink href="/products">Products</NavLink>
+            </div>
 
-          <div className="flex w-full justify-between md:hidden">
-            <Dropdown />
-            <CartDropdown />
+            <div className="ml-auto hidden items-center md:flex">
+              <CartDropdown />
+            </div>
+
+            <div className="ml-auto flex items-center gap-3 md:hidden">
+              <Dropdown />
+              <CartDropdown />
+            </div>
           </div>
         </div>
       </div>
