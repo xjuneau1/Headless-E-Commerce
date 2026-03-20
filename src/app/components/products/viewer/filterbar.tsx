@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { FaTimes } from "react-icons/fa";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 
@@ -99,6 +100,8 @@ export default function FilterBar({
   onChangeBrands,
   onChangePrice,
   onChangeRating,
+  mobileOpen = false,
+  onCloseMobile,
 }: {
   categories: CategoryNode[];
   products?: StorefrontProduct[];
@@ -106,6 +109,8 @@ export default function FilterBar({
   onChangeBrands: (brands: string[]) => void;
   onChangePrice: (range: { min: number | null; max: number | null }) => void;
   onChangeRating: (minStars: number | null) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }) {
   const safeProducts = useMemo(
     () => (Array.isArray(products) ? products : []),
@@ -205,6 +210,24 @@ export default function FilterBar({
     });
   }, [minInput, maxInput, onChangePrice]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseMobile?.();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen, onCloseMobile]);
+
 
 
   const toggleBrand = (name: string) => {
@@ -244,34 +267,28 @@ export default function FilterBar({
   const isBrandApplied = selectedBrands.length > 0;
   const isPriceApplied = minInput.trim() !== "" || maxInput.trim() !== "";
 
-  return (
-    <div
-      className="
-        relative w-full md:w-1/6 md:self-start md:sticky md:top-52
-        md:max-h-[calc(100vh-14rem)] md:overflow-y-auto
-        border-b border-black/10 bg-white/75 p-4 md:border-b-0 md:border-r md:border-r-black/10
-        flex flex-col gap-6
-      "
-    >
-      <div className="flex items-center justify-between px-2">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#1E3A5F]">Filters</h3>
-        <button
-          type="button"
-          onClick={clearAll}
-          className="rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
-        >
-          Clear All
-        </button>
-      </div>
+  const filterSections = (
+    <>
+      {!mobileOpen && (
+        <div className="flex items-center justify-between px-2 pt-4">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#1E3A5F]">Filters</h3>
+          <button
+            type="button"
+            onClick={clearAll}
+            className="rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3">
         <SectionTitle title="Categories" showRemove={isCategoryApplied} onRemove={clearCategory} />
 
         <div className="flex flex-col gap-2">
-
           {categories.map((category) => {
             const isActive = activeCategory === category.entityId;
-            const name = category.name
+            const name = category.name;
             return (
               <div key={category.entityId}>
                 {name !== "Shop All" && <button
@@ -304,14 +321,13 @@ export default function FilterBar({
         </div>
       </div>
 
-
       <div className="flex flex-col gap-3">
         <SectionTitle title="Brand" showRemove={isBrandApplied} onRemove={clearBrands} />
 
         {brands.length === 0 ? (
           <div className="px-2 text-sm text-gray-500">No brands available.</div>
         ) : (
-          <div className="flex flex-col gap-2 px-2 max-h-[220px] overflow-auto pr-1">
+          <div className="flex flex-col gap-2 px-2 md:max-h-[220px] md:overflow-auto md:pr-1">
             {brands.map((b) => {
               const checked = selectedBrands.includes(b);
               return (
@@ -380,6 +396,65 @@ export default function FilterBar({
           </div>
         )}
       </div>
-    </div>
+    </>
+  );
+
+  return (
+    <>
+      <div
+        className="
+          relative hidden w-full md:flex md:w-1/6 md:self-start md:sticky md:top-44
+          md:max-h-[calc(100vh-11rem)] md:overflow-y-auto
+          border-b border-black/10 bg-white/75 p-4 md:border-b-0 md:border-r md:border-r-black/10
+          flex-col gap-6
+        "
+      >
+        {filterSections}
+      </div>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-[130] bg-[#EEF2F6] md:hidden">
+          <div className="flex h-full w-full flex-col bg-[#EEF2F6]">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white/95 px-5 py-4 backdrop-blur-sm">
+              <h3 className="text-lg font-bold text-[#1E3A5F]">Filters</h3>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="rounded-full border border-[#1E3A5F]/20 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                >
+                  Clear All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCloseMobile?.()}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  aria-label="Close filters"
+                >
+                  <FaTimes className="text-base" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-5">
+              <div className="flex flex-col gap-6">
+                {filterSections}
+              </div>
+            </div>
+
+            <div className="border-t border-black/10 bg-white/95 px-4 py-4 backdrop-blur-sm">
+              <button
+                type="button"
+                onClick={() => onCloseMobile?.()}
+                className="w-full rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -244,9 +244,13 @@ export default function ProductViewer({
   const [remotePageInfo, setRemotePageInfo] = useState<{ hasNextPage: boolean; endCursor: string | null } | null>(null);
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteLoadingMore, setRemoteLoadingMore] = useState(false);
+  const [filterSourceProducts, setFilterSourceProducts] = useState<StorefrontProduct[]>(productsArray);
 
   
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [isMobileSearchSticky, setIsMobileSearchSticky] = useState(false);
+  const mobileSearchWrapperRef = useRef<HTMLDivElement>(null);
 
   
   const touchStartX = useRef(0);
@@ -319,12 +323,96 @@ export default function ProductViewer({
     setRemoteProducts(productsArray);
   }, [productsArray]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchAllFilterProducts = async () => {
+      try {
+        const all: StorefrontProduct[] = [];
+        const seen = new Set<number>();
+        let after: string | null = null;
+
+        // Use a conservative page size that the API reliably accepts.
+        for (let page = 0; page < 60; page += 1) {
+          const sp = new URLSearchParams();
+          sp.set("limit", "50");
+          if (after) sp.set("after", after);
+
+          const res = await fetch(`/api/products?${sp.toString()}`, { cache: "no-store" });
+          if (!res.ok) {
+            console.error("Filter-source fetch page failed:", res.status, res.statusText);
+            break;
+          }
+
+          const data = await res.json();
+          const pageProducts = (data?.products ?? []) as StorefrontProduct[];
+
+          for (const p of pageProducts) {
+            if (!seen.has(p.entityId)) {
+              seen.add(p.entityId);
+              all.push(p);
+            }
+          }
+
+          const nextInfo = data?.pageInfo ?? null;
+          if (!nextInfo?.hasNextPage || !nextInfo?.endCursor) break;
+          after = String(nextInfo.endCursor);
+        }
+
+        if (!cancelled) {
+          if (all.length > 0) {
+            const merged = new Map<number, StorefrontProduct>();
+            for (const p of productsArray) merged.set(p.entityId, p);
+            for (const p of all) merged.set(p.entityId, p);
+            setFilterSourceProducts(Array.from(merged.values()));
+          } else {
+            setFilterSourceProducts(productsArray);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch complete filter source products:", err);
+      }
+    };
+
+    setFilterSourceProducts(productsArray);
+    fetchAllFilterProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productsArray]);
+
+  useEffect(() => {
+    const updateStickyState = () => {
+      if (window.innerWidth >= 768) {
+        setIsMobileSearchSticky(false);
+        return;
+      }
+
+      const wrapper = mobileSearchWrapperRef.current;
+      if (!wrapper) return;
+
+      const computedTop = Number.parseFloat(window.getComputedStyle(wrapper).top || "0");
+      const stickyTopPx = Number.isFinite(computedTop) ? computedTop : 0;
+      setIsMobileSearchSticky(wrapper.getBoundingClientRect().top <= stickyTopPx + 1);
+    };
+
+    updateStickyState();
+    window.addEventListener("scroll", updateStickyState, { passive: true });
+    window.addEventListener("resize", updateStickyState);
+
+    return () => {
+      window.removeEventListener("scroll", updateStickyState);
+      window.removeEventListener("resize", updateStickyState);
+    };
+  }, []);
+
   const buildBaseParams = () => {
     const sp = new URLSearchParams();
     sp.set("limit", String(LIMIT));
 
-    
-    if (activeCategoryId != null) sp.set("category", String(activeCategoryId));
+    // Category is filtered client-side. Avoid sending category to the API,
+    // since some storefront configs reject this filter and return 500s.
     if (priceFilter.min != null) sp.set("min_price", String(priceFilter.min));
     if (priceFilter.max != null) sp.set("max_price", String(priceFilter.max));
 
@@ -336,7 +424,10 @@ export default function ProductViewer({
     try {
       const sp = buildBaseParams();
       const res = await fetch(`/api/products?${sp.toString()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to fetch products");
+      if (!res.ok) {
+        console.error("Failed to fetch products:", res.status, res.statusText);
+        return;
+      }
       const data = await res.json();
 
       setRemoteProducts((data.products ?? []) as StorefrontProduct[]);
@@ -355,7 +446,10 @@ export default function ProductViewer({
       sp.set("after", remotePageInfo.endCursor);
 
       const res = await fetch(`/api/products?${sp.toString()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to fetch next page");
+      if (!res.ok) {
+        console.error("Failed to fetch next page:", res.status, res.statusText);
+        return;
+      }
       const data = await res.json();
 
       const nextProducts = (data.products ?? []) as StorefrontProduct[];
@@ -373,7 +467,7 @@ export default function ProductViewer({
     } finally {
       setRemoteLoadingMore(false);
     }
-  }, [activeCategoryId, priceFilter.min, priceFilter.max, remotePageInfo]);
+  }, [priceFilter.min, priceFilter.max, remotePageInfo]);
 
   
   useEffect(() => {
@@ -381,9 +475,18 @@ export default function ProductViewer({
     
   }, [activeCategoryId, priceFilter.min, priceFilter.max]);
 
+  const normalizedSearchQuery = normalizeSearchText(searchQuery ?? "");
+  const useFullFilterSource =
+    activeCategoryId != null ||
+    brandFilter.length > 0 ||
+    ratingFilter != null ||
+    normalizedSearchQuery.length > 0;
+
   
   const filteredProducts = useMemo(() => {
-    let list = remoteProducts;
+    let list = useFullFilterSource && filterSourceProducts.length > 0
+      ? filterSourceProducts
+      : remoteProducts;
 
     if (activeCategoryId != null) {
       list = list.filter((p) => {
@@ -423,7 +526,7 @@ export default function ProductViewer({
       list = attempt;
     }
 
-    const normalizedQuery = normalizeSearchText(searchQuery ?? "");
+    const normalizedQuery = normalizedSearchQuery;
     if (normalizedQuery.length > 0) {
       const queryTokens = tokenizeSearchText(normalizedQuery);
 
@@ -441,7 +544,16 @@ export default function ProductViewer({
     }
 
     return list;
-  }, [remoteProducts, activeCategoryId, brandFilter, priceFilter, ratingFilter, searchQuery]);
+  }, [
+    remoteProducts,
+    filterSourceProducts,
+    useFullFilterSource,
+    activeCategoryId,
+    brandFilter,
+    priceFilter,
+    ratingFilter,
+    normalizedSearchQuery,
+  ]);
 
   
   const STEP = 12; 
@@ -473,7 +585,7 @@ export default function ProductViewer({
     }
 
     
-    if (remotePageInfo?.hasNextPage && !remoteLoadingMore) {
+    if (!useFullFilterSource && remotePageInfo?.hasNextPage && !remoteLoadingMore) {
       await fetchNextPageRemote();
       
       setVisibleCount((c) => c + STEP);
@@ -575,11 +687,12 @@ export default function ProductViewer({
 
   const canLoadMore =
     filteredProducts.length > 0 &&
-    (visibleCount < filteredProducts.length || !!remotePageInfo?.hasNextPage);
+    (visibleCount < filteredProducts.length || (!useFullFilterSource && !!remotePageInfo?.hasNextPage));
 
   return (
     <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner />
+
       <div
         id="product-search-top"
         className="sticky top-28 z-40 hidden w-full border-b border-[#1E3A5F]/10 bg-white/95 md:block"
@@ -593,20 +706,12 @@ export default function ProductViewer({
         />
       </div>
 
-      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-hidden md:overflow-visible">
-        <FilterBar
-          categories={categories}
-          products={remoteProducts}
-          showByCategory={showByCategory}
-          onChangeBrands={setBrandFilter}
-          onChangePrice={setPriceFilter}
-          onChangeRating={setRatingFilter}
-        />
-
-        <div
-          id="product-search-top-mobile"
-          className="sticky top-28 z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden"
-        >
+      <div
+        ref={mobileSearchWrapperRef}
+        id="product-search-top-mobile"
+        className="sticky top-[calc(env(safe-area-inset-top)+9.5rem)] z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden"
+      >
+        <div className="relative z-10">
           <ProductSearchBar
             inputId="product-search-mobile"
             value={searchQuery ?? ""}
@@ -615,6 +720,37 @@ export default function ProductViewer({
             }}
           />
         </div>
+
+        <div
+          className={`relative z-[1] -mt-px pb-0 transition-all duration-200 ease-out ${
+            !isMobileFilterOpen && isMobileSearchSticky
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none -translate-y-2 opacity-0"
+          }`}
+          aria-hidden={isMobileFilterOpen || !isMobileSearchSticky}
+        >
+          <button
+            type="button"
+            onClick={() => setIsMobileFilterOpen(true)}
+            className="flex w-full justify-center border-t border-[#1E3A5F]/20 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA]"
+            aria-label="Open filters"
+          >
+            Filters
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-visible">
+        <FilterBar
+          categories={categories}
+          products={filterSourceProducts}
+          showByCategory={showByCategory}
+          onChangeBrands={setBrandFilter}
+          onChangePrice={setPriceFilter}
+          onChangeRating={setRatingFilter}
+          mobileOpen={isMobileFilterOpen}
+          onCloseMobile={() => setIsMobileFilterOpen(false)}
+        />
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6 bg-white/75">
           <div className="flex items-center justify-between gap-4">

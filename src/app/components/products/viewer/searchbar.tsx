@@ -12,13 +12,10 @@ export default function ProductSearchBar({
   inputId?: string;
 }) {
   return (
-    <div className="w-full px-4 py-4 backdrop-blur-sm sm:px-6 lg:px-8 bg-white/95">
-      <div className="mx-auto w-full max-w-7xl">
-        <label htmlFor={inputId} className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]/70">
-          Search Products
-        </label>
+    <div className="h-full w-full bg-white/95 px-4 py-4 backdrop-blur-sm sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-full w-full max-w-7xl items-center">
 
-        <div className="flex items-center gap-2 rounded-2xl border border-[#1E3A5F]/18 bg-[#F7FAFC] px-4 py-3 shadow-sm">
+        <div className="flex min-h-[50px] w-full items-center gap-2 rounded-2xl border border-[#1E3A5F]/18 bg-[#F7FAFC] px-4 py-3 shadow-sm">
           <FaSearch className="text-[#1E3A5F]/60" aria-hidden="true" />
           <input
             id={inputId}
