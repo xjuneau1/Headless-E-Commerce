@@ -580,7 +580,10 @@ export default function ProductViewer({
   return (
     <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner />
-      <div className="sticky top-28 z-40 hidden w-full border-b border-[#1E3A5F]/10 bg-white/95 md:block">
+      <div
+        id="product-search-top"
+        className="sticky top-28 z-40 hidden w-full border-b border-[#1E3A5F]/10 bg-white/95 md:block"
+      >
         <ProductSearchBar
           inputId="product-search-desktop"
           value={searchQuery ?? ""}
@@ -600,7 +603,10 @@ export default function ProductViewer({
           onChangeRating={setRatingFilter}
         />
 
-        <div className="sticky top-28 z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden">
+        <div
+          id="product-search-top-mobile"
+          className="sticky top-28 z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden"
+        >
           <ProductSearchBar
             inputId="product-search-mobile"
             value={searchQuery ?? ""}

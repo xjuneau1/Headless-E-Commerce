@@ -46,7 +46,7 @@ export default function Navbar() {
               <CartDropdown />
             </div>
 
-            <div className="ml-auto flex items-center gap-3 md:hidden">
+            <div className="flex w-full items-center justify-between md:hidden">
               <Dropdown />
               <CartDropdown />
             </div>

@@ -83,7 +83,7 @@ export default function Dropdown() {
   }, []);
 
   return (
-    <div className="relative flex items-center justify-end" ref={dropdownRef}>
+    <div className="relative flex items-center justify-start" ref={dropdownRef}>
       <button
         type="button"
         aria-label="Open navigation menu"

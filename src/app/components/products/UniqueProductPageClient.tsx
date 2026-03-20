@@ -92,10 +92,19 @@ function buildDescriptionSections(text: string): DescriptionSection[] {
       continue;
     }
 
-    if (SPEC_HEADINGS.has(maybeHeading) || isLikelySpecHeading(maybeHeading)) {
+    if (
+      SPEC_HEADINGS.has(maybeHeading) ||
+      (isLikelySpecHeading(maybeHeading) && rest.length === 0)
+    ) {
       current = { heading: maybeHeading, items: [] };
       if (rest) current.items.push(rest);
       sections.push(current);
+      continue;
+    }
+
+    if (maybeHeading && rest) {
+      const activeSection = ensureCurrent();
+      activeSection.items.push(`${maybeHeading}: ${rest}`);
       continue;
     }
 
@@ -118,6 +127,18 @@ function getNonShopAllCategoryIds(edges: any[] | undefined): number[] {
     .filter((id: number) => Number.isFinite(id));
 }
 
+function getNonShopAllCategoryNames(edges: any[] | undefined): string[] {
+  return Array.from(
+    new Set(
+      (edges ?? [])
+        .map((e) => e?.node)
+        .filter(Boolean)
+        .map((node: any) => String(node?.name ?? "").trim())
+        .filter((name: string) => name.length > 0 && name.toLowerCase() !== "shop all")
+    )
+  );
+}
+
 function getImageUrls(p: Product): Img[] {
   const edges = p.images?.edges ?? [];
   const urls = edges
@@ -131,11 +152,6 @@ function getImageUrls(p: Product): Img[] {
 
   if (urls.length === 0 && p.defaultImage?.url) {
     return [{ url: p.defaultImage.url, alt: p.defaultImage.altText ?? undefined }];
-  }
-
-  
-  if (p.defaultImage?.url && !urls.some((x) => x.url === p.defaultImage!.url)) {
-    return [{ url: p.defaultImage.url, alt: p.defaultImage.altText ?? undefined }, ...urls];
   }
 
   return urls;
@@ -152,6 +168,35 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     () => (descriptionText ? buildDescriptionSections(descriptionText) : []),
     [descriptionText]
   );
+
+  const categoryNames = useMemo(() => {
+    const edges = (product.categories?.edges ?? []) as any[];
+    const names = edges
+      .map((edge) => edge?.node)
+      .map((node) => String(node?.name ?? "").trim())
+      .filter((name) => name.length > 0 && name.toLowerCase() !== "shop all");
+
+    return Array.from(new Set(names)).slice(0, 3);
+  }, [product.categories?.edges]);
+
+  const primaryCategoryName = useMemo(() => {
+    return categoryNames[0] ?? "Industrial Equipment";
+  }, [categoryNames]);
+
+  const availabilityLabel = useMemo(() => {
+    if ((product as any)?.availabilityV2?.description) {
+      return (product as any).availabilityV2.description as string;
+    }
+
+    if ((product as any)?.isInStock === true) return "In stock";
+    if ((product as any)?.isInStock === false) return "Availability on request";
+
+    return "Quote-ready";
+  }, [product]);
+
+  const availabilityTone = (product as any)?.isInStock === false
+    ? "border-amber-300/70 bg-amber-50 text-amber-900"
+    : "border-emerald-300/70 bg-emerald-50 text-emerald-900";
 
   const images = useMemo(() => getImageUrls(product), [product]);
 
@@ -243,30 +288,55 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   return (
     <div className="min-h-screen bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2]">
-      <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8 py-10">
-        <div className="pb-6">
-          <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight text-gray-900">
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-10 md:px-8">
+        <div className="px-1 pb-2 pt-1 md:px-2 md:pb-3">
+          <div className="flex flex-wrap items-center gap-2 pb-3">
+            {categoryNames.length > 0 ? (
+              categoryNames.map((categoryName) => (
+                <span
+                  key={categoryName}
+                  className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]"
+                >
+                  {categoryName}
+                </span>
+              ))
+            ) : (
+              <span className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                {primaryCategoryName}
+              </span>
+            )}
+            <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${availabilityTone}`}>
+              {availabilityLabel}
+            </span>
+          </div>
+
+          <h1 className="max-w-4xl text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-gray-900 md:text-4xl">
             {product.name}
           </h1>
+          <p className="mt-3 max-w-2xl text-sm font-medium leading-relaxed text-gray-500 md:text-[15px]">
+            Built for demanding compressed air workflows, with configuration and pricing details ready directly in this view.
+          </p>
+
           <div className="mt-4 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
         </div>
 
-        <div className="pb-10">
+        <div className="pt-4 pb-10 md:pt-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
             <div className="lg:sticky lg:top-28 lg:self-start">
               <GalleryPanelFlat
-                images={images.slice(2, 10)}
+                images={images.slice(0, 10)}
                 productName={product.name}
                 fallbackAlt={fallbackAlt}
               />
             </div>
 
             <div className="flex flex-col gap-5">
-              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
+              <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-6 shadow-sm">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <div className="text-sm uppercase tracking-widest text-gray-500">Price</div>
-                    <div className="mt-1 text-2xl font-bold text-gray-900">{displayPrice ?? "Price unavailable"}</div>
+                    <div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">Price</div>
+                    <div className="mt-1 text-3xl font-bold text-gray-900">{displayPrice ?? "Price unavailable"}</div>
                   </div>
 
                   <div className="flex flex-col items-end">
@@ -294,8 +364,9 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 </div>
               </div>
               {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
-                <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
-                  <h3 className="text-sm uppercase tracking-widest text-gray-500">
+                <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-6 shadow-sm">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
+                  <h3 className="pt-1 text-sm font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
                     {purchase.hasVariantSelection ? "Configure" : "Options"}
                   </h3>
 
@@ -401,11 +472,16 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
               </div>
 
-              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
-                <h3 className="text-sm uppercase tracking-widest text-gray-500">Description</h3>
+              <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-7 pb-16 shadow-sm">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
+                <div className="mb-4 flex items-center justify-between gap-3 pt-1">
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                    Product Description
+                  </h3>
+                </div>
 
                 {descriptionSections.length > 0 ? (
-                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="mt-2 grid grid-cols-1 gap-3 pb-4 md:grid-cols-2">
                     {descriptionSections.map((section, sectionIdx) => {
                       const isOverview = section.heading.toLowerCase() === "overview";
                       const hasSingleItem = section.items.length === 1;
@@ -413,18 +489,18 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       return (
                         <div
                           key={`${section.heading}-${sectionIdx}`}
-                          className={`rounded-xl border border-[#1E3A5F]/12 bg-white/70 p-3 ${isOverview ? "md:col-span-2" : ""}`}
+                          className={`rounded-2xl border border-[#1E3A5F]/12 bg-[#F8FBFE] p-4 ${isOverview ? "md:col-span-2" : ""}`}
                         >
-                          <h4 className="text-sm font-semibold text-[#1E3A5F] tracking-wide uppercase">
+                          <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">
                             {section.heading}
                           </h4>
 
                           {hasSingleItem ? (
-                            <p className="mt-1 text-sm text-gray-700 leading-relaxed">
+                            <p className={`mt-2 leading-relaxed text-gray-700 ${isOverview ? "text-[15px]" : "text-sm"}`}>
                               {section.items[0]}
                             </p>
                           ) : section.items.length > 1 ? (
-                            <ul className="mt-1 list-disc pl-5 space-y-0.5 text-sm text-gray-700 leading-relaxed">
+                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-gray-700 marker:text-[#1E3A5F]/60">
                               {section.items.map((item, itemIdx) => (
                                 <li key={`${section.heading}-${itemIdx}`}>{item}</li>
                               ))}
@@ -452,33 +528,78 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
             productName={product.name}
           /> */}
         </div>
-        <div>
+        <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen px-4 md:px-8 lg:px-12">
         {filteredRelatedProducts.length > 0 && (
-          <div className="my-16 md:mt-32">
-            <h2 className="mb-4 text-xl font-bold text-gray-900">Related Products</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredRelatedProducts.map((rp) => {
+          <div className="my-16 overflow-hidden border-y border-[#1E3A5F]/12 bg-white p-6 shadow-sm md:mt-24 md:rounded-[2rem] md:border md:mx-auto md:max-w-[1400px]">
+            <div className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between">
+              <div>
+                <h2 className="text-3xl font-bold tracking-[-0.02em] text-gray-900">Related Products</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-500">
+                  Explore products similar to {product.name} that might also fit your needs.
+                </p>
+              </div>
+
+              <div className="text-xs font-medium text-gray-400">
+                {Math.min(filteredRelatedProducts.length, 8)} suggestions
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredRelatedProducts.slice(0, 8).map((rp) => {
                 const rpImages = getImageUrls(rp);
                 const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
+                const relatedCategory = getNonShopAllCategoryNames(rp.categories?.edges as any[] | undefined)[0] ?? "Related product";
+                const startingAtText = (() => {
+                  const sale = rp.prices?.salePrice?.value;
+                  const base = rp.prices?.price?.value;
+                  const value = sale ?? base ?? null;
+                  return typeof value === "number"
+                    ? `Starting at $${value.toFixed(2)}`
+                    : "Starting at Price unavailable";
+                })();
                 return (
                   <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block w-full">
-                    <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-4 transition hover:border-[#1E3A5F]/30">
-                      <div className="relative w-full h-40 rounded-2xl overflow-hidden">
+                    <div className="group relative block w-full overflow-hidden rounded-[1.75rem] border border-[#D9DEE4] bg-white p-5 text-left transition-all duration-200 ease-out hover:-translate-y-[4px] hover:border-[#1E3A5F]/20 hover:shadow-xl">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="rounded-full border border-[#1E3A5F]/12 bg-[#1E3A5F]/6 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                          {relatedCategory}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 min-h-[56px]">
+                        <div className="text-lg font-semibold leading-snug text-gray-900 line-clamp-2">{rp.name}</div>
+                      </div>
+
+                      <div className="mt-4 flex w-full justify-center bg-white p-3">
+                        <div className="relative h-[220px] w-[220px] overflow-hidden">
                         {rpImages[0]?.url ? (
                           <Image
                             src={rpImages[0].url}
                             alt={rpImages[0].alt ?? rpFallbackAlt}
-                            fill
-                            className="object-contain p-4"
-                            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+                            width={220}
+                            height={220}
+                            className="object-contain p-3"
+                            sizes="220px"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
                             No image
                           </div>
                         )}
+                        </div>
                       </div>
-                      <div className="mt-2 text-sm font-semibold text-gray-900">{rp.name}</div>
+
+                      <div className="mt-5 flex items-end justify-between gap-4">
+                        <div>
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Starting at</div>
+                          <div className="mt-1 text-base font-semibold text-[#1E3A5F]">
+                            {startingAtText.replace(/^Starting at\s*/i, "")}
+                          </div>
+                        </div>
+
+                        <span className="inline-flex items-center text-sm font-semibold text-[#1E3A5F] transition group-hover:translate-x-1 group-hover:text-[#162E4B]">
+                          View details
+                        </span>
+                      </div>
                     </div>
                   </Link>
                 );
@@ -638,63 +759,58 @@ function GalleryPanelFlat({
       </div>
 
       <div className="h-[36px] flex items-center justify-center">
-        {total > 1 ? (
-          <div className="flex items-center">
-            <button
-              onClick={prev}
-              className="mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-              type="button"
-              title="Previous image"
-            >
-              <span className="text-lg mx-2">‹</span>
-            </button>
+        <div className="flex items-center">
+          <button
+            onClick={prev}
+            disabled={total <= 1}
+            className={`mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+            type="button"
+            title="Previous image"
+          >
+            <span className="text-lg mx-2">‹</span>
+          </button>
 
-            <span className="text-xs text-gray-500 w-[64px] text-center">
-              {idx + 1}/{total}
-            </span>
+          <span className="text-xs text-gray-500 w-[64px] text-center">
+            {Math.min(idx + 1, Math.max(total, 1))}/{Math.max(total, 1)}
+          </span>
 
-            <button
-              onClick={next}
-              className="mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-              type="button"
-              title="Next image"
-            >
-              <span className="text-lg mx-2">›</span>
-            </button>
-          </div>
-        ) : (
-          <div className="opacity-0 select-none">x</div>
-        )}
+          <button
+            onClick={next}
+            disabled={total <= 1}
+            className={`mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+            type="button"
+            title="Next image"
+          >
+            <span className="text-lg mx-2">›</span>
+          </button>
+        </div>
       </div>
 
       <div className="h-[52px] flex items-center justify-center">
-        {total > 1 ? (
-          <div className="w-full overflow-x-auto">
-            <div className="flex gap-2 justify-center px-1 pb-1">
-              {images.map((img, i) => (
-                <button
-                  key={`${img.url}-${i}`}
-                  type="button"
-                  onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-md border transition hover:cursor-pointer ${i === idx ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8" : "border-[#1E3A5F]/15 bg-white"}`}
-                  title={`Image ${i + 1}`}
-                >
-                  <div className="relative h-[44px] w-[44px] overflow-hidden rounded-md">
-                    <Image
-                      src={img.url}
-                      alt={img.alt ?? fallbackAlt}
-                      fill
-                      className="object-contain p-1"
-                      sizes="52px"
-                    />
-                  </div>
-                </button>
-              ))}
-            </div>
+        <div className="w-full overflow-x-auto">
+          <div className="flex gap-2 justify-center px-1 pb-1">
+            {images.map((img, i) => (
+              <button
+                key={`${img.url}-${i}`}
+                type="button"
+                onClick={() => setIdx(i)}
+                disabled={total <= 1}
+                className={`shrink-0 rounded-md border transition ${i === idx ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8" : "border-[#1E3A5F]/15 bg-white"} ${total > 1 ? "hover:cursor-pointer" : "cursor-default"}`}
+                title={`Image ${i + 1}`}
+              >
+                <div className="relative h-[44px] w-[44px] overflow-hidden rounded-md">
+                  <Image
+                    src={img.url}
+                    alt={img.alt ?? fallbackAlt}
+                    fill
+                    className="object-contain p-1"
+                    sizes="52px"
+                  />
+                </div>
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="opacity-0 select-none">thumbs</div>
-        )}
+        </div>
       </div>
 
       

@@ -6,7 +6,11 @@ export default function FeaturedBanner({ count }: { count: number }) {
   const handleScrollToProducts = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
 
-    const el = document.getElementById("products");
+    const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+    const targetId = isDesktop ? "product-search-top" : "product-search-top-mobile";
+    const fallbackId = isDesktop ? "product-search-top-mobile" : "product-search-top";
+
+    const el = document.getElementById(targetId) ?? document.getElementById(fallbackId);
     if (!el) return;
 
     el.scrollIntoView({
@@ -15,18 +19,13 @@ export default function FeaturedBanner({ count }: { count: number }) {
     });
 
     
-    history.pushState(null, "", "#products");
+    history.pushState(null, "", `#${targetId}`);
   };
 
   return (
-    <div className="mb-8 w-full border-b border-t border-black/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 py-16 md:px-8">
-      <div className="flex flex-col items-start justify-between gap-6 p-6 md:flex-row md:items-center md:p-8">
+    <div className="mb-8 w-full border-b border-t border-black/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 py-12 md:px-8">
+      <div className="flex flex-col items-start justify-between gap-6 p-6 md:flex-row md:items-center">
         <div className="max-w-2xl">
-          <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-gray-500">
-            <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
-            Featured Compressors
-          </p>
-
           <h2 className="mt-3 text-3xl font-bold leading-tight text-gray-900 md:text-4xl">
             Compressors that stand out
             <span className="block text-[#1E3A5F]">
@@ -45,7 +44,7 @@ export default function FeaturedBanner({ count }: { count: number }) {
         <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center">
           <div className="flex items-center">
             <motion.a
-              href="#products"
+              href="#product-search-top"
               onClick={handleScrollToProducts}
               whileTap={{ scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 28 }}
