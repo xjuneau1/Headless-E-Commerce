@@ -31,6 +31,18 @@ function getNonShopAllCategoryIds(edges: any[] | undefined): number[] {
     .filter((id: number) => Number.isFinite(id));
 }
 
+function getNonShopAllCategoryNames(edges: any[] | undefined): string[] {
+  return Array.from(
+    new Set(
+      (edges ?? [])
+        .map((e) => e?.node)
+        .filter(Boolean)
+        .map((node: any) => String(node?.name ?? "").trim())
+        .filter((name: string) => name.length > 0 && name.toLowerCase() !== "shop all")
+    )
+  );
+}
+
 const SPEC_HEADINGS = new Set([
   "General Specifications",
   "Operating Pressure",
@@ -78,10 +90,19 @@ function buildDescriptionSections(text: string): DescriptionSection[] {
       continue;
     }
 
-    if (SPEC_HEADINGS.has(maybeHeading) || isLikelySpecHeading(maybeHeading)) {
+    if (
+      SPEC_HEADINGS.has(maybeHeading) ||
+      (isLikelySpecHeading(maybeHeading) && rest.length === 0)
+    ) {
       current = { heading: maybeHeading, items: [] };
       if (rest) current.items.push(rest);
       sections.push(current);
+      continue;
+    }
+
+    if (maybeHeading && rest) {
+      const activeSection = ensureCurrent();
+      activeSection.items.push(`${maybeHeading}: ${rest}`);
       continue;
     }
 
@@ -384,6 +405,35 @@ export default function ProductModal({
     [descriptionText]
   );
 
+  const categoryNames = useMemo(() => {
+    const edges = (productDetail?.categories?.edges ?? currentProduct.categories?.edges ?? []) as any[];
+    const names = edges
+      .map((edge) => edge?.node)
+      .map((node) => String(node?.name ?? "").trim())
+      .filter((name) => name.length > 0 && name.toLowerCase() !== "shop all");
+
+    return Array.from(new Set(names)).slice(0, 3);
+  }, [currentProduct.categories?.edges, productDetail?.categories?.edges]);
+
+  const primaryCategoryName = useMemo(() => {
+    return categoryNames[0] ?? "Industrial Equipment";
+  }, [categoryNames]);
+
+  const availabilityLabel = useMemo(() => {
+    if (currentProduct.availabilityV2?.description) {
+      return currentProduct.availabilityV2.description;
+    }
+
+    if (currentProduct.isInStock === true) return "In stock";
+    if (currentProduct.isInStock === false) return "Availability on request";
+
+    return "Quote-ready";
+  }, [currentProduct.availabilityV2?.description, currentProduct.isInStock]);
+
+  const availabilityTone = currentProduct.isInStock === false
+    ? "border-amber-300/70 bg-amber-50 text-amber-900"
+    : "border-emerald-300/70 bg-emerald-50 text-emerald-900";
+
   useEffect(() => {
     if (!focusOptionsOnOpen) return;
     if (!(purchase.hasVariantSelection || purchase.hasOptionSelection)) return;
@@ -445,20 +495,46 @@ export default function ProductModal({
           exit={{ opacity: 0, y: -12 }}
           className="flex-1 flex flex-col min-h-0 bg-[#EEF2F6]"
         >
-          <div className="flex items-center justify-between rounded-none sm:rounded-t-2xl border-b border-black/10 bg-white px-6 py-6 sm:py-4">
-            <div className="min-w-0 pr-4 py-4">
-              <h2 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight line-clamp-2 text-gray-900">
+          <div className="relative flex items-start rounded-none sm:rounded-t-2xl border-b border-black/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(245,248,251,0.98))] px-6 py-6 pr-24 sm:py-5 sm:pr-28">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 pb-3">
+                {categoryNames.length > 0 ? (
+                  categoryNames.map((categoryName) => (
+                    <span
+                      key={categoryName}
+                      className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]"
+                    >
+                      {categoryName}
+                    </span>
+                  ))
+                ) : (
+                  <span className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                    {primaryCategoryName}
+                  </span>
+                )}
+                <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${availabilityTone}`}>
+                  {availabilityLabel}
+                </span>
+              </div>
+
+              <h2 className="max-w-4xl text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-gray-900 md:text-4xl">
                 {currentProduct.name}
               </h2>
+
+              <p className="mt-3 max-w-2xl text-sm font-medium leading-relaxed text-gray-500 md:text-[15px]">
+                Built for demanding compressed air workflows, with configuration and pricing details ready directly in this view.
+              </p>
             </div>
 
             <button
-              className="text-gray-600 text-2xl md:text-3xl hover:text-gray-900 transition hover:cursor-pointer"
+              className="group absolute right-0 top-0 inline-flex h-12 w-12 items-center justify-center rounded-bl-xl border-b border-l border-[#1E3A5F]/20 bg-white/92 text-[#1E3A5F]/75 backdrop-blur-sm transition duration-200 hover:cursor-pointer hover:border-red-300/70 hover:bg-red-50 hover:text-red-600 sm:h-14 sm:w-14"
               onClick={handleCloseModal}
               type="button"
               aria-label="Close"
             >
-              &times;
+              <span className="flex h-full w-full items-center justify-center text-[26px] leading-none transition-transform duration-200 group-hover:scale-120 sm:text-[30px]">
+                &times;
+              </span>
             </button>
           </div>
 
@@ -473,13 +549,16 @@ export default function ProductModal({
               </div>
 
               <div className="flex flex-col justify-center gap-5">
-                <div className="relative rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-8 pb-16">
-                  <h3 className="text-md uppercase tracking-widest text-gray-500">
-                    Description
-                  </h3>
+                <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-7 pb-16 shadow-sm">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
+                  <div className="mb-4 flex items-center justify-between gap-3 pt-1">
+                    <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                      Product Description
+                    </h3>
+                  </div>
 
                   {descriptionSections.length > 0 ? (
-                    <div className="mt-3 pb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="mt-2 pb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
                       {descriptionSections.map((section, sectionIdx) => {
                         const isOverview = section.heading.toLowerCase() === "overview";
                         const hasSingleItem = section.items.length === 1;
@@ -487,18 +566,18 @@ export default function ProductModal({
                         return (
                           <div
                             key={`${section.heading}-${sectionIdx}`}
-                            className={`rounded-xl border border-[#1E3A5F]/12 bg-white/70 p-3 ${isOverview ? "md:col-span-2" : ""}`}
+                            className={`rounded-2xl border border-[#1E3A5F]/12 bg-[#F8FBFE] p-4 ${isOverview ? "md:col-span-2" : ""}`}
                           >
-                            <h4 className="text-sm font-semibold text-[#1E3A5F] tracking-wide uppercase">
+                            <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">
                               {section.heading}
                             </h4>
 
                             {hasSingleItem ? (
-                              <p className="mt-1 text-sm text-gray-700 leading-relaxed">
+                              <p className={`mt-2 leading-relaxed text-gray-700 ${isOverview ? "text-[15px]" : "text-sm"}`}>
                                 {section.items[0]}
                               </p>
                             ) : section.items.length > 1 ? (
-                              <ul className="mt-1 list-disc pl-5 space-y-0.5 text-sm text-gray-700 leading-relaxed">
+                              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-gray-700 marker:text-[#1E3A5F]/60">
                                 {section.items.map((item, itemIdx) => (
                                   <li key={`${section.heading}-${itemIdx}`}>{item}</li>
                                 ))}
@@ -688,33 +767,51 @@ export default function ProductModal({
             </div>
 
             {relatedProducts.length > 0 && (
-              <div className="mt-10">
-                <h3 className="text-xl font-semibold mb-4">Related Products</h3>
+              <div className="-mx-6 mt-10 border-t border-[#1E3A5F]/12 bg-white px-6 pb-6 pt-8">
+                <div className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between">
+                  <div>
+                    <h3 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-gray-900">
+                      Related Products
+                    </h3>
+                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-500">
+                      Explore products similar to {currentProduct.name} that might also fit your needs.
+                    </p>
+                  </div>
+
+                  <div className="text-xs font-medium text-gray-400">
+                    {Math.min(relatedProducts.length, 8)} suggestions
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {relatedProducts.slice(0, 8).map((p) => {
                     const firstImage = p.images?.edges?.[0]?.node?.url ?? null;
                     const secondImage = p.images?.edges?.[1]?.node?.url ?? null;
                     const startingAtText = getStartingAtPriceText(p);
+                    const relatedCategory = getNonShopAllCategoryNames(p.categories?.edges as any[] | undefined)[0] ?? "Related product";
+                    const relatedAvailability = p.isInStock === false ? "Availability on request" : "Available to configure";
                     return (
                       <Link
                         key={p.entityId}
                         href={`${toProductUrl((p as any).path)}?id=${p.entityId}`}
                         className="
-                        group relative w-full rounded-2xl p-5 text-left
-                        border border-[#D9DEE4] bg-white
-                        hover:shadow-md transition-transform duration-200 ease-out
-                        hover:-translate-y-[-4px]
-                        block
+                        group relative block w-full overflow-hidden rounded-[1.75rem] border border-[#D9DEE4] bg-white p-5 text-left
+                        transition-all duration-200 ease-out hover:-translate-y-[4px] hover:border-[#1E3A5F]/20 hover:shadow-xl
                       "
                       >
-                        <div className="min-h-[56px] flex items-center justify-center">
-                          <div className="text-center text-lg font-semibold leading-snug line-clamp-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="rounded-full border border-[#1E3A5F]/12 bg-[#1E3A5F]/6 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                            {relatedCategory}
+                          </span>
+                        </div>
+
+                        <div className="mt-4 min-h-[56px]">
+                          <div className="text-lg font-semibold leading-snug text-gray-900 line-clamp-2">
                             {p.name}
                           </div>
                         </div>
 
-                        <div className="mt-3 w-full flex justify-center">
+                        <div className="mt-4 flex w-full justify-center bg-white p-3">
                           <div className="relative h-[220px] w-[220px] overflow-hidden">
                             {p.defaultImage?.url ? (
                               <Image
@@ -733,8 +830,19 @@ export default function ProductModal({
                           </div>
                         </div>
 
-                        <div className="mt-4 text-center text-base text-[#1E3A5F]">
-                          {startingAtText}
+                        <div className="mt-5 flex items-end justify-between gap-4">
+                          <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
+                              Starting at
+                            </div>
+                            <div className="mt-1 text-base font-semibold text-[#1E3A5F]">
+                              {startingAtText.replace(/^Starting at\s*/i, "")}
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center text-sm font-semibold text-[#1E3A5F] transition group-hover:translate-x-1 group-hover:text-[#162E4B]">
+                            View details
+                          </span>
                         </div>
                       </Link>
                     )
