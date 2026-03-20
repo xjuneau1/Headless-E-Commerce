@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 
@@ -40,6 +40,40 @@ export default function Featured({
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
 }) {
   if (!featured || featured.length === 0) return null;
+
+  const desktopPageSize = 6;
+  const shouldRotateDesktop = featured.length > desktopPageSize;
+  const desktopPageCount = Math.ceil(featured.length / desktopPageSize);
+  const [desktopPage, setDesktopPage] = useState(0);
+  const [isDesktopHovered, setIsDesktopHovered] = useState(false);
+
+  useEffect(() => {
+    setDesktopPage(0);
+  }, [featured.length]);
+
+  useEffect(() => {
+    if (!shouldRotateDesktop || isDesktopHovered) return;
+
+    const interval = window.setInterval(() => {
+      setDesktopPage((prev) => (prev + 1) % desktopPageCount);
+    }, 5000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [shouldRotateDesktop, desktopPageCount, isDesktopHovered]);
+
+  const desktopVisibleFeatured = useMemo<(StorefrontProduct | null)[]>(() => {
+    if (!shouldRotateDesktop) return featured;
+    const start = desktopPage * desktopPageSize;
+    const pageItems = featured.slice(start, start + desktopPageSize);
+    if (pageItems.length >= desktopPageSize) return pageItems;
+
+    return [
+      ...pageItems,
+      ...Array.from({ length: desktopPageSize - pageItems.length }, () => null),
+    ];
+  }, [shouldRotateDesktop, desktopPage, featured]);
   
 
   return (
@@ -89,17 +123,45 @@ export default function Featured({
             ))}
           </div>
 
-          <div className="hidden w-full max-w-[1320px] justify-items-center gap-8 md:grid md:grid-cols-2 md:gap-10 xl:grid-cols-3">
-            {featured.map((product) => (
-              <FeaturedCard
-                key={product.entityId}
-                product={product}
-                handleShowModal={handleShowModal}
-                size="small"
-                cardClassName="w-full max-w-[380px]"
-              />
+          <div
+            className="hidden w-full max-w-[1320px] justify-items-center gap-8 md:grid md:grid-cols-2 md:gap-10 xl:grid-cols-3"
+            onMouseEnter={() => setIsDesktopHovered(true)}
+            onMouseLeave={() => setIsDesktopHovered(false)}
+          >
+            {desktopVisibleFeatured.map((product, idx) => (
+              product ? (
+                <FeaturedCard
+                  key={product.entityId}
+                  product={product}
+                  handleShowModal={handleShowModal}
+                  size="small"
+                  cardClassName="w-full max-w-[380px]"
+                />
+              ) : (
+                <div
+                  key={`featured-placeholder-${desktopPage}-${idx}`}
+                  className="w-full max-w-[380px] min-h-[460px] opacity-0 pointer-events-none"
+                  aria-hidden="true"
+                />
+              )
             ))}
           </div>
+
+          {shouldRotateDesktop && (
+            <div className="mt-6 hidden items-center gap-2 md:flex">
+              {Array.from({ length: desktopPageCount }).map((_, idx) => (
+                <button
+                  key={`featured-page-${idx}`}
+                  type="button"
+                  onClick={() => setDesktopPage(idx)}
+                  className={`h-2.5 rounded-full transition hover:cursor-pointer ${
+                    desktopPage === idx ? "w-7 bg-[#1E3A5F]" : "w-2.5 bg-[#1E3A5F]/25 hover:bg-[#1E3A5F]/40"
+                  }`}
+                  aria-label={`Show featured page ${idx + 1}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
       <div id={"products"} className="mt-4">{" "}</div>
@@ -123,7 +185,7 @@ function FeaturedCard({
   const frame = size === "small" ? 220 : 260; 
   const padding = size === "small" ? "p-5" : "p-6";
   const titleSize = size === "small" ? "text-lg" : "text-xl";
-  const minH = size === "small" ? "min-h-[620px]" : "min-h-[660px]";
+  const minH = size === "small" ? "min-h-[460px]" : "min-h-[520px]";
 
   const images = (product.images?.edges ?? [])
     .map((e) => e?.node)
@@ -148,7 +210,7 @@ function FeaturedCard({
     <div
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
-        group relative w-full rounded-2xl ${padding}
+        group relative w-full rounded-2xl ${padding} ${minH}
         border border-[#D9DEE4] bg-white
         hover:shadow-md transition-transform duration-200 ease-out
         flex flex-col

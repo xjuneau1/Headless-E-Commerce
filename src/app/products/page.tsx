@@ -17,7 +17,7 @@ async function getCategories() {
 }
 
 async function getFeaturedProducts(){
-  const res = await fetch(`${baseUrl}/api/products/featured`, { cache: "no-store" });
+  const res = await fetch(`${baseUrl}/api/products/featured?limit=24`, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to fetch featured products");
     return res.json();
 }
