@@ -8,7 +8,7 @@ import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import ProductsBanner from "../banner/productsbanner";
 
-type ShowModalOpts = { startOnSuccess?: boolean };
+type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 
 export default function ProductPageClient({
   products,
@@ -22,6 +22,7 @@ export default function ProductPageClient({
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [modalOpts, setModalOpts] = useState<ShowModalOpts>({});
   const [searchQuery, setSearchQuery] = useState("");
 
   const modalProducts = useMemo(() => {
@@ -35,6 +36,7 @@ export default function ProductPageClient({
 
   const handleShowModal = (show: boolean, id: number, opts?: ShowModalOpts) => {
     setShowModal(show);
+    setModalOpts(opts ?? {});
 
     const p = modalProducts.find((x) => x.entityId === id) || null;
     setCurrentProduct(p);
@@ -43,6 +45,7 @@ export default function ProductPageClient({
   const handleCloseModal = () => {
     setShowModal(false);
     setCurrentProduct(null);
+    setModalOpts({});
   };
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function ProductPageClient({
           products={modalProducts}
           currentProduct={currentProduct}
           handleCloseModal={handleCloseModal}
+          focusOptionsOnOpen={!!modalOpts.focusOptionsOnOpen}
         />
       )}
       <FeaturedBanner count={featured.length} />

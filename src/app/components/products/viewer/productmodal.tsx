@@ -13,6 +13,7 @@ type ProductModalProps = {
   products: StorefrontProduct[];
   currentProduct: StorefrontProduct;
   handleCloseModal: () => void;
+  focusOptionsOnOpen?: boolean;
 };
 
 type Img = { url: string; alt?: string };
@@ -146,6 +147,7 @@ export default function ProductModal({
   products,
   currentProduct,
   handleCloseModal,
+  focusOptionsOnOpen = false,
 }: ProductModalProps) {
   const { fetchCart, setDropdownOpen } = useCartContext();
   console.log("Rendering ProductModal for product:", currentProduct);
@@ -352,6 +354,10 @@ export default function ProductModal({
 
 
   const modalRef = useRef<HTMLDivElement>(null);
+  const scrollContentRef = useRef<HTMLDivElement>(null);
+  const optionsSectionRef = useRef<HTMLDivElement>(null);
+  const firstOptionSelectRef = useRef<HTMLSelectElement | null>(null);
+  const hasFocusedOptionsRef = useRef(false);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -363,6 +369,11 @@ export default function ProductModal({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [handleCloseModal]);
 
+  useEffect(() => {
+    hasFocusedOptionsRef.current = false;
+    firstOptionSelectRef.current = null;
+  }, [currentProduct.entityId, focusOptionsOnOpen]);
+
   const descriptionText = useMemo(() => {
     const desc = productDetail?.description ?? (currentProduct as any)?.description ?? null;
     return desc ? stripHtml(String(desc)) : "";
@@ -372,6 +383,42 @@ export default function ProductModal({
     () => (descriptionText ? buildDescriptionSections(descriptionText) : []),
     [descriptionText]
   );
+
+  useEffect(() => {
+    if (!focusOptionsOnOpen) return;
+    if (!(purchase.hasVariantSelection || purchase.hasOptionSelection)) return;
+    if (hasFocusedOptionsRef.current) return;
+
+    const scrollContainer = scrollContentRef.current;
+    const optionsSection = optionsSectionRef.current;
+    if (!scrollContainer || !optionsSection) return;
+
+    hasFocusedOptionsRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      const containerRect = scrollContainer.getBoundingClientRect();
+      const sectionRect = optionsSection.getBoundingClientRect();
+      const nextTop = scrollContainer.scrollTop + (sectionRect.top - containerRect.top) - 16;
+
+      scrollContainer.scrollTo({
+        top: Math.max(0, nextTop),
+        behavior: "smooth",
+      });
+
+      window.setTimeout(() => {
+        firstOptionSelectRef.current?.focus();
+      }, 180);
+    }, 80);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    currentProduct.entityId,
+    focusOptionsOnOpen,
+    purchase.hasOptionSelection,
+    purchase.hasVariantSelection,
+  ]);
 
   const isAddToCartState =
     purchase.canAddToCart && !adding && !addedFlash;
@@ -415,7 +462,7 @@ export default function ProductModal({
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-auto bg-[#EEF2F6] p-6 space-y-6">
+          <div ref={scrollContentRef} className="flex-1 min-h-0 overflow-auto bg-[#EEF2F6] p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="lg:sticky lg:top-6 lg:self-start">
                 <GalleryPanelFlat
@@ -515,7 +562,7 @@ export default function ProductModal({
                 </div>
 
                 {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
-                  <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
+                  <div ref={optionsSectionRef} className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
                     <h3 className="text-sm uppercase tracking-widest text-gray-500">
                       {purchase.hasVariantSelection ? "Configure" : "Options"}
                     </h3>
@@ -524,7 +571,7 @@ export default function ProductModal({
                       {(purchase.hasVariantSelection
                         ? purchase.variantOptionGroups
                         : purchase.optionGroups
-                      ).map((group: any) => {
+                      ).map((group: any, groupIdx: number) => {
                         const available = purchase.hasVariantSelection
                           ? purchase.getAvailableValuesForOption(group.optionId)
                           : null; 
@@ -538,6 +585,7 @@ export default function ProductModal({
                             </label>
 
                             <select
+                              ref={groupIdx === 0 ? firstOptionSelectRef : undefined}
                               className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
                               value={purchase.selectedOptions[group.optionId] ?? ""}
                               onChange={(e) => {

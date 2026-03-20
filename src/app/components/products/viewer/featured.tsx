@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
-type ShowModalOpts = { startOnSuccess?: boolean };
+type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 
 function getProductStartingPriceText(product: StorefrontProduct): string {
   const sale = product.prices?.salePrice?.value;

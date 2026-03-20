@@ -211,6 +211,7 @@ function scoreProductRelevance(product: StorefrontProduct, queryTokens: string[]
 }
 
 type ButtonMode = "default" | "select" | "loading";
+type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 
 export default function ProductViewer({
   products,
@@ -224,7 +225,7 @@ export default function ProductViewer({
   searchQuery?: string;
   onSearchQueryChange?: (nextValue: string) => void;
   featuredIds?: number[];
-  handleShowModal: (show: boolean, id: number, opts?: { startOnSuccess?: boolean }) => void;
+  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
 }) {
   const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
@@ -303,7 +304,7 @@ export default function ProductViewer({
 
     const open = window.setTimeout(() => {
       setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" }));
-      handleShowModal(true, productId);
+      handleShowModal(true, productId, { focusOptionsOnOpen: true });
     }, 1500);
 
     const clear = window.setTimeout(() => {
@@ -506,7 +507,7 @@ export default function ProductViewer({
     const mode = quickAddMode[productId];
     if (mode === "select" || mode === "loading") {
       clearQuickUiFor(productId);
-      handleShowModal(true, productId);
+      handleShowModal(true, productId, { focusOptionsOnOpen: true });
       return;
     }
 
