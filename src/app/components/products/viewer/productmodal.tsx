@@ -247,6 +247,22 @@ export default function ProductModal({
     [productDetail, currentProduct]
   );
 
+  const defaultImageUrl = currentProduct.defaultImage?.url ?? null;
+
+  const galleryImages = useMemo(
+    () => {
+      if (images.length <= 1) return images;
+
+      if (!defaultImageUrl) return images.slice(0, 10);
+
+      const nonDefaultImages = images.filter((img) => img.url !== defaultImageUrl);
+      if (nonDefaultImages.length > 0) return nonDefaultImages.slice(0, 10);
+
+      return images.slice(0, 1);
+    },
+    [images, defaultImageUrl]
+  );
+
   
   const currentCategoryIds = useMemo(() => {
     const edges =
@@ -403,7 +419,7 @@ export default function ProductModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="lg:sticky lg:top-6 lg:self-start">
                 <GalleryPanelFlat
-                  images={images.slice(1, 10)} 
+                  images={galleryImages}
                   productName={currentProduct.name}
                   fallbackAlt={currentProduct.defaultImage?.altText ?? currentProduct.name}
                 />
@@ -729,64 +745,63 @@ function GalleryPanelFlat({
       </div>
 
       <div className="mt-4 flex items-center justify-center">
-        {total > 1 ? (
-          <div className="flex items-center justify-center">
-            <div
-              onClick={prev}
-              className="m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-              title="Previous image"
-            >
-              <span className="pb-1">‹</span>
-            </div>
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            onClick={prev}
+            disabled={total <= 1}
+            aria-label="Previous image"
+            className={`m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50"}`}
+            title="Previous image"
+          >
+            <span className="pb-1">‹</span>
+          </button>
 
-            <span className="text-md text-gray-500 w-[64px] text-center">
-              {idx + 1}/{total}
-            </span>
+          <span className="text-md text-gray-500 w-[64px] text-center">
+            {Math.min(idx + 1, Math.max(total, 1))}/{Math.max(total, 1)}
+          </span>
 
-            <div
-              onClick={next}
-              className="m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-              title="Next image"
-            >
-              <span className="pb-1">›</span>
-            </div>
-          </div>
-        ) : (
-          <div className="opacity-0 select-none">x</div>
-        )}
+          <button
+            type="button"
+            onClick={next}
+            disabled={total <= 1}
+            aria-label="Next image"
+            className={`m-2 flex flex-col items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white/90 px-4 text-2xl text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50"}`}
+            title="Next image"
+          >
+            <span className="pb-1">›</span>
+          </button>
+        </div>
       </div>
 
       <div className="h-[60px] flex items-center justify-center">
-        {total > 1 ? (
-          <div className="w-full overflow-x-auto">
-            <div className="flex gap-2 justify-center px-1 pb-1">
-              {images.map((img, i) => (
-                <button
-                  key={`${img.url}-${i}`}
-                  type="button"
-                  onClick={() => setIdx(i)}
-                  className={`shrink-0 rounded-md border transition hover:cursor-pointer ${i === idx
-                    ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
-                    : "border-[#1E3A5F]/15 bg-white"
-                    }`}
-                  title={`Image ${i + 1}`}
-                >
-                  <div className="relative h-[52px] w-[52px] overflow-hidden rounded-md bg-white">
-                    <Image
-                      src={img.url}
-                      alt={img.alt ?? fallbackAlt}
-                      fill
-                      className="object-contain p-1"
-                      sizes="52px"
-                    />
-                  </div>
-                </button>
-              ))}
-            </div>
+        <div className="w-full overflow-x-auto">
+          <div className="flex gap-2 justify-center px-1 pb-1">
+            {images.map((img, i) => (
+              <button
+                key={`${img.url}-${i}`}
+                type="button"
+                onClick={() => setIdx(i)}
+                disabled={total <= 1}
+                className={`shrink-0 rounded-md border transition ${i === idx
+                  ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
+                  : "border-[#1E3A5F]/15 bg-white"
+                  } ${total > 1 ? "hover:cursor-pointer" : "cursor-default"}`}
+                title={`Image ${i + 1}`}
+              >
+                <div className="relative h-[52px] w-[52px] overflow-hidden rounded-md bg-white">
+                  <Image
+                    src={img.url}
+                    alt={img.alt ?? fallbackAlt}
+                    fill
+                    className="object-contain p-1"
+                    sizes="52px"
+                  />
+                </div>
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="opacity-0 select-none">thumbs</div>
-        )}
+        </div>
       </div>
     </div>
   );

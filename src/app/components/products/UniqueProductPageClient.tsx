@@ -6,6 +6,7 @@ import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import Link from "next/link";
+import BrandAdWireframe from "./brand/BrandAdWireframe";
 
 type Product = {
   entityId: number;
@@ -24,6 +25,9 @@ type Product = {
   prices?: {
     price?: { value?: number | null; currencyCode?: string | null } | null;
     salePrice?: { value?: number | null; currencyCode?: string | null } | null;
+  } | null;
+  brand?: {
+    name?: string | null;
   } | null;
   path?: string;
   categories?: {
@@ -441,6 +445,12 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
             </div>
           </div>
 
+        </div>
+        <div className="pb-4">
+          {/* <BrandAdWireframe
+            brandName={product.brand?.name}
+            productName={product.name}
+          /> */}
         </div>
         <div>
         {filteredRelatedProducts.length > 0 && (

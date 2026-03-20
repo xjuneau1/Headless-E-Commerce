@@ -247,7 +247,8 @@ export default function FilterBar({
   return (
     <div
       className="
-        relative w-full md:w-1/6
+        relative w-full md:w-1/6 md:self-start md:sticky md:top-52
+        md:max-h-[calc(100vh-14rem)] md:overflow-y-auto
         border-b border-black/10 bg-white/75 p-4 md:border-b-0 md:border-r md:border-r-black/10
         flex flex-col gap-6
       "

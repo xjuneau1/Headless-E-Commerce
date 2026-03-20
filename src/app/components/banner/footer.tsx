@@ -10,14 +10,15 @@ export default function Footer() {
                     width={250}
                     height={80}
                 />
-                <p className="mb-4 text-base font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
-                    Powered by <Image src="/images/bigcommerce-ar21.svg" alt="BigCommerce logo" width={150} height={50} className="inline-block" />
+                <p className="font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
+                    Powered by <Image src="/images/bigcommerce-ar21.svg" alt="BigCommerce logo" width={150} height={50} className="inline-block mb-3" />
+                </p>
+                <p className="text-[11px] tracking-[0.08em] text-gray-500 opacity-80">
+                    created by Juneau Digital Designs
                 </p>
                 <p className="font-bold text-black">© 2025 Atlantic Compressor. All rights reserved.</p>
 
-                <p className="mt-4 text-[11px] tracking-[0.08em] text-gray-500 opacity-80">
-                    created by Juneau Digital Designs
-                </p>
+                
             </div>
         </>
     )

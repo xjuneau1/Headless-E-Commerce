@@ -24,6 +24,9 @@ export default async function ProductPage({
           path
           description
           sku
+          brand {
+            name
+          }
 
           options {
             edges {

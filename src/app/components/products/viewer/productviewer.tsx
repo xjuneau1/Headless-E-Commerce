@@ -343,7 +343,7 @@ export default function ProductViewer({
     } finally {
       setRemoteLoading(false);
     }
-  }, []);
+  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
 
   const fetchNextPageRemote = useCallback(async () => {
     if (!remotePageInfo?.hasNextPage || !remotePageInfo?.endCursor) return;
@@ -372,7 +372,7 @@ export default function ProductViewer({
     } finally {
       setRemoteLoadingMore(false);
     }
-  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
+  }, [activeCategoryId, priceFilter.min, priceFilter.max, remotePageInfo]);
 
   
   useEffect(() => {
@@ -579,14 +579,17 @@ export default function ProductViewer({
   return (
     <div className="flex flex-col w-full h-full items-center">
       <ProductViewerBanner />
-      <ProductSearchBar
-        value={searchQuery ?? ""}
-        onChange={(next) => {
-          if (onSearchQueryChange) onSearchQueryChange(next);
-        }}
-      />
+      <div className="sticky top-28 z-40 hidden w-full border-b border-[#1E3A5F]/10 bg-white/95 md:block">
+        <ProductSearchBar
+          inputId="product-search-desktop"
+          value={searchQuery ?? ""}
+          onChange={(next) => {
+            if (onSearchQueryChange) onSearchQueryChange(next);
+          }}
+        />
+      </div>
 
-      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-hidden">
+      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-hidden md:overflow-visible">
         <FilterBar
           categories={categories}
           products={remoteProducts}
@@ -595,6 +598,16 @@ export default function ProductViewer({
           onChangePrice={setPriceFilter}
           onChangeRating={setRatingFilter}
         />
+
+        <div className="sticky top-28 z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden">
+          <ProductSearchBar
+            inputId="product-search-mobile"
+            value={searchQuery ?? ""}
+            onChange={(next) => {
+              if (onSearchQueryChange) onSearchQueryChange(next);
+            }}
+          />
+        </div>
 
         <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6 bg-white/75">
           <div className="flex items-center justify-between gap-4">

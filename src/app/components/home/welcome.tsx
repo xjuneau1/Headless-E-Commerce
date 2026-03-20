@@ -9,9 +9,9 @@ export default function Welcome() {
         <div className="relative max-w-3xl text-white">
           <div className="relative z-10">
             <Image
-              src="/images/AC_logo_nobg_invert.png"
+              src="/images/AC_logo_nobg_invert_0.png"
               alt="Atlantic Compressor logo"
-              width={600}
+              width={500}
               height={80}
               className="mb-6"
             />
