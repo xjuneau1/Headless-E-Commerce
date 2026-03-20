@@ -34,11 +34,16 @@ export default function ProductPageClient({
     return Array.from(map.values());
   }, [allProducts, featured]);
 
-  const handleShowModal = (show: boolean, id: number, opts?: ShowModalOpts) => {
+  const handleShowModal = (
+    show: boolean,
+    id: number,
+    opts?: ShowModalOpts,
+    seedProduct?: StorefrontProduct
+  ) => {
     setShowModal(show);
     setModalOpts(opts ?? {});
 
-    const p = modalProducts.find((x) => x.entityId === id) || null;
+    const p = modalProducts.find((x) => x.entityId === id) || seedProduct || null;
     setCurrentProduct(p);
   };
 

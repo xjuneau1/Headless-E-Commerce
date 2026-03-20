@@ -225,7 +225,12 @@ export default function ProductViewer({
   searchQuery?: string;
   onSearchQueryChange?: (nextValue: string) => void;
   featuredIds?: number[];
-  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
+  handleShowModal: (
+    show: boolean,
+    id: number,
+    opts?: ShowModalOpts,
+    seedProduct?: StorefrontProduct
+  ) => void;
 }) {
   const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
@@ -793,7 +798,7 @@ export default function ProductViewer({
                     key={productId}
                     onClick={() => {
                       clearQuickUiFor(productId);
-                      handleShowModal(true, productId);
+                      handleShowModal(true, productId, undefined, p);
                     }}
                     className="
                       group relative w-full rounded-2xl p-5

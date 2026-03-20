@@ -37,7 +37,7 @@ export default function Featured({
   handleShowModal,
 }: {
   featured: StorefrontProduct[];
-  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
+  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
 }) {
   if (!featured || featured.length === 0) return null;
   
@@ -116,7 +116,7 @@ function FeaturedCard({
 }: {
   product: StorefrontProduct;
   size: "small" | "large";
-  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts) => void;
+  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
   cardClassName?: string;
   
 }) {
