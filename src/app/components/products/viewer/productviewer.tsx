@@ -6,11 +6,37 @@ import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
+import Link from "next/link";
 import FilterBar from "./filterbar";
 import ProductViewerBanner from "./viewerbanner";
 import ProductSearchBar from "./searchbar";
 import { useCartContext } from "@/app/lib/cartProvider";
+import toProductUrl from "@/app/lib/utils/toProductUrl";
 type ProductsProp = StorefrontProduct[] | { data: StorefrontProduct[] };
+type SpecColumnDef = {
+  key: string;
+  label: string;
+  aliases: string[];
+  priority: number;
+};
+
+type SummarySpecColumn =
+  | { kind: "option"; key: string; label: string; priority: number }
+  | { kind: "preset"; key: string; label: string; def: SpecColumnDef; priority: number };
+
+const SPEC_COLUMN_DEFS: SpecColumnDef[] = [
+  { key: "power", label: "Power", aliases: ["power", "horsepower", "hp"], priority: 1 },
+  { key: "phase", label: "Phase", aliases: ["phase"], priority: 2 },
+  { key: "cfm", label: "CFM", aliases: ["cfm", "air flow", "airflow"], priority: 3 },
+  { key: "psi", label: "PSI", aliases: ["psi", "pressure", "working pressure"], priority: 4 },
+  { key: "voltage", label: "Voltage", aliases: ["voltage", "volt", "v"], priority: 5 },
+  { key: "tank", label: "Tank", aliases: ["tank", "tank size", "receiver"], priority: 6 },
+  { key: "drive", label: "Drive", aliases: ["drive", "drive type"], priority: 7 },
+  { key: "lubrication", label: "Lubrication", aliases: ["lubrication", "lubricated", "oil"], priority: 8 },
+];
+
+const DETAIL_FALLBACK_TEXT = "Inquire for details";
+const MAX_OPEN_ACCORDIONS = 3;
 
 function normalizeProducts(input: ProductsProp): StorefrontProduct[] {
   if (Array.isArray(input)) return input;
@@ -60,6 +86,249 @@ function formatPriceRange(range: { min: number; max: number } | null): string {
   if (!range) return "Price unavailable";
   if (Math.abs(range.max - range.min) < 0.005) return `$${range.min.toFixed(2)}`;
   return `$${range.min.toFixed(2)} - $${range.max.toFixed(2)}`;
+}
+
+function withProductIdQuery(url: string, productId: number): string {
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}id=${encodeURIComponent(String(productId))}`;
+}
+
+function getProductSku(p: any): string {
+  const directSku = String(p?.sku ?? "").trim();
+  if (directSku) return directSku;
+
+  const variantEdges = p?.variants?.edges ?? [];
+  for (const edge of variantEdges) {
+    const sku = String(edge?.node?.sku ?? "").trim();
+    if (sku) return sku;
+  }
+
+  return DETAIL_FALLBACK_TEXT;
+}
+
+function getPrimaryCategoryName(p: StorefrontProduct): string {
+  const edges = p.categories?.edges ?? [];
+
+  const isShopAllCategory = (name: string) => {
+    const normalized = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return normalized === "shop all";
+  };
+
+  for (const edge of edges) {
+    const name = String(edge?.node?.name ?? "").trim();
+    if (name && !isShopAllCategory(name)) return name;
+  }
+
+  for (const edge of edges) {
+    const name = String(edge?.node?.name ?? "").trim();
+    if (name) return DETAIL_FALLBACK_TEXT;
+  }
+
+  return "Uncategorized";
+}
+
+function getBrandName(p: any): string {
+  return String(p?.brand?.name ?? "").trim() || DETAIL_FALLBACK_TEXT;
+}
+
+function getSpecValue(p: any, labels: string[]): string | null {
+  const normalizedLabels = labels.map((label) => label.toLowerCase());
+
+  const optionsEdges = p?.options?.edges ?? p?.productOptions?.edges ?? [];
+  for (const edge of optionsEdges) {
+    const node = edge?.node;
+    const displayName = String(node?.displayName ?? "").toLowerCase();
+    const isMatch = normalizedLabels.some((label) => displayName.includes(label));
+    if (!isMatch) continue;
+
+    const optionValue =
+      node?.values?.edges?.[0]?.node?.label ??
+      node?.optionValues?.edges?.[0]?.node?.label ??
+      null;
+
+    const text = String(optionValue ?? "").trim();
+    if (text) return text;
+  }
+
+  const plain = String((p as any)?.plainTextDescription ?? p?.description ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ");
+
+  if (!plain) return null;
+
+  for (const label of normalizedLabels) {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = new RegExp(`(?:${escaped})\\s*[:\\-]\\s*([^|,.;]{2,40})`, "i");
+    const match = plain.match(rx);
+    if (match?.[1]) {
+      const value = match[1].trim();
+      if (value) return value;
+    }
+  }
+
+  return null;
+}
+
+function getImportantDetails(p: StorefrontProduct, limit = 3): string[] {
+  const plain = String((p as any)?.plainTextDescription ?? p.description ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!plain) return [];
+
+  const chunks = plain
+    .split(/[•\n]|\.\s+/)
+    .map((chunk) => chunk.trim())
+    .filter((chunk) => chunk.length >= 12)
+    .slice(0, limit);
+
+  return chunks;
+}
+
+function getSpecValueByDef(p: StorefrontProduct, def: SpecColumnDef): string | null {
+  return getSpecValue(p as any, def.aliases);
+}
+
+function normalizeLabelKey(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function normalizeOptionValue(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function collectOptionNodeValues(node: any): string[] {
+  const values: string[] = [];
+
+  const directEdges = node?.values?.edges ?? node?.optionValues?.edges ?? [];
+  for (const valueEdge of directEdges) {
+    const label = String(valueEdge?.node?.label ?? "").trim();
+    if (label) values.push(label);
+  }
+
+  return values;
+}
+
+function getOptionValuesForLabelKey(p: StorefrontProduct, key: string): string[] {
+  const collected = new Set<string>();
+
+  const optionEdges = ((p as any)?.options?.edges ?? (p as any)?.productOptions?.edges ?? []) as any[];
+
+  for (const edge of optionEdges) {
+    const node = edge?.node;
+    const displayName = String(node?.displayName ?? "").trim();
+    if (!displayName) continue;
+    if (normalizeLabelKey(displayName) !== key) continue;
+
+    for (const value of collectOptionNodeValues(node)) {
+      collected.add(value);
+    }
+  }
+
+  const variantEdges = ((p as any)?.variants?.edges ?? []) as any[];
+  for (const variantEdge of variantEdges) {
+    const variantOptionEdges = (variantEdge?.node?.options?.edges ?? []) as any[];
+    for (const optionEdge of variantOptionEdges) {
+      const node = optionEdge?.node;
+      const displayName = String(node?.displayName ?? "").trim();
+      if (!displayName) continue;
+      if (normalizeLabelKey(displayName) !== key) continue;
+
+      for (const value of collectOptionNodeValues(node)) {
+        collected.add(value);
+      }
+    }
+  }
+
+  return Array.from(collected);
+}
+
+function getOptionValueForLabelKey(p: StorefrontProduct, key: string): string | null {
+  const values = getOptionValuesForLabelKey(p, key);
+  if (values.length === 0) return null;
+
+  if (values.length <= 4) return values.join(", ");
+  return `${values.slice(0, 4).join(", ")} +${values.length - 4} more`;
+}
+
+function getAvailableOptionColumns(products: StorefrontProduct[]): SummarySpecColumn[] {
+  const stats = new Map<string, { label: string; valueHits: number; presenceHits: number }>();
+
+  for (const product of products) {
+    const optionEdges = (((product as any)?.options?.edges ?? (product as any)?.productOptions?.edges ?? []) as any[]);
+
+    for (const edge of optionEdges) {
+      const node = edge?.node;
+      const displayName = String(node?.displayName ?? "").trim();
+      if (!displayName) continue;
+
+      const key = normalizeLabelKey(displayName);
+      if (!key) continue;
+
+      const values = getOptionValuesForLabelKey(product, key);
+      const entry = stats.get(key) ?? { label: displayName, valueHits: 0, presenceHits: 0 };
+      entry.presenceHits += 1;
+      if (values.length > 0) entry.valueHits += 1;
+      if (!stats.has(key)) stats.set(key, entry);
+    }
+  }
+
+  return Array.from(stats.entries())
+    .map(([key, entry]) => ({ key, ...entry }))
+    .sort((a, b) => {
+      if (b.valueHits !== a.valueHits) return b.valueHits - a.valueHits;
+      if (b.presenceHits !== a.presenceHits) return b.presenceHits - a.presenceHits;
+      return a.label.localeCompare(b.label);
+    })
+    .map((entry, index) => ({
+      kind: "option" as const,
+      key: entry.key,
+      label: entry.label,
+      priority: index + 1,
+    }));
+}
+
+function resolvePresetSpecColumns(products: StorefrontProduct[], count = 2): SpecColumnDef[] {
+  const scored = SPEC_COLUMN_DEFS.map((def) => {
+    let hitCount = 0;
+    for (const product of products) {
+      const value = getSpecValueByDef(product, def);
+      if (value && value !== DETAIL_FALLBACK_TEXT) hitCount += 1;
+    }
+    return { def, hitCount };
+  })
+    .filter((row) => row.hitCount > 0)
+    .sort((a, b) => {
+      if (b.hitCount !== a.hitCount) return b.hitCount - a.hitCount;
+      return a.def.priority - b.def.priority;
+    })
+    .slice(0, count)
+    .map((row) => row.def);
+
+  return scored;
+}
+
+function resolveOptionSpecColumns(products: StorefrontProduct[], count = 2): SummarySpecColumn[] {
+  return getAvailableOptionColumns(products).slice(0, count);
+}
+
+function resolveSummarySpecColumns(products: StorefrontProduct[], count = 2): SummarySpecColumn[] {
+  return resolveOptionSpecColumns(products, count);
+}
+
+function getSummarySpecValue(p: StorefrontProduct, column: SummarySpecColumn | undefined): string {
+  if (!column) return DETAIL_FALLBACK_TEXT;
+
+  if (column.kind === "preset") {
+    return getSpecValueByDef(p, column.def) ?? DETAIL_FALLBACK_TEXT;
+  }
+
+  const optionValue = getOptionValueForLabelKey(p, column.key);
+  if (optionValue) return optionValue;
+
+  const textMatch = getSpecValue(p as any, [column.label, column.key]);
+  return textMatch ?? DETAIL_FALLBACK_TEXT;
 }
 
 function clamp(n: number, min: number, max: number) {
@@ -167,12 +436,58 @@ function tokenSimilarity(queryToken: string, targetToken: string): number {
   return Math.max(dice * 0.9, subseq * 0.78);
 }
 
+function getProductOptionSearchText(product: StorefrontProduct): string {
+  const tokens = new Set<string>();
+
+  const addToken = (value: unknown) => {
+    const text = String(value ?? "").trim();
+    if (text) tokens.add(text);
+  };
+
+  const optionEdges = (((product as any)?.options?.edges ?? (product as any)?.productOptions?.edges ?? []) as any[]);
+  for (const edge of optionEdges) {
+    const node = edge?.node;
+    addToken(node?.displayName);
+
+    const valueEdges = (node?.values?.edges ?? node?.optionValues?.edges ?? []) as any[];
+    for (const valueEdge of valueEdges) {
+      addToken(valueEdge?.node?.label);
+    }
+  }
+
+  const variantEdges = (((product as any)?.variants?.edges ?? []) as any[]);
+  for (const variantEdge of variantEdges) {
+    const variant = variantEdge?.node;
+    addToken(variant?.sku);
+
+    const variantOptionEdges = (variant?.options?.edges ?? []) as any[];
+    for (const optionEdge of variantOptionEdges) {
+      const node = optionEdge?.node;
+      addToken(node?.displayName);
+
+      const valueEdges = (node?.values?.edges ?? node?.optionValues?.edges ?? []) as any[];
+      for (const valueEdge of valueEdges) {
+        addToken(valueEdge?.node?.label);
+      }
+    }
+  }
+
+  return Array.from(tokens).join(" ");
+}
+
 function scoreProductRelevance(product: StorefrontProduct, queryTokens: string[], normalizedQuery: string): number {
   const name = normalizeSearchText(product.name ?? "");
   const brand = normalizeSearchText((product as any)?.brand?.name ?? "");
   const description = normalizeSearchText(product.description ?? "");
+  const categories = normalizeSearchText(
+    ((product.categories?.edges ?? [])
+      .map((e) => String(e?.node?.name ?? "").trim())
+      .filter(Boolean)
+      .join(" "))
+  );
+  const optionsText = normalizeSearchText(getProductOptionSearchText(product));
 
-  const fullText = [name, brand, description].filter(Boolean).join(" ");
+  const fullText = [name, brand, description, categories, optionsText].filter(Boolean).join(" ");
   if (!fullText) return 0;
 
   const nameTokens = tokenizeSearchText(name);
@@ -210,8 +525,31 @@ function scoreProductRelevance(product: StorefrontProduct, queryTokens: string[]
   return score;
 }
 
+function buildProductSearchCorpus(product: StorefrontProduct): { fullText: string; tokens: string[] } {
+  const name = normalizeSearchText(product.name ?? "");
+  const brand = normalizeSearchText((product as any)?.brand?.name ?? "");
+  const description = normalizeSearchText(product.description ?? "");
+  const categories = normalizeSearchText(
+    ((product.categories?.edges ?? [])
+      .map((e) => String(e?.node?.name ?? "").trim())
+      .filter(Boolean)
+      .join(" "))
+  );
+  const optionsText = normalizeSearchText(getProductOptionSearchText(product));
+
+  const fullText = [name, brand, description, categories, optionsText].filter(Boolean).join(" ");
+  return { fullText, tokens: tokenizeSearchText(fullText) };
+}
+
 type ButtonMode = "default" | "select" | "loading";
 type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
+type SortOption =
+  | "relevance"
+  | "price-asc"
+  | "price-desc"
+  | "name-asc"
+  | "brand-asc"
+  | "category-asc";
 
 export default function ProductViewer({
   products,
@@ -235,8 +573,10 @@ export default function ProductViewer({
   const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
   
-  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
+  const [activeCategoryIds, setActiveCategoryIds] = useState<number[]>([]);
   const [brandFilter, setBrandFilter] = useState<string[]>([]);
+  const [categoryOptionFilters, setCategoryOptionFilters] = useState<Record<string, string[]>>({});
+  const [sortBy, setSortBy] = useState<SortOption>("relevance");
   const [priceFilter, setPriceFilter] = useState<{ min: number | null; max: number | null }>({
     min: null,
     max: null,
@@ -250,10 +590,12 @@ export default function ProductViewer({
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteLoadingMore, setRemoteLoadingMore] = useState(false);
   const [filterSourceProducts, setFilterSourceProducts] = useState<StorefrontProduct[]>(productsArray);
+  const [expandedProductIds, setExpandedProductIds] = useState<number[]>([]);
 
   
   const [currentIndices, setCurrentIndices] = useState<Record<number, number>>({});
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [isTabletFilterOpen, setIsTabletFilterOpen] = useState(false);
   const [isMobileSearchSticky, setIsMobileSearchSticky] = useState(false);
   const mobileSearchWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -276,6 +618,7 @@ export default function ProductViewer({
 
   
   const [adding, setAdding] = useState<Record<number, boolean>>({});
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [quickAddMsg, setQuickAddMsg] = useState<Record<number, string>>({});
   const [quickAddMode, setQuickAddMode] = useState<Record<number, ButtonMode>>({});
   const timersRef = useRef<Record<number, { clear?: number; open?: number }>>({});
@@ -412,6 +755,22 @@ export default function ProductViewer({
     };
   }, []);
 
+  useEffect(() => {
+    const closeTabletFiltersWhenDesktopOrMobile = () => {
+      const width = window.innerWidth;
+      if (width <= 768 || width > 1200) {
+        setIsTabletFilterOpen(false);
+      }
+    };
+
+    closeTabletFiltersWhenDesktopOrMobile();
+    window.addEventListener("resize", closeTabletFiltersWhenDesktopOrMobile);
+
+    return () => {
+      window.removeEventListener("resize", closeTabletFiltersWhenDesktopOrMobile);
+    };
+  }, []);
+
   const buildBaseParams = () => {
     const sp = new URLSearchParams();
     sp.set("limit", String(LIMIT));
@@ -440,7 +799,7 @@ export default function ProductViewer({
     } finally {
       setRemoteLoading(false);
     }
-  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
+  }, [activeCategoryIds, priceFilter.min, priceFilter.max]);
 
   const fetchNextPageRemote = useCallback(async () => {
     if (!remotePageInfo?.hasNextPage || !remotePageInfo?.endCursor) return;
@@ -478,12 +837,14 @@ export default function ProductViewer({
   useEffect(() => {
     fetchFirstPageRemote();
     
-  }, [activeCategoryId, priceFilter.min, priceFilter.max]);
+  }, [activeCategoryIds, priceFilter.min, priceFilter.max]);
 
   const normalizedSearchQuery = normalizeSearchText(searchQuery ?? "");
+  const hasCategoryOptionFilters = Object.values(categoryOptionFilters).some((values) => values.length > 0);
   const useFullFilterSource =
-    activeCategoryId != null ||
+    activeCategoryIds.length > 0 ||
     brandFilter.length > 0 ||
+    hasCategoryOptionFilters ||
     ratingFilter != null ||
     normalizedSearchQuery.length > 0;
 
@@ -493,10 +854,31 @@ export default function ProductViewer({
       ? filterSourceProducts
       : remoteProducts;
 
-    if (activeCategoryId != null) {
+    if (activeCategoryIds.length > 0) {
       list = list.filter((p) => {
         const edges = p.categories?.edges ?? [];
-        return edges.some((e) => e?.node?.entityId === activeCategoryId);
+        return edges.some((e) => {
+          const id = e?.node?.entityId;
+          return typeof id === "number" && activeCategoryIds.includes(id);
+        });
+      });
+    }
+
+    const optionEntries = Object.entries(categoryOptionFilters).filter(([, values]) => values.length > 0);
+    if (optionEntries.length > 0) {
+      list = list.filter((p) => {
+        return optionEntries.every(([optionKey, selectedValues]) => {
+          const availableValues = new Set(
+            getOptionValuesForLabelKey(p, optionKey)
+              .map((value) => normalizeOptionValue(value))
+              .filter(Boolean)
+          );
+
+          return selectedValues.some((selected) => {
+            const normalized = normalizeOptionValue(selected);
+            return normalized && availableValues.has(normalized);
+          });
+        });
       });
     }
 
@@ -539,9 +921,24 @@ export default function ProductViewer({
         .map((product) => ({
           product,
           score: scoreProductRelevance(product, queryTokens, normalizedQuery),
+          containsAllTokens: (() => {
+            const corpus = buildProductSearchCorpus(product);
+            if (!corpus.fullText) return false;
+
+            if (corpus.fullText.includes(normalizedQuery)) return true;
+
+            return queryTokens.every((queryToken) =>
+              corpus.tokens.some((candidate) =>
+                candidate.includes(queryToken) || tokenSimilarity(queryToken, candidate) >= 0.7
+              )
+            );
+          })(),
         }))
-        .filter((entry) => entry.score >= 40)
+        .filter((entry) => entry.containsAllTokens || entry.score >= 32)
         .sort((a, b) => {
+          if (a.containsAllTokens !== b.containsAllTokens) {
+            return a.containsAllTokens ? -1 : 1;
+          }
           if (b.score !== a.score) return b.score - a.score;
           return a.product.name.localeCompare(b.product.name);
         })
@@ -553,8 +950,9 @@ export default function ProductViewer({
     remoteProducts,
     filterSourceProducts,
     useFullFilterSource,
-    activeCategoryId,
+    activeCategoryIds,
     brandFilter,
+    categoryOptionFilters,
     priceFilter,
     ratingFilter,
     normalizedSearchQuery,
@@ -567,25 +965,80 @@ export default function ProductViewer({
   
   useEffect(() => {
     setVisibleCount(STEP);
-  }, [activeCategoryId, brandFilter, priceFilter, ratingFilter, searchQuery]);
+  }, [activeCategoryIds, brandFilter, categoryOptionFilters, priceFilter, ratingFilter, searchQuery]);
 
   
   useEffect(() => {
     setCurrentIndices({});
+    setQuantities({});
     setQuickAddMsg({});
     setQuickAddMode({});
+    setExpandedProductIds([]);
     timersRef.current = {};
   }, [remoteProducts]);
 
+  useEffect(() => {
+    const allowed = new Set(filteredProducts.map((p) => p.entityId));
+    setExpandedProductIds((prev) => prev.filter((id) => allowed.has(id)).slice(-MAX_OPEN_ACCORDIONS));
+  }, [filteredProducts]);
+
+  const sortedProducts = useMemo(() => {
+    const sorted = [...filteredProducts];
+
+    const compareText = (a: string, b: string) =>
+      a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+
+    const getMinPriceValue = (p: StorefrontProduct): number => {
+      const range = getPriceRange(p);
+      return range?.min ?? Number.POSITIVE_INFINITY;
+    };
+
+    if (sortBy !== "relevance") {
+      sorted.sort((a, b) => {
+        switch (sortBy) {
+          case "price-asc":
+            return getMinPriceValue(a) - getMinPriceValue(b);
+          case "price-desc":
+            return getMinPriceValue(b) - getMinPriceValue(a);
+          case "name-asc":
+            return compareText(a.name ?? "", b.name ?? "");
+          case "brand-asc":
+            return compareText(getBrandName(a as any), getBrandName(b as any));
+          case "category-asc":
+            return compareText(getPrimaryCategoryName(a), getPrimaryCategoryName(b));
+          default:
+            return 0;
+        }
+      });
+    }
+
+    return sorted;
+  }, [filteredProducts, sortBy]);
+
   const visibleProducts = useMemo(
-    () => filteredProducts.slice(0, visibleCount),
-    [filteredProducts, visibleCount]
+    () => sortedProducts.slice(0, visibleCount),
+    [sortedProducts, visibleCount]
   );
+
+  const summarySpecColumns = useMemo(
+    () => resolveSummarySpecColumns(filteredProducts, 2),
+    [filteredProducts]
+  );
+
+  const desktopSummaryGridTemplate = useMemo(() => {
+    if (summarySpecColumns.length >= 2) {
+      return "minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)";
+    }
+    if (summarySpecColumns.length === 1) {
+      return "minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)";
+    }
+    return "minmax(0,1.9fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)";
+  }, [summarySpecColumns]);
 
   const handleLoadMore = async () => {
     
-    if (visibleCount < filteredProducts.length) {
-      setVisibleCount((c) => Math.min(c + STEP, filteredProducts.length));
+    if (visibleCount < sortedProducts.length) {
+      setVisibleCount((c) => Math.min(c + STEP, sortedProducts.length));
       return;
     }
 
@@ -613,13 +1066,58 @@ export default function ProductViewer({
     });
   };
 
-  const showByCategory = (categoryEntityId: number | null) => {
-    setActiveCategoryId(categoryEntityId);
+  const showByCategory = (categoryEntityIds: number[]) => {
+    setActiveCategoryIds(Array.isArray(categoryEntityIds) ? categoryEntityIds : []);
   };
 
-  const handleQuickAdd = async (e: React.MouseEvent, p: StorefrontProduct) => {
+  const toggleExpandedProduct = (productId: number) => {
+    setExpandedProductIds((prev) => {
+      if (prev.includes(productId)) {
+        return prev.filter((id) => id !== productId);
+      }
+
+      const next = [...prev, productId];
+      if (next.length > MAX_OPEN_ACCORDIONS) {
+        return next.slice(next.length - MAX_OPEN_ACCORDIONS);
+      }
+      return next;
+    });
+  };
+
+  const categoryNameById = useMemo(() => {
+    const map = new Map<number, string>();
+
+    const visit = (nodes: CategoryNode[]) => {
+      for (const node of nodes) {
+        if (typeof node?.entityId === "number") {
+          map.set(node.entityId, String(node.name ?? "").trim() || "Products");
+        }
+        if (Array.isArray(node?.children) && node.children.length > 0) {
+          visit(node.children);
+        }
+      }
+    };
+
+    visit(categories ?? []);
+    return map;
+  }, [categories]);
+
+  const activeCategoryLabel = useMemo(() => {
+    if (activeCategoryIds.length === 0) return "Products";
+
+    const labels = activeCategoryIds
+      .map((id) => categoryNameById.get(id))
+      .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
+
+    if (labels.length === 0) return "Products";
+    if (labels.length <= 2) return labels.join(" + ");
+    return `${labels.slice(0, 2).join(" + ")} +${labels.length - 2}`;
+  }, [activeCategoryIds, categoryNameById]);
+
+  const handleQuickAdd = async (e: React.MouseEvent, p: StorefrontProduct, quantity = 1) => {
     e.stopPropagation();
     const productId = p.entityId;
+    const safeQty = Math.max(1, Math.min(99, Math.floor(quantity || 1)));
 
     const mode = quickAddMode[productId];
     if (mode === "select" || mode === "loading") {
@@ -630,7 +1128,7 @@ export default function ProductViewer({
 
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
-      await addToCart({ productId, quantity: 1 });
+      await addToCart({ productId, quantity: safeQty });
       fetchCart(); 
       setDropdownOpen(true); 
     } catch (err: any) {
@@ -690,9 +1188,55 @@ export default function ProductViewer({
     return adding[productId] ? "Adding…" : "Add to Cart";
   };
 
+  const getProminentButtonClasses = (productId: number) => {
+    const mode = quickAddMode[productId] ?? "default";
+    const isBusy = !!adding[productId] || mode === "loading";
+
+    if (mode === "select") {
+      return `
+        rounded-lg px-6 py-3 text-sm font-semibold
+        bg-slate-500 text-white
+        shadow-md transition hover:bg-slate-600 hover:shadow-lg
+      `;
+    }
+
+    if (mode === "loading") {
+      return `
+        rounded-lg px-6 py-3 text-sm font-semibold
+        bg-slate-500 text-white
+        shadow-md opacity-95 cursor-wait transition
+      `;
+    }
+
+    return `
+      rounded-lg px-6 py-3 text-sm font-semibold
+      border border-[#1E3A5F] bg-[#1E3A5F] text-white
+      shadow-md transition hover:bg-[#162E4B] hover:shadow-lg
+      disabled:opacity-60 hover:cursor-pointer
+      ${isBusy ? "cursor-wait" : ""}
+    `;
+  };
+
   const canLoadMore =
-    filteredProducts.length > 0 &&
-    (visibleCount < filteredProducts.length || (!useFullFilterSource && !!remotePageInfo?.hasNextPage));
+    sortedProducts.length > 0 &&
+    (visibleCount < sortedProducts.length || (!useFullFilterSource && !!remotePageInfo?.hasNextPage));
+
+  const sortLabel = useMemo(() => {
+    switch (sortBy) {
+      case "price-asc":
+        return "Price: Low to High";
+      case "price-desc":
+        return "Price: High to Low";
+      case "name-asc":
+        return "Name";
+      case "brand-asc":
+        return "Brand";
+      case "category-asc":
+        return "Category";
+      default:
+        return "Sort by";
+    }
+  }, [sortBy]);
 
   return (
     <div className="flex flex-col w-full h-full items-center">
@@ -700,7 +1244,7 @@ export default function ProductViewer({
 
       <div
         id="product-search-top"
-        className="sticky top-28 z-40 hidden w-full border-b border-[#1E3A5F]/10 bg-white/95 md:block"
+        className="sticky top-28 z-40 hidden w-full bg-white/95 md:block relative"
       >
         <ProductSearchBar
           inputId="product-search-desktop"
@@ -709,6 +1253,17 @@ export default function ProductViewer({
             if (onSearchQueryChange) onSearchQueryChange(next);
           }}
         />
+        <button
+          type="button"
+          onClick={() => setIsTabletFilterOpen((prev) => !prev)}
+          className="flex w-full justify-center border-t border-[#1E3A5F]/20 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA] min-[1201px]:hidden"
+          aria-expanded={isTabletFilterOpen}
+          aria-label="Toggle filters"
+        >
+          {isTabletFilterOpen ? "Hide Filters" : "Filters"}
+        </button>
+        <div className="border-b border-[#1E3A5F]/10" />
+        <div id="tablet-filter-dropdown-anchor" className="absolute top-full left-0 w-full z-50" />
       </div>
 
       <div
@@ -751,37 +1306,88 @@ export default function ProductViewer({
           products={filterSourceProducts}
           showByCategory={showByCategory}
           onChangeBrands={setBrandFilter}
+          onChangeCategoryOptionValues={setCategoryOptionFilters}
           onChangePrice={setPriceFilter}
           onChangeRating={setRatingFilter}
           mobileOpen={isMobileFilterOpen}
+          tabletOpen={isTabletFilterOpen}
           onCloseMobile={() => setIsMobileFilterOpen(false)}
+          onCloseTablet={() => setIsTabletFilterOpen(false)}
         />
 
-        <div className="flex flex-col justify-center w-full p-6 md:p-8 gap-6 bg-white/75">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex flex-col">
-              <h2 className="text-xl font-semibold">Products</h2>
-              <p className="text-sm text-gray-500">
-                Showing {filteredProducts.length === 0 ? 0 : 1}–
-                {Math.min(visibleCount, filteredProducts.length)} of {filteredProducts.length}
+        <div className="flex flex-col justify-start w-full p-6 md:p-8 gap-6 bg-white/75">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1E3A5F]/10 bg-[#F4F8FC] px-3 py-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
+                {activeCategoryLabel}
+              </h2>
+              <span className="h-1 w-1 rounded-full bg-[#1E3A5F]/35" aria-hidden="true" />
+              <p className="truncate text-xs text-[#35597E]">
+                {sortedProducts.length === 0
+                  ? "Showing 0 of 0"
+                  : `Showing 1-${Math.min(visibleCount, sortedProducts.length)} of ${sortedProducts.length}`}
               </p>
             </div>
-            {remoteLoading && (
-              <div className="text-sm text-gray-500">Loading…</div>
-            )}
+
+            <div className="flex items-center gap-2">
+              <label htmlFor="product-sort" className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#35597E]">
+                Sort
+              </label>
+              <select
+                id="product-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="rounded-md border border-[#1E3A5F]/20 bg-white px-2 py-1 text-xs text-[#1E3A5F] focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                aria-label="Sort products"
+                title={`Sorting by ${sortLabel}`}
+              >
+                <option value="relevance">Sort by</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="name-asc">Name</option>
+                <option value="brand-asc">Brand</option>
+                <option value="category-asc">Category</option>
+              </select>
+
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 scroll-mt-24">
-            {filteredProducts.length === 0 ? (
+          <div className="rounded-xl border border-[#1E3A5F]/15 bg-[#F9FBFD] overflow-hidden">
+            <div
+              className="hidden lg:grid gap-3 border-b border-[#1E3A5F]/10 bg-[#EEF3F8] px-4 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-[#1E3A5F]"
+              style={{ gridTemplateColumns: desktopSummaryGridTemplate }}
+            >
+              <span>Name</span>
+              <span>Brand</span>
+              <span>SKU</span>
+              <span>Category</span>
+              {summarySpecColumns.map((col) => (
+                <span key={col.key}>{col.label}</span>
+              ))}
+              <span className="text-right">Price</span>
+            </div>
+
+            <div className="divide-y divide-[#1E3A5F]/10 scroll-mt-24">
+            {sortedProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
               </div>
             ) : (
               visibleProducts.map((p) => {
                 const productId = p.entityId;
+                const isExpanded = expandedProductIds.includes(productId);
 
                 const rawDesc = (p.description ?? "").replace(/<[^>]*>/g, "");
                 const description = rawDesc.length > 110 ? rawDesc.slice(0, 110) + "…" : rawDesc;
+                const sku = getProductSku(p as any);
+                const brand = getBrandName(p as any);
+                const category = getPrimaryCategoryName(p);
+                const specEntries = summarySpecColumns.map((col) => ({
+                  key: col.key,
+                  label: col.label,
+                  value: getSummarySpecValue(p, col),
+                }));
+                const importantDetails = getImportantDetails(p, 3);
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
@@ -796,146 +1402,264 @@ export default function ProductViewer({
                 return (
                   <div
                     key={productId}
-                    onClick={() => {
-                      clearQuickUiFor(productId);
-                      handleShowModal(true, productId, undefined, p);
-                    }}
-                    className="
-                      group relative w-full rounded-md p-5
-                      border border-[#D9DEE4] bg-white
-                      transition-transform duration-200 ease-out
-                      hover:shadow-md hover:-translate-y-[-4px] hover:cursor-pointer
-                      flex flex-col min-h-[600px]
-                    "
+                    className="w-full bg-white"
                   >
-                    <div className="min-h-[52px] flex items-center justify-center">
-                      <h3 className="text-lg text-center font-semibold leading-snug max-h-[3rem] overflow-hidden">
-                        {p.name}
-                      </h3>
-                    </div>
-
-                    <div className="mt-3 w-full flex justify-center"
-                         onTouchStart={handleTouchStart}
-                         onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearQuickUiFor(productId);
+                        toggleExpandedProduct(productId);
+                      }}
+                      className="w-full px-4 py-3 text-left transition hover:bg-[#F4F8FC] hover:cursor-pointer"
+                      aria-expanded={isExpanded}
                     >
-                      <div className="relative h-[220px] w-[220px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80">
-                        {currentImg?.url ? (
-                          <Image
-                            fill
-                            src={currentImg.url}
-                            alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
-                            className="object-contain p-3"
-                            sizes="220px"
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-gray-200 flex items-center justify-center text-sm text-gray-500">
-                            No image
-                          </div>
-                        )}
+                      <div
+                        className="hidden lg:grid gap-3 items-center text-sm"
+                        style={{ gridTemplateColumns: desktopSummaryGridTemplate }}
+                      >
+                        <span className="font-semibold text-[#0E2A47] truncate">{p.name}</span>
+                        <span className="font-semibold text-[#1E3A5F] truncate">{brand}</span>
+                        <span className="text-gray-700 truncate">{sku}</span>
+                        <span className="text-gray-700 truncate">{category}</span>
+                        {specEntries.map((entry) => (
+                          <span key={entry.key} className="text-gray-700 truncate">{entry.value}</span>
+                        ))}
+                        <span className="text-right font-semibold text-[#1E3A5F]">{formatPriceRange(priceRange)}</span>
                       </div>
-                    </div>
 
-                    <div className="mt-3 mb-3 h-[44px] flex items-center justify-center">
-                      {totalImages > 1 ? (
-                        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              prevImage(productId, totalImages);
-                            }}
-                            className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-                            type="button"
-                            title="Previous image"
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm lg:hidden">
+                        <div className="font-semibold text-[#1E3A5F] col-span-2 truncate">{p.name}</div>
+                        <div><span className="font-medium">Brand:</span> {brand}</div>
+                        <div><span className="font-medium">SKU:</span> {sku}</div>
+                        <div><span className="font-medium">Category:</span> {category}</div>
+                        {specEntries.map((entry) => (
+                          <div key={entry.key}><span className="font-medium">{entry.label}:</span> {entry.value}</div>
+                        ))}
+                        <div className="font-semibold text-[#1E3A5F]"><span className="font-medium text-gray-800">Price:</span> {formatPriceRange(priceRange)}</div>
+                      </div>
+                    </button>
+
+                    <div
+                      className={`grid overflow-hidden transition-all duration-300 ease-out ${
+                        isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                      }`}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="min-h-0">
+                        <div className="border-t border-[#1E3A5F]/10 bg-white px-4 py-4 md:px-5 md:py-5">
+                        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[260px_1fr]">
+                          <div
+                            className="w-full flex flex-col items-center"
+                            onTouchStart={handleTouchStart}
+                            onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
                           >
-                            <FaArrowLeft />
-                          </button>
-
-                          <span className="w-[64px] text-center text-xs text-gray-600">{`${currentIndex + 1}/${totalImages}`}</span>
-
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              nextImage(productId, totalImages);
-                            }}
-                            className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-                            type="button"
-                            title="Next image"
-                          >
-                            <FaArrowRight />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="w-full flex items-center justify-center opacity-0 select-none">
-                          <span className="text-xs w-[64px] text-center">0/0</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="h-[54px] flex items-center justify-center">
-                      {totalImages > 1 ? (
-                        <div className="w-full overflow-x-auto" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex gap-2 px-1 pb-1 justify-center">
-                            {images.map((img, idx) => (
-                              <button
-                                key={img.url}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
-                                }}
-                                className={`shrink-0 rounded-sm border transition ${idx === currentIndex
-                                  ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
-                                  : "border-[#1E3A5F]/15 bg-white"
-                                  }`}
-                                title={`Image ${idx + 1}`}
-                              >
+                            <div className="relative h-[220px] w-[220px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80">
+                              {currentImg?.url ? (
                                 <Image
-                                  src={img.url}
-                                  alt={img.alt ?? p.defaultImage?.altText ?? p.name}
-                                  width={44}
-                                  height={44}
-                                  className="rounded-sm object-contain p-1"
+                                  fill
+                                  src={currentImg.url}
+                                  alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
+                                  className="object-contain p-3"
+                                  sizes="220px"
                                 />
-                              </button>
-                            ))}
+                              ) : (
+                                <div className="w-full h-full bg-gray-200 flex items-center justify-center text-sm text-gray-500">
+                                  No image
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="mt-3 mb-2 h-[44px] flex items-center justify-center">
+                              {totalImages > 1 ? (
+                                <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      prevImage(productId, totalImages);
+                                    }}
+                                    className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
+                                    type="button"
+                                    title="Previous image"
+                                  >
+                                    <FaArrowLeft />
+                                  </button>
+
+                                  <span className="w-[64px] text-center text-xs text-gray-600">{`${currentIndex + 1}/${totalImages}`}</span>
+
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      nextImage(productId, totalImages);
+                                    }}
+                                    className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
+                                    type="button"
+                                    title="Next image"
+                                  >
+                                    <FaArrowRight />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="w-full flex items-center justify-center opacity-0 select-none">
+                                  <span className="text-xs w-[64px] text-center">0/0</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {totalImages > 1 ? (
+                              <div className="w-full overflow-x-auto" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex gap-2 px-1 pb-1 justify-center">
+                                  {images.map((img, idx) => (
+                                    <button
+                                      key={img.url}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
+                                      }}
+                                      className={`shrink-0 rounded-sm border transition ${idx === currentIndex
+                                        ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
+                                        : "border-[#1E3A5F]/15 bg-white"
+                                        }`}
+                                      title={`Image ${idx + 1}`}
+                                    >
+                                      <Image
+                                        src={img.url}
+                                        alt={img.alt ?? p.defaultImage?.altText ?? p.name}
+                                        width={44}
+                                        height={44}
+                                        className="rounded-sm object-contain p-1"
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+
+                          <div className="flex h-full flex-col gap-3">
+                            <div>
+                              <h3 className="text-lg font-semibold text-[#1E3A5F]">{p.name}</h3>
+                              <p className="mt-1 text-sm text-gray-600">{description}</p>
+                            </div>
+
+                            {importantDetails.length > 0 && (
+                              <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
+                                {importantDetails.map((detail) => (
+                                  <li key={detail}>{detail}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            <div className="flex flex-wrap gap-2 text-xs">
+                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">Brand: {brand}</span>
+                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">SKU: {sku}</span>
+                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">Category: {category}</span>
+                              {specEntries.map((entry) => (
+                                <span key={entry.key} className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">
+                                  {entry.label}: {entry.value}
+                                </span>
+                              ))}
+                            </div>
+
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-3">
+                                <Link
+                                  href={withProductIdQuery(toProductUrl(p.path), productId)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-4 py-2 text-sm font-medium text-[#1E3A5F] transition hover:bg-[#F4F8FC]"
+                                >
+                                  View Product Page
+                                </Link>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleShowModal(true, productId, undefined, p);
+                                  }}
+                                  className="rounded-md border border-black/10 bg-white px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 hover:cursor-pointer"
+                                >
+                                  Quick View
+                                </button>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-end gap-3">
+                                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#1E3A5F]/25 bg-white">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setQuantities((prev) => {
+                                        const current = Math.max(1, Number(prev[productId] ?? 1));
+                                        return { ...prev, [productId]: Math.max(1, current - 1) };
+                                      });
+                                    }}
+                                    className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer"
+                                    aria-label="Decrease quantity"
+                                  >
+                                    -
+                                  </button>
+
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={1}
+                                    max={99}
+                                    value={Math.max(1, Number(quantities[productId] ?? 1))}
+                                    onChange={(e) => {
+                                      const raw = Number.parseInt(e.target.value, 10);
+                                      const next = Number.isFinite(raw) ? Math.max(1, Math.min(99, raw)) : 1;
+                                      setQuantities((prev) => ({ ...prev, [productId]: next }));
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-14 border-x border-[#1E3A5F]/20 bg-white px-2 py-2 text-center text-sm font-semibold text-[#1E3A5F] outline-none"
+                                    aria-label="Quantity"
+                                  />
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setQuantities((prev) => {
+                                        const current = Math.max(1, Number(prev[productId] ?? 1));
+                                        return { ...prev, [productId]: Math.min(99, current + 1) };
+                                      });
+                                    }}
+                                    className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer"
+                                    aria-label="Increase quantity"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+
+                                <button
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleQuickAdd(e, p, Math.max(1, Number(quantities[productId] ?? 1)));
+                                  }}
+                                  disabled={!!adding[productId]}
+                                  className={getProminentButtonClasses(productId)}
+                                  type="button"
+                                  title="Add selected quantity to cart"
+                                >
+                                  {getButtonLabel(productId)}
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      ) : (
-                        <div className="opacity-0 select-none">thumbnails</div>
-                      )}
-                    </div>
-
-                    <div className="mt-3 min-h-[72px] flex items-start justify-center">
-                      <p className="text-center text-sm text-gray-600 leading-relaxed max-h-[4.5rem] overflow-hidden">
-                        {description}
-                      </p>
-                    </div>
-
-                    <div className="mt-auto pt-4">
-                      <div className="w-full flex items-center justify-between gap-3">
-                        <p className="text-base font-semibold text-[#1E3A5F]">
-                          {formatPriceRange(priceRange)}
-                        </p>
-
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleQuickAdd(e, p);
-                          }}
-                          disabled={!!adding[productId]}
-                          className={getButtonClasses(productId)}
-                          type="button"
-                          title="Add 1 to cart"
-                        >
-                          {getButtonLabel(productId)}
-                        </button>
+                      </div>
                       </div>
                     </div>
                   </div>
                 );
               })
             )}
+            </div>
           </div>
 
           {canLoadMore && (

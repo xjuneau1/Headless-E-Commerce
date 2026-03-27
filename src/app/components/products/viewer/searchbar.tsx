@@ -22,7 +22,7 @@ export default function ProductSearchBar({
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Search by product name, brand, or description"
+            placeholder="Search by name, brand, description, or options"
             className="w-full bg-transparent text-sm text-[#1E3A5F] placeholder:text-[#1E3A5F]/45 outline-none"
             autoComplete="off"
           />

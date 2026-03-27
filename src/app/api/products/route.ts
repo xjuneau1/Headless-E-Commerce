@@ -29,18 +29,23 @@ export async function GET(req: Request) {
                     node {
                       entityId
                       name
+                      brand {
+                        entityId
+                        name
+                        path
+                      }
                       path
                       description
                       sku
                       plainTextDescription
                       addToCartUrl
-                      productOptions{
+                      options {
                         edges {
                           node {
                             entityId
                             displayName
                             isRequired
-                            optionValues {
+                            values {
                               edges {
                                 node {
                                   label
