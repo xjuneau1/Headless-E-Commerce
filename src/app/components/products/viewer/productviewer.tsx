@@ -658,7 +658,7 @@ export default function ProductViewer({
 
     if (mode === "select") {
       return `
-        px-4 py-2 rounded-xl
+        px-4 py-2 rounded-md
         bg-slate-500 hover:bg-slate-600 text-white
         shadow-sm hover:shadow-md transition
         hover:scale-[1.03]
@@ -667,7 +667,7 @@ export default function ProductViewer({
 
     if (mode === "loading") {
       return `
-        px-4 py-2 rounded-xl
+        px-4 py-2 rounded-md
         bg-slate-500 text-white
         shadow-sm transition
         opacity-95
@@ -676,7 +676,7 @@ export default function ProductViewer({
     }
 
     return `
-      px-4 py-2 rounded-xl
+      px-4 py-2 rounded-md
       border border-[#1E3A5F] bg-[#1E3A5F] hover:bg-[#162E4B] text-white
       shadow-sm hover:shadow-md transition hover:scale-[1.03]
       disabled:opacity-60 hover:cursor-pointer
@@ -801,7 +801,7 @@ export default function ProductViewer({
                       handleShowModal(true, productId, undefined, p);
                     }}
                     className="
-                      group relative w-full rounded-2xl p-5
+                      group relative w-full rounded-md p-5
                       border border-[#D9DEE4] bg-white
                       transition-transform duration-200 ease-out
                       hover:shadow-md hover:-translate-y-[-4px] hover:cursor-pointer
@@ -818,7 +818,7 @@ export default function ProductViewer({
                          onTouchStart={handleTouchStart}
                          onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
                     >
-                      <div className="relative h-[220px] w-[220px] overflow-hidden rounded-xl border border-[#1E3A5F]/12 bg-white/80">
+                      <div className="relative h-[220px] w-[220px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80">
                         {currentImg?.url ? (
                           <Image
                             fill
@@ -835,7 +835,7 @@ export default function ProductViewer({
                       </div>
                     </div>
 
-                    <div className="mt-3 h-[44px] flex items-center justify-center">
+                    <div className="mt-3 mb-3 h-[44px] flex items-center justify-center">
                       {totalImages > 1 ? (
                         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
                           <button
@@ -883,7 +883,7 @@ export default function ProductViewer({
                                   e.stopPropagation();
                                   setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
                                 }}
-                                className={`shrink-0 rounded-md border transition ${idx === currentIndex
+                                className={`shrink-0 rounded-sm border transition ${idx === currentIndex
                                   ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
                                   : "border-[#1E3A5F]/15 bg-white"
                                   }`}
@@ -894,7 +894,7 @@ export default function ProductViewer({
                                   alt={img.alt ?? p.defaultImage?.altText ?? p.name}
                                   width={44}
                                   height={44}
-                                  className="rounded-md object-contain p-1"
+                                  className="rounded-sm object-contain p-1"
                                 />
                               </button>
                             ))}
@@ -945,7 +945,7 @@ export default function ProductViewer({
                 onClick={handleLoadMore}
                 disabled={remoteLoadingMore}
                 className="
-                  px-5 py-3 rounded-xl
+                  px-5 py-3 rounded-md
                   border border-black/10
                   bg-white shadow-sm hover:shadow hover:cursor-pointer
                   hover:bg-gray-100

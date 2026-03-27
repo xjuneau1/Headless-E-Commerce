@@ -64,7 +64,7 @@ function RemovePill({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="
-        rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em]
+        rounded-md border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em]
         text-[#1E3A5F] hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8
         transition hover:cursor-pointer
       "
@@ -275,7 +275,7 @@ export default function FilterBar({
           <button
             type="button"
             onClick={clearAll}
-            className="rounded-full border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
+            className="rounded-md border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
           >
             Clear All
           </button>
@@ -300,19 +300,19 @@ export default function FilterBar({
                   type="button"
                   className={`
                   relative group w-full text-left
-                  px-4 py-2 rounded-full transition-all duration-200 border hover:cursor-pointer
+                  px-4 py-2 rounded-md transition-all duration-200 border hover:cursor-pointer
                   ${isActive
                       ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/10 text-[#1E3A5F]"
                       : "bg-white/80 text-gray-800 border-[#1E3A5F]/12 hover:border-[#1E3A5F]/35 hover:bg-white"
                     }
                 `}
                 >
-                  <span className="relative z-10 flex items-center justify-between">
-                    <span className="font-medium truncate">{category.name}</span>
+                  <span className="relative z-10 flex items-center">
                     <span
                       className={`h-2 w-2 rounded-full ${isActive ? "bg-[#1E3A5F]" : "bg-gray-500"
                         }`}
                     />
+                    <span className="font-medium truncate ml-2">{category.name}</span>
                   </span>
                 </button>}
               </div>
@@ -388,7 +388,7 @@ export default function FilterBar({
                 key={p.label}
                 type="button"
                 onClick={() => setQuickRange(p.min, p.max)}
-                className="rounded-full border border-[#1E3A5F]/15 bg-white/80 px-3 py-1.5 text-sm text-gray-700 transition hover:border-[#1E3A5F]/35 hover:bg-white"
+                className="rounded-md border border-[#1E3A5F]/15 bg-white/80 px-3 py-1.5 text-sm text-gray-700 transition hover:border-[#1E3A5F]/35 hover:bg-white"
               >
                 {p.label}
               </button>
@@ -422,14 +422,14 @@ export default function FilterBar({
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="rounded-full border border-[#1E3A5F]/20 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                 >
                   Clear All
                 </button>
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                   aria-label="Close filters"
                 >
                   <FaTimes className="text-base" />

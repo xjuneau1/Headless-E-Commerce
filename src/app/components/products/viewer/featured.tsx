@@ -210,7 +210,7 @@ function FeaturedCard({
     <div
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
       className={`
-        group relative w-full rounded-2xl ${padding} ${minH}
+        group relative w-full rounded-md ${padding} ${minH}
         border border-[#D9DEE4] bg-white
         hover:shadow-md transition-transform duration-200 ease-out
         flex flex-col

@@ -48,7 +48,7 @@ export default function FeaturedBanner({ count }: { count: number }) {
               onClick={handleScrollToProducts}
               whileTap={{ scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 28 }}
-              className="inline-flex items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[#162E4B] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
+              className="inline-flex items-center justify-center rounded-md border border-[#1E3A5F] bg-[#1E3A5F] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[#162E4B] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
             >
               Shop all products →
             </motion.a>

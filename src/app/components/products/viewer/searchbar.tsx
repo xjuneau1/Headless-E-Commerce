@@ -15,7 +15,7 @@ export default function ProductSearchBar({
     <div className="h-full w-full bg-white/95 px-4 py-4 backdrop-blur-sm sm:px-6 lg:px-8">
       <div className="mx-auto flex h-full w-full max-w-7xl items-center">
 
-        <div className="flex min-h-[50px] w-full items-center gap-2 rounded-2xl border border-[#1E3A5F]/18 bg-[#F7FAFC] px-4 py-3 shadow-sm">
+        <div className="flex min-h-[50px] w-full items-center gap-2 rounded-md border border-[#1E3A5F]/18 bg-[#F7FAFC] px-4 py-3 shadow-sm">
           <FaSearch className="text-[#1E3A5F]/60" aria-hidden="true" />
           <input
             id={inputId}
@@ -31,7 +31,7 @@ export default function ProductSearchBar({
             <button
               type="button"
               onClick={() => onChange("")}
-              className="rounded-full border border-[#1E3A5F]/18 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
+              className="rounded-md border border-[#1E3A5F]/18 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
             >
               Clear
             </button>

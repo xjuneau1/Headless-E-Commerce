@@ -16,7 +16,7 @@ function NavLink({
       href={href}
       className="
         inline-flex items-center
-        px-4 py-2 rounded-full
+        px-4 py-2 rounded-md
         text-sm md:text-base font-semibold uppercase tracking-[0.08em] text-gray-700
         border border-transparent
         hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F]
