@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 
@@ -32,6 +33,8 @@ function getProductStartingPriceText(product: StorefrontProduct): string {
   return "Starting at Price unavailable";
 }
 
+const COPIES = 3;
+
 export default function Featured({
   featured,
   handleShowModal,
@@ -39,159 +42,179 @@ export default function Featured({
   featured: StorefrontProduct[];
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
 }) {
-  if (!featured || featured.length === 0) return null;
+  const count = featured?.length ?? 0;
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [highlightStep, setHighlightStep] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // rawIndexRef tracks the actual scroll position across the tripled list
+  const rawIndexRef = useRef(count);
+  const GAP = 20;
 
-  const desktopPageSize = 6;
-  const shouldRotateDesktop = featured.length > desktopPageSize;
-  const desktopPageCount = Math.ceil(featured.length / desktopPageSize);
-  const [desktopPage, setDesktopPage] = useState(0);
-  const [isDesktopHovered, setIsDesktopHovered] = useState(false);
+  // Triple items so we can scroll infinitely in both directions
+  const loopItems = useMemo(
+    () => Array.from({ length: COPIES }, () => featured).flat(),
+    [featured]
+  );
 
+  const getItemWidth = useCallback((): number => {
+    const first = containerRef.current?.children[0] as HTMLElement | undefined;
+    return first ? first.offsetWidth + GAP : 320;
+  }, []);
+
+  const navigateTo = useCallback((rawTarget: number, opts?: { resetHighlight?: boolean }) => {
+    const container = containerRef.current;
+    if (!container || count === 0) return;
+
+    rawIndexRef.current = rawTarget;
+    const display = ((rawTarget % count) + count) % count;
+    setActiveIdx(display);
+    if (opts?.resetHighlight ?? true) setHighlightStep(0);
+
+    const itemWidth = getItemWidth();
+    container.scrollTo({ left: rawTarget * itemWidth, behavior: "smooth" });
+
+    // After the scroll animation, silently snap back to the middle copy
+    // so we always have room to scroll in both directions.
+    const normalized = display + count;
+    if (normalized !== rawTarget) {
+      const snap = rawTarget;
+      setTimeout(() => {
+        if (rawIndexRef.current !== snap || !containerRef.current) return;
+        containerRef.current.scrollLeft = normalized * itemWidth;
+        rawIndexRef.current = normalized;
+      }, 420);
+    }
+  }, [count, getItemWidth]);
+
+  // Scroll to the start of the middle copy on mount (after first paint)
   useEffect(() => {
-    setDesktopPage(0);
-  }, [featured.length]);
+    if (count === 0) return;
+    const raf = requestAnimationFrame(() => {
+      if (!containerRef.current) return;
+      rawIndexRef.current = count;
+      containerRef.current.scrollLeft = count * getItemWidth();
+    });
+    return () => cancelAnimationFrame(raf);
+  // run once on mount only
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // Auto-cycle highlights one-by-one, then advances carousel after every 4th highlight.
   useEffect(() => {
-    if (!shouldRotateDesktop || isDesktopHovered) return;
+    const updateScreenSize = () => {
+      setViewportWidth(window.innerWidth);
+    };
 
-    const interval = window.setInterval(() => {
-      setDesktopPage((prev) => (prev + 1) % desktopPageCount);
-    }, 5000);
+    updateScreenSize();
+    window.addEventListener("resize", updateScreenSize);
 
     return () => {
-      window.clearInterval(interval);
+      window.removeEventListener("resize", updateScreenSize);
     };
-  }, [shouldRotateDesktop, desktopPageCount, isDesktopHovered]);
+  }, []);
 
-  const desktopVisibleFeatured = useMemo<(StorefrontProduct | null)[]>(() => {
-    if (!shouldRotateDesktop) return featured;
-    const start = desktopPage * desktopPageSize;
-    const pageItems = featured.slice(start, start + desktopPageSize);
-    if (pageItems.length >= desktopPageSize) return pageItems;
+  // Auto-cycle highlights one-by-one; batch size is responsive by viewport width.
+  useEffect(() => {
+    if (isPaused || count <= 1) return;
+    const id = window.setInterval(() => {
+      setHighlightStep((prev) => {
+        const highlightBatchSize =
+          viewportWidth < 768 ? 2 : viewportWidth <= 1200 ? 3 : 4;
+        const maxStep = Math.min(highlightBatchSize - 1, count - 1);
+        if (prev < maxStep) {
+          const nextStep = prev + 1;
+          setActiveIdx((rawIndexRef.current + nextStep) % count);
+          return nextStep;
+        }
 
-    return [
-      ...pageItems,
-      ...Array.from({ length: desktopPageSize - pageItems.length }, () => null),
-    ];
-  }, [shouldRotateDesktop, desktopPage, featured]);
-  
+        navigateTo(rawIndexRef.current + 1, { resetHighlight: false });
+        return 0;
+      });
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [isPaused, count, viewportWidth, navigateTo]);
+
+  if (!featured || featured.length === 0) return null;
 
   return (
     <>
-      {featured.length === 1 && (
-        <div className="mb-16 flex min-h-[66vh] flex-col items-center justify-center px-6 py-8 md:flex-row">
-
-          {featured.map((product) => (
+      <div
+        className="w-full py-6"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+      >
+        <div
+          ref={containerRef}
+          className="flex gap-5 overflow-x-scroll px-6 pt-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {loopItems.map((product, idx) => (
             <FeaturedCard
-              
-              key={product.entityId}
+              key={`${product.entityId}-${idx}`}
               product={product}
               handleShowModal={handleShowModal}
-              size="large"
+              isActive={count > 0 && idx % count === activeIdx}
             />
           ))}
         </div>
-      )}
 
-      {featured.length > 1 && featured.length < 3 && (
-        <div className="mb-16 flex min-h-[66vh] w-full flex-col items-center justify-center gap-10 px-6 py-8 md:flex-row">
-          {featured.map((product) => (
-            <FeaturedCard
-              
-              key={product.entityId}
-              product={product}
-              handleShowModal={handleShowModal}
-              size="large"
-            />
-          ))}
-        </div>
-      )}
+        {count > 1 && (
+          <div className="mt-4 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigateTo(rawIndexRef.current - 1, { resetHighlight: true })}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:bg-[#F4F8FC] hover:shadow-md"
+              aria-label="Previous product"
+            >
+              <FaChevronLeft className="text-xs" />
+            </button>
 
-      {featured.length >= 3 && (
-        <div className="mb-16 flex min-h-[66vh] w-full flex-col items-center justify-center px-6 py-8">
-          <div className="mb-4 text-sm text-black/60 md:hidden">Swipe to view →</div>
-
-          <div className="flex w-full flex-row items-center justify-start gap-6 overflow-x-auto pb-3 scroll-smooth md:hidden">
-            {featured.map((product) => (
-              <FeaturedCard
-                key={product.entityId}
-                product={product}
-                handleShowModal={handleShowModal}
-                size="small"
-                cardClassName="min-w-[320px]"
-              />
-            ))}
-          </div>
-
-          <div
-            className="hidden w-full max-w-[1320px] justify-items-center gap-8 md:grid md:grid-cols-2 md:gap-10 xl:grid-cols-3"
-            onMouseEnter={() => setIsDesktopHovered(true)}
-            onMouseLeave={() => setIsDesktopHovered(false)}
-          >
-            {desktopVisibleFeatured.map((product, idx) => (
-              product ? (
-                <FeaturedCard
-                  key={product.entityId}
-                  product={product}
-                  handleShowModal={handleShowModal}
-                  size="small"
-                  cardClassName="w-full max-w-[380px]"
-                />
-              ) : (
-                <div
-                  key={`featured-placeholder-${desktopPage}-${idx}`}
-                  className="w-full max-w-[380px] min-h-[460px] opacity-0 pointer-events-none"
-                  aria-hidden="true"
-                />
-              )
-            ))}
-          </div>
-
-          {shouldRotateDesktop && (
-            <div className="mt-6 hidden items-center gap-2 md:flex">
-              {Array.from({ length: desktopPageCount }).map((_, idx) => (
+            <div className="flex items-center gap-2">
+              {featured.map((_, idx) => (
                 <button
-                  key={`featured-page-${idx}`}
+                  key={`dot-${idx}`}
                   type="button"
-                  onClick={() => setDesktopPage(idx)}
-                  className={`h-2.5 rounded-full transition hover:cursor-pointer ${
-                    desktopPage === idx ? "w-7 bg-[#1E3A5F]" : "w-2.5 bg-[#1E3A5F]/25 hover:bg-[#1E3A5F]/40"
+                  onClick={() => navigateTo(idx + count, { resetHighlight: true })}
+                  className={`h-2 rounded-full transition-all hover:cursor-pointer ${
+                    idx === activeIdx
+                      ? "w-6 bg-[#1E3A5F]"
+                      : "w-2 bg-[#1E3A5F]/25 hover:bg-[#1E3A5F]/45"
                   }`}
-                  aria-label={`Show featured page ${idx + 1}`}
+                  aria-label={`Go to product ${idx + 1}`}
                 />
               ))}
             </div>
-          )}
-        </div>
-      )}
-      <div id={"products"} className="mt-4">{" "}</div>
+
+            <button
+              type="button"
+              onClick={() => navigateTo(rawIndexRef.current + 1, { resetHighlight: true })}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:bg-[#F4F8FC] hover:shadow-md"
+              aria-label="Next product"
+            >
+              <FaChevronRight className="text-xs" />
+            </button>
+          </div>
+        )}
+      </div>
+      <div id="products" className="mt-4">{" "}</div>
     </>
   );
 }
 
 function FeaturedCard({
   product,
-  size,
   handleShowModal,
-  cardClassName,
-  
+  isActive,
 }: {
   product: StorefrontProduct;
-  size: "small" | "large";
   handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
-  cardClassName?: string;
-  
+  isActive: boolean;
 }) {
-  const frame = size === "small" ? 220 : 260; 
-  const padding = size === "small" ? "p-5" : "p-6";
-  const titleSize = size === "small" ? "text-lg" : "text-xl";
-  const minH = size === "small" ? "min-h-[460px]" : "min-h-[520px]";
-
   const images = (product.images?.edges ?? [])
     .map((e) => e?.node)
     .filter((n): n is { url: string; altText?: string; isDefault?: boolean } => !!n?.url);
 
-  
   const normalizedImages =
     images.length > 0
       ? images
@@ -199,56 +222,46 @@ function FeaturedCard({
         ? [{ url: product.defaultImage.url, altText: product.defaultImage.altText, isDefault: true }]
         : [];
 
-  const defaultIdx = Math.max(0, normalizedImages.findIndex((img) => img.isDefault));
-  const [currentIndex, setCurrentIndex] = useState(defaultIdx);
-
-  const total = normalizedImages.length;
-  const currentImg = total ? normalizedImages[currentIndex] : null;
+  const currentImg = normalizedImages[0] ?? null;
   const priceRangeText = getProductStartingPriceText(product);
 
   return (
     <div
       onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
+      style={{ scrollSnapAlign: "start" }}
       className={`
-        group relative w-full rounded-md ${padding} ${minH}
-        border border-[#D9DEE4] bg-white
-        hover:shadow-md transition-transform duration-200 ease-out
-        flex flex-col
-        hover:cursor-pointer hover:-translate-y-[-4px]
-        ${cardClassName ?? ""}
+        group flex-shrink-0
+        w-52 sm:w-60 md:w-72 lg:w-80 xl:w-96
+        flex flex-col items-center rounded-md p-4 md:p-5
+        border bg-white
+        transition-all duration-500 ease-out hover:cursor-pointer hover:-translate-y-1 hover:shadow-md
+        ${isActive ? "-translate-y-2 border-[#1E3A5F]/45 shadow-xl" : "border-[#D9DEE4]"}
       `}
     >
-      <div className="min-h-[56px] flex items-center justify-center">
-        <h2 className={`${titleSize} text-center font-semibold leading-snug max-h-[3rem] overflow-hidden`}>
+      <div className="flex min-h-[48px] items-center justify-center">
+        <h2 className="line-clamp-2 text-center text-sm md:text-base font-semibold leading-snug text-[#0E2A47]">
           {product.name}
         </h2>
       </div>
 
-      <div className="mt-3 w-full flex justify-center">
-        <div
-          className="relative overflow-hidden"
-          
-          
-        >
-          {currentImg?.url ? (
-            <Image
-              
-              src={currentImg.url}
-              width={220}
-              height={220}
-              alt={currentImg.altText ?? product.defaultImage?.altText ?? product.name}
-              className="object-contain p-3"
-              sizes={`${frame}px`}
-            />
-          ) : (
-            <div className="w-full h-full bg-gray-200 flex items-center justify-center text-sm text-gray-500">
-              No image
-            </div>
-          )}
-        </div>
+      <div className="mt-3 flex items-center justify-center">
+        {currentImg?.url ? (
+          <Image
+            src={currentImg.url}
+            width={240}
+            height={240}
+            alt={currentImg.altText ?? product.defaultImage?.altText ?? product.name}
+            className="h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 lg:h-60 lg:w-60 object-contain p-2"
+            sizes="(min-width: 1280px) 240px, (min-width: 1024px) 200px, (min-width: 768px) 180px, 144px"
+          />
+        ) : (
+          <div className="flex h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 items-center justify-center bg-gray-100 text-xs text-gray-400">
+            No image
+          </div>
+        )}
       </div>
 
-      <div className="mt-2 text-center text-base font-semibold text-[#1E3A5F]">
+      <div className="mt-3 text-center text-sm md:text-base font-semibold text-[#1E3A5F]">
         {priceRangeText}
       </div>
     </div>

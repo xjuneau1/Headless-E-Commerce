@@ -8,9 +8,12 @@ type ImageSliderProps = {
 
 export default function ImageSlider({ children }: ImageSliderProps) {
   const images = [
-    "/images/CP_Maxigroup.jpg",
-    "/images/CPVSm40D_ CPCm50.png",
-    "/images/CPXHT_Group25_50_75_125.jpg",
+    "/images/homepagepics/1.JPG",
+    "/images/homepagepics/ADS Dryer.jpg",
+    "/images/homepagepics/Mattei Blade.jpg",
+    "/images/homepagepics/Picture CPS 400 - 150_ 400 - 200.png",
+    "/images/homepagepics/PSA_oxygen_generator_family.png",
+    "/images/homepagepics/SRP-4015-Dynamic-SOA.jpg",
   ];
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -66,10 +69,16 @@ export default function ImageSlider({ children }: ImageSliderProps) {
 
       <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 gap-2">
         {images.map((_, i) => (
-          <div
+          <button
             key={i}
+            type="button"
+            onClick={() => setCurrentIndex(i)}
+            aria-label={`Go to slide ${i + 1}`}
+            aria-current={i === currentIndex ? "true" : "false"}
             className={`h-2.5 w-8 rounded-full transition ${
-              i === currentIndex ? "bg-[#8FB2D9] shadow-[0_0_18px_rgba(143,178,217,0.75)]" : "bg-white/45"
+              i === currentIndex
+                ? "bg-[#8FB2D9] shadow-[0_0_18px_rgba(143,178,217,0.75)]"
+                : "bg-white/45 hover:bg-white/70"
             }`}
           />
         ))}
