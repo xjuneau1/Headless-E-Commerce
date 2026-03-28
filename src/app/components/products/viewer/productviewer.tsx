@@ -357,6 +357,40 @@ function isVariantRequiredError(err: unknown): boolean {
   return msg.includes("variant id is required") || (msg.includes("has options") && msg.includes("required"));
 }
 
+function isVariantPurchasable(variant: any): boolean {
+  if (typeof variant?.isPurchasable === "boolean") return variant.isPurchasable;
+
+  if (typeof variant?.inventory?.isInStock === "boolean") {
+    return variant.inventory.isInStock;
+  }
+
+  const availableToSell = Number(variant?.inventory?.aggregated?.availableToSell);
+  if (Number.isFinite(availableToSell)) return availableToSell > 0;
+
+  return true;
+}
+
+function getQuickAddVariantId(product: StorefrontProduct): number | undefined {
+  const variantEdges = ((product as any)?.variants?.edges ?? []) as any[];
+  const variants = variantEdges.map((edge) => edge?.node).filter(Boolean);
+  if (variants.length === 0) return undefined;
+
+  const allIds = variants
+    .map((variant) => Number(variant?.entityId))
+    .filter((id): id is number => Number.isFinite(id));
+
+  const purchasableIds = variants
+    .filter((variant) => isVariantPurchasable(variant))
+    .map((variant) => Number(variant?.entityId))
+    .filter((id): id is number => Number.isFinite(id));
+
+  // Safe auto-select only when there is exactly one viable choice.
+  if (purchasableIds.length === 1) return purchasableIds[0];
+  if (purchasableIds.length === 0 && allIds.length === 1) return allIds[0];
+
+  return undefined;
+}
+
 function normalizeSearchText(input: string): string {
   return input
     .toLowerCase()
@@ -1118,6 +1152,7 @@ export default function ProductViewer({
     e.stopPropagation();
     const productId = p.entityId;
     const safeQty = Math.max(1, Math.min(99, Math.floor(quantity || 1)));
+    const quickAddVariantId = getQuickAddVariantId(p);
 
     const mode = quickAddMode[productId];
     if (mode === "select" || mode === "loading") {
@@ -1128,7 +1163,11 @@ export default function ProductViewer({
 
     try {
       setAdding((prev) => ({ ...prev, [productId]: true }));
-      await addToCart({ productId, quantity: safeQty });
+      await addToCart({
+        productId,
+        quantity: safeQty,
+        ...(Number.isFinite(quickAddVariantId) ? { variantId: quickAddVariantId } : {}),
+      });
       fetchCart(); 
       setDropdownOpen(true); 
     } catch (err: any) {
@@ -1141,7 +1180,7 @@ export default function ProductViewer({
 
       clearTimersFor(productId);
       setQuickAddMsg((prev) => ({ ...prev, [productId]: "Try Again" }));
-      setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
+      setQuickAddMode((prev) => ({ ...prev, [productId]: "default" }));
       timersRef.current[productId] = {
         clear: window.setTimeout(() => clearQuickUiFor(productId), 2000),
       };

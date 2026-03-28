@@ -119,12 +119,15 @@ export function useProductPurchase(args: {
     return [];
   }, [productDetail]);
 
+  const purchasableVariantList = useMemo<any[]>(() => {
+    return variantList.filter((variant: any) => isVariantPurchasable(variant));
+  }, [variantList]);
+
   const variantChoices = useMemo<VariantChoice[]>(() => {
-    return variantList
+    return purchasableVariantList
       .map((variant: any) => {
         const variantId = Number(variant?.entityId);
         if (!Number.isFinite(variantId)) return null;
-        if (!isVariantPurchasable(variant)) return null;
 
         return {
           variantId,
@@ -133,7 +136,7 @@ export function useProductPurchase(args: {
         };
       })
       .filter(Boolean) as VariantChoice[];
-  }, [variantList]);
+  }, [purchasableVariantList]);
 
   const hasVariants = variantChoices.length > 0;
   const hasVariantSelection = variantChoices.length > 1;
@@ -145,7 +148,7 @@ export function useProductPurchase(args: {
 
     const optionMap = new Map<number, { name: string; values: Map<number, string> }>();
 
-    for (const variant of variantList) {
+    for (const variant of purchasableVariantList) {
       for (const oe of variant?.options?.edges ?? []) {
         const opt = oe?.node;
         const optionId = Number(opt?.entityId);
@@ -174,7 +177,7 @@ export function useProductPurchase(args: {
         label,
       })),
     }));
-  }, [hasVariants, variantList]);
+  }, [hasVariants, purchasableVariantList]);
 
   
   const getAvailableValuesForOption = useCallback(
@@ -182,7 +185,7 @@ export function useProductPurchase(args: {
       const sel = overrideSelections ?? selectedOptions;
       const available = new Set<number>();
 
-      for (const variant of variantList) {
+      for (const variant of purchasableVariantList) {
         
         const vMap: Record<number, number> = {};
         for (const oe of variant?.options?.edges ?? []) {
@@ -206,13 +209,15 @@ export function useProductPurchase(args: {
 
       return available;
     },
-    [selectedOptions, variantList]
+    [purchasableVariantList, selectedOptions]
   );
 
   const matchedVariantEntityId = useMemo<number | null>(() => {
     if (hasVariants) {
       
-      if (variantList.length === 1) return Number(variantList[0]?.entityId) || null;
+      if (purchasableVariantList.length === 1) {
+        return Number(purchasableVariantList[0]?.entityId) || null;
+      }
 
       
       const groups = variantOptionGroups;
@@ -224,7 +229,7 @@ export function useProductPurchase(args: {
       });
       if (!allSelected) return null;
 
-      for (const variant of variantList) {
+      for (const variant of purchasableVariantList) {
         const vId = Number(variant?.entityId);
         if (!Number.isFinite(vId)) continue;
 
@@ -246,7 +251,7 @@ export function useProductPurchase(args: {
     }
 
     
-    if (!variantList.length) return null;
+  if (!purchasableVariantList.length) return null;
 
     const requiredOptionIds = optionGroups
       .filter((g) => g.isRequired)
@@ -259,7 +264,7 @@ export function useProductPurchase(args: {
 
     if (!allRequiredSelected) return null;
 
-    for (const variant of variantList) {
+    for (const variant of purchasableVariantList) {
       const vId = Number(variant?.entityId);
       if (!Number.isFinite(vId)) continue;
 
@@ -283,36 +288,62 @@ export function useProductPurchase(args: {
     }
 
     return null;
-  }, [hasVariants, optionGroups, selectedOptions, variantList, variantOptionGroups]);
+  }, [
+    hasVariants,
+    optionGroups,
+    purchasableVariantList,
+    selectedOptions,
+    variantOptionGroups,
+  ]);
+
+  const resolvedVariantEntityId = useMemo<number | null>(() => {
+    if (!hasVariants) return matchedVariantEntityId;
+
+    if (matchedVariantEntityId != null) return matchedVariantEntityId;
+
+    if (variantChoices.length === 1) {
+      return Number(variantChoices[0].variantId) || null;
+    }
+
+    const purchasableIds = variantList
+      .filter((variant: any) => isVariantPurchasable(variant))
+      .map((variant: any) => Number(variant?.entityId))
+      .filter((id: number): id is number => Number.isFinite(id));
+
+    if (purchasableIds.length === 1) return purchasableIds[0];
+    return null;
+  }, [hasVariants, matchedVariantEntityId, variantChoices, variantList]);
 
   const selectedVariantData = useMemo(() => {
-    if (matchedVariantEntityId == null) return null;
+    if (resolvedVariantEntityId == null) return null;
     return (
       variantList.find(
-        (variant: any) => Number(variant?.entityId) === matchedVariantEntityId
+        (variant: any) => Number(variant?.entityId) === resolvedVariantEntityId
       ) ?? null
     );
-  }, [matchedVariantEntityId, variantList]);
+  }, [resolvedVariantEntityId, variantList]);
 
   const canAddToCart = useMemo(() => {
-    if (hasVariants) return matchedVariantEntityId !== null;
+    if (hasVariants) return resolvedVariantEntityId !== null;
     if (!hasOptions) return true;
     return matchedVariantEntityId !== null;
-  }, [hasOptions, hasVariants, matchedVariantEntityId]);
+  }, [hasOptions, hasVariants, matchedVariantEntityId, resolvedVariantEntityId]);
 
   const add = async () => {
     if (!canAddToCart) return;
 
+    const variantForCart = hasVariants ? resolvedVariantEntityId : matchedVariantEntityId;
+
     const variantLabel = hasVariants
       ? buildVariantLabel(variantOptionGroups, selectedOptions)
       : buildVariantLabel(optionGroups, selectedOptions);
-    const variantKey = `${productId}:${matchedVariantEntityId ?? 0}`;
+    const variantKey = `${productId}:${variantForCart ?? 0}`;
     localStorage.setItem(`variantLabel:${variantKey}`, variantLabel);
 
     await addToCart({
       productId,
       quantity,
-      ...(matchedVariantEntityId ? { variantId: matchedVariantEntityId } : {}),
+      ...(variantForCart ? { variantId: variantForCart } : {}),
     });
   };
 
@@ -335,6 +366,7 @@ export function useProductPurchase(args: {
     hasOptionSelection,
     selectedVariantData,
     matchedVariantEntityId,
+    resolvedVariantEntityId,
     canAddToCart,
 
     buildVariantLabel: () =>
