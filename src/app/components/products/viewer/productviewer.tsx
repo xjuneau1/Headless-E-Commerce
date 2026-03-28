@@ -1315,7 +1315,7 @@ export default function ProductViewer({
           onCloseTablet={() => setIsTabletFilterOpen(false)}
         />
 
-        <div className="flex flex-col justify-start w-full p-6 md:p-8 gap-6 bg-white/75">
+        <div className="flex flex-col justify-start w-full gap-5 bg-white/75 p-4 md:gap-6 md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1E3A5F]/10 bg-[#F4F8FC] px-3 py-2">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
@@ -1367,15 +1367,16 @@ export default function ProductViewer({
               <span className="text-right">Price</span>
             </div>
 
-            <div className="divide-y divide-[#1E3A5F]/10 scroll-mt-24">
+            <div className="scroll-mt-24 space-y-2 bg-[#F4F8FC] p-2 md:space-y-3 md:p-3">
             {sortedProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
                 <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
               </div>
             ) : (
-              visibleProducts.map((p) => {
+              visibleProducts.map((p, idx) => {
                 const productId = p.entityId;
                 const isExpanded = expandedProductIds.includes(productId);
+                const isStriped = idx % 2 === 1;
 
                 const rawDesc = (p.description ?? "").replace(/<[^>]*>/g, "");
                 const description = rawDesc.length > 110 ? rawDesc.slice(0, 110) + "…" : rawDesc;
@@ -1396,13 +1397,19 @@ export default function ProductViewer({
                   Math.max(totalImages - 1, 0)
                 );
                 const currentImg = images[currentIndex] ?? null;
+                const summaryThumbUrl = p.defaultImage?.url ?? null;
+                const summaryThumbAlt = p.defaultImage?.altText ?? p.name;
 
                 const priceRange = getPriceRange(p);
 
                 return (
                   <div
                     key={productId}
-                    className="w-full bg-white"
+                    className={`w-full overflow-hidden rounded-xl border shadow-sm transition hover:shadow-md ${
+                      isStriped
+                        ? "border-[#1E3A5F]/18 bg-[#FAFCFF]"
+                        : "border-[#1E3A5F]/14 bg-white"
+                    }`}
                   >
                     <button
                       type="button"
@@ -1410,14 +1417,25 @@ export default function ProductViewer({
                         clearQuickUiFor(productId);
                         toggleExpandedProduct(productId);
                       }}
-                      className="w-full px-4 py-3 text-left transition hover:bg-[#F4F8FC] hover:cursor-pointer"
+                      className="w-full px-3 py-3 text-left transition hover:cursor-pointer hover:bg-[#EEF4FB] md:px-4 md:py-6"
                       aria-expanded={isExpanded}
                     >
                       <div
                         className="hidden lg:grid gap-3 items-center text-sm"
                         style={{ gridTemplateColumns: desktopSummaryGridTemplate }}
                       >
-                        <span className="font-semibold text-[#0E2A47] truncate">{p.name}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          {summaryThumbUrl ? (
+                            <Image
+                              src={summaryThumbUrl}
+                              alt={summaryThumbAlt}
+                              width={36}
+                              height={36}
+                              className="h-[36px] w-[36px] shrink-0 rounded-sm bg-white object-contain p-0.5"
+                            />
+                          ) : null}
+                          <span className="truncate font-semibold text-[#0E2A47]">{p.name}</span>
+                        </span>
                         <span className="font-semibold text-[#1E3A5F] truncate">{brand}</span>
                         <span className="text-gray-700 truncate">{sku}</span>
                         <span className="text-gray-700 truncate">{category}</span>
@@ -1427,15 +1445,51 @@ export default function ProductViewer({
                         <span className="text-right font-semibold text-[#1E3A5F]">{formatPriceRange(priceRange)}</span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm lg:hidden">
-                        <div className="font-semibold text-[#1E3A5F] col-span-2 truncate">{p.name}</div>
-                        <div><span className="font-medium">Brand:</span> {brand}</div>
-                        <div><span className="font-medium">SKU:</span> {sku}</div>
-                        <div><span className="font-medium">Category:</span> {category}</div>
-                        {specEntries.map((entry) => (
-                          <div key={entry.key}><span className="font-medium">{entry.label}:</span> {entry.value}</div>
-                        ))}
-                        <div className="font-semibold text-[#1E3A5F]"><span className="font-medium text-gray-800">Price:</span> {formatPriceRange(priceRange)}</div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm lg:hidden">
+                        <div className="col-span-2 border-b border-[#1E3A5F]/10 pb-2">
+                          <div className="flex items-start gap-2.5">
+                            {summaryThumbUrl ? (
+                              <Image
+                                src={summaryThumbUrl}
+                                alt={summaryThumbAlt}
+                                width={56}
+                                height={56}
+                                className="h-14 w-14 shrink-0 rounded-md bg-white object-contain p-1"
+                              />
+                            ) : null}
+                            <div className="min-w-0">
+                              <h3 className="line-clamp-2 text-base font-semibold leading-5 text-[#1E3A5F]">{p.name}</h3>
+                              <p className="mt-1 text-sm font-semibold text-[#0E2A47]">{formatPriceRange(priceRange)}</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">Brand</p>
+                          <p className="truncate font-medium text-[#1E3A5F]">{brand}</p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">SKU</p>
+                          <p className="truncate font-medium text-[#1E3A5F]">{sku}</p>
+                        </div>
+
+                        <div className="col-span-2 min-w-0">
+                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">Category</p>
+                          <p className="truncate font-medium text-[#1E3A5F]">{category}</p>
+                        </div>
+
+                        {specEntries.length > 0 ? (
+                          <div className="col-span-2 rounded-md border border-[#1E3A5F]/10 bg-[#F7FAFD] px-2.5 py-2">
+                            <dl className="space-y-1.5">
+                              {specEntries.map((entry) => (
+                                <div key={entry.key} className="flex items-start justify-between gap-3">
+                                  <dt className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">{entry.label}</dt>
+                                  <dd className="text-right font-medium text-[#1E3A5F]">{entry.value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </div>
+                        ) : null}
                       </div>
                     </button>
 
@@ -1446,14 +1500,14 @@ export default function ProductViewer({
                       aria-hidden={!isExpanded}
                     >
                       <div className="min-h-0">
-                        <div className="border-t border-[#1E3A5F]/10 bg-white px-4 py-4 md:px-5 md:py-5">
+                        <div className="border-t border-[#1E3A5F]/10 bg-white px-3 py-4 md:px-5 md:py-5">
                         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[260px_1fr]">
                           <div
                             className="w-full flex flex-col items-center"
                             onTouchStart={handleTouchStart}
                             onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
                           >
-                            <div className="relative h-[220px] w-[220px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80">
+                            <div className="relative h-[210px] w-full max-w-[250px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80 sm:h-[220px] sm:w-[220px] sm:max-w-none">
                               {currentImg?.url ? (
                                 <Image
                                   fill
@@ -1539,7 +1593,7 @@ export default function ProductViewer({
                           <div className="flex h-full flex-col gap-3">
                             <div>
                               <h3 className="text-lg font-semibold text-[#1E3A5F]">{p.name}</h3>
-                              <p className="mt-1 text-sm text-gray-600">{description}</p>
+                              <p className="mt-1 text-sm leading-6 text-gray-600">{description}</p>
                             </div>
 
                             {importantDetails.length > 0 && (
@@ -1561,12 +1615,12 @@ export default function ProductViewer({
                               ))}
                             </div>
 
-                            <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-3">
+                            <div className="mt-auto flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                              <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
                                 <Link
                                   href={withProductIdQuery(toProductUrl(p.path), productId)}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-4 py-2 text-sm font-medium text-[#1E3A5F] transition hover:bg-[#F4F8FC]"
+                                  className="w-full rounded-md border border-[#1E3A5F]/20 bg-white px-4 py-2 text-center text-sm font-medium text-[#1E3A5F] transition hover:bg-[#F4F8FC] sm:w-auto"
                                 >
                                   View Product Page
                                 </Link>
@@ -1578,13 +1632,13 @@ export default function ProductViewer({
                                     e.stopPropagation();
                                     handleShowModal(true, productId, undefined, p);
                                   }}
-                                  className="rounded-md border border-black/10 bg-white px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 hover:cursor-pointer"
+                                  className="w-full rounded-md border border-black/10 bg-white px-4 py-2 text-sm text-gray-700 transition hover:cursor-pointer hover:bg-gray-100 sm:w-auto"
                                 >
                                   Quick View
                                 </button>
                               </div>
 
-                              <div className="flex flex-wrap items-center justify-end gap-3">
+                              <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end lg:w-auto">
                                 <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#1E3A5F]/25 bg-white">
                                   <button
                                     type="button"
@@ -1642,7 +1696,7 @@ export default function ProductViewer({
                                     handleQuickAdd(e, p, Math.max(1, Number(quantities[productId] ?? 1)));
                                   }}
                                   disabled={!!adding[productId]}
-                                  className={getProminentButtonClasses(productId)}
+                                  className={`${getProminentButtonClasses(productId)} w-full sm:w-auto`}
                                   type="button"
                                   title="Add selected quantity to cart"
                                 >
