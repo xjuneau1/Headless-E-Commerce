@@ -25,12 +25,10 @@ export default function Welcome() {
             <div className="mt-5 h-1 w-28 rounded-full bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
 
             <p
-              className="mt-6 max-w-2xl text-base text-white/85 sm:text-lg md:text-xl"
+              className="mt-6 max-w-2xl text-base text-white/85 text-2xl sm:text-3xl md:text-4xl"
               data-aos="fade-left"
             >
-              Your one-stop shop for all your compressed air needs! We specialize in
-              providing top-quality air compressors, dryers, and accessories to keep
-              your operations running smoothly.
+              Shop the most reliable air compressors, parts, and system solutions built to keep production moving.
             </p>
 
             <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">

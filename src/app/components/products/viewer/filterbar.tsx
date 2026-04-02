@@ -178,6 +178,8 @@ export default function FilterBar({
   const [activeCategories, setActiveCategories] = useState<number[]>([]);
   const [expandedParentIds, setExpandedParentIds] = useState<number[]>([]);
   const [tabletAnchor, setTabletAnchor] = useState<Element | null>(null);
+  const [isMobileDrawerMounted, setIsMobileDrawerMounted] = useState(false);
+  const [isMobileDrawerVisible, setIsMobileDrawerVisible] = useState(false);
 
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedCategoryOptions, setSelectedCategoryOptions] = useState<Record<string, string[]>>({});
@@ -422,6 +424,27 @@ export default function FilterBar({
   }, []);
 
   useEffect(() => {
+    if (mobileOpen) {
+      setIsMobileDrawerMounted(true);
+      setIsMobileDrawerVisible(false);
+
+      let timer: number | undefined;
+      const frame = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(() => setIsMobileDrawerVisible(true), 20);
+      });
+
+      return () => {
+        window.cancelAnimationFrame(frame);
+        if (timer) window.clearTimeout(timer);
+      };
+    }
+
+    setIsMobileDrawerVisible(false);
+    const timeout = window.setTimeout(() => setIsMobileDrawerMounted(false), 280);
+    return () => window.clearTimeout(timeout);
+  }, [mobileOpen]);
+
+  useEffect(() => {
     if (!mobileOpen) return;
 
     const previousOverflow = document.body.style.overflow;
@@ -504,13 +527,11 @@ export default function FilterBar({
 
   const filterSections = (
     <div className="flex w-full flex-col gap-4">
-      
-
       <div className="flex flex-col gap-4">
-        <section className="p-1">
+        <section className="p-2">
           <SectionTitle title="Categories" />
 
-          <div className="mt-3 grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid gap-2">
             {topLevelCategories.map((parent) => {
               const categoryImage = categoryImageById.get(parent.entityId) ?? null;
               const hasChildren = Array.isArray(parent.children) && parent.children.length > 0;
@@ -615,7 +636,7 @@ export default function FilterBar({
                 ) : null}
               </div>
 
-              <div className="grid max-h-[220px] gap-2 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid max-h-[220px] gap-2 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-1">
                 {activeCategoryOptionGroups.map((group) => (
                   <div key={group.key} className="flex flex-col gap-1.5 px-3 py-2">
                     <h6 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1E3A5F]">
@@ -647,14 +668,14 @@ export default function FilterBar({
           ) : null}
         </section>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <section className="p-1">
+        <div className="grid grid-cols-1 gap-3">
+          <section className="flex w-full flex-col p-4">
             <SectionTitle title="Brands" />
 
             {brands.length === 0 ? (
               <div className="mt-3 text-sm text-gray-500">No brands available.</div>
             ) : (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex w-full flex-wrap gap-2">
                 {brands.map((b) => {
                   const checked = selectedBrands.includes(b);
                   return (
@@ -676,7 +697,7 @@ export default function FilterBar({
             )}
           </section>
 
-          <section className="p-1">
+          <section className="flex w-full flex-col p-4">
             <SectionTitle title="Price" />
 
             <div className="mt-3 text-xs text-gray-500">
@@ -753,7 +774,7 @@ export default function FilterBar({
 
   return (
     <>
-      <div className="relative hidden w-full min-[1201px]:block">
+      <div className="hidden w-full lg:block">
         {filterSections}
       </div>
 
@@ -788,45 +809,49 @@ export default function FilterBar({
         tabletAnchor
       )}
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-[130] bg-[#EEF2F6] md:hidden">
-          <div className="flex h-full w-full flex-col bg-[#EEF2F6]">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white/95 px-5 py-4 backdrop-blur-sm">
-              <h3 className="text-lg font-bold text-[#1E3A5F]">Filters</h3>
+      {isMobileDrawerMounted && (
+        <div className="fixed inset-0 z-[130] md:hidden">
+          <div
+            className={`absolute inset-0 bg-[#08111C]/35 backdrop-blur-[2px] transition-opacity duration-300 ${
+              isMobileDrawerVisible ? "opacity-100" : "opacity-0"
+            }`}
+            onClick={() => onCloseMobile?.()}
+            aria-hidden="true"
+          />
+
+          <div
+            className={`absolute inset-y-0 right-0 flex h-full w-[88vw] max-w-[380px] flex-col border-l border-[#1E3A5F]/10 bg-[#EEF2F6] shadow-[-18px_0_40px_rgba(8,17,28,0.18)] transition-transform duration-300 ease-out ${
+              isMobileDrawerVisible ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white/95 px-4 py-4 backdrop-blur-sm">
+              <div>
+                <h3 className="text-base font-bold text-[#1E3A5F]">Filters</h3>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                 >
                   Clear All
                 </button>
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                   aria-label="Close filters"
                 >
-                  <FaTimes className="text-base" />
+                  <FaTimes className="text-sm" />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-5">
-              <div className="flex flex-col gap-6">
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+              <div className="flex flex-col gap-4">
                 {filterSections}
               </div>
-            </div>
-
-            <div className="border-t border-black/10 bg-white/95 px-4 py-4 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={() => onCloseMobile?.()}
-                className="w-full rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
-              >
-                Done
-              </button>
             </div>
           </div>
         </div>

@@ -193,19 +193,21 @@ export default function Navbar() {
     <>
       <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[#08111C]/90 text-white backdrop-blur-xl">
         <div className="bg-[#08111C]/0">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-2 text-center text-[12px] font-medium leading-snug text-white/85 sm:flex-row sm:items-center sm:justify-end sm:gap-6 sm:text-left sm:text-[13px] lg:px-6">
-          <a
-            className="inline-flex items-center justify-center gap-2 transition hover:text-[#D7E8F8] hover:underline hover:underline-offset-4"
-            href="tel:4078451927"
-          >
-            407-845-1927
-          </a>
-          <a
-            className="transition hover:text-[#D7E8F8] hover:underline hover:underline-offset-4"
-            href="mailto:sales@atlanticcompressor.com"
-          >
-            sales@atlanticcompressor.com
-          </a>
+        <div className="mx-auto flex max-w-7xl items-center justify-center overflow-x-auto px-4 py-2 text-center text-[12px] font-medium leading-snug text-white/85 sm:text-[16px] lg:px-6">
+          <div className="flex w-max flex-nowrap items-center justify-center gap-3 whitespace-nowrap sm:gap-6">
+            <a
+              className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap transition hover:text-[#D7E8F8] hover:underline hover:underline-offset-4"
+              href="tel:4078451927"
+            >
+              407-845-1927
+            </a>
+            <a
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap transition hover:text-[#D7E8F8] hover:underline hover:underline-offset-4"
+              href="mailto:sales@atlanticcompressor.com"
+            >
+              sales@atlanticcompressor.com
+            </a>
+          </div>
         </div>
       </div>
 
