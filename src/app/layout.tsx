@@ -25,10 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <body className={`antialiased ${oswald.className} font-sans bg-gray-50 text-gray-900 tracking-wider`}>
         <CartProvider>
-          <div className="sticky top-0 z-50">
-            <TopBanner />
-            <Navbar />
-          </div>
+          <Navbar />
           {children}
         </CartProvider>
         <Footer />

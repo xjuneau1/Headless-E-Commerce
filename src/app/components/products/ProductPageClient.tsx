@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import ProductViewer from "../products/viewer/productviewer";
 import ProductModal from "./viewer/productmodal";
@@ -14,16 +15,20 @@ export default function ProductPageClient({
   products,
   categories,
   featured,
+  initialSearchQuery = "",
+  initialCategoryIds = [],
 }: {
   products: StorefrontProduct[];
   categories: CategoryNode[];
   featured: StorefrontProduct[];
+  initialSearchQuery?: string;
+  initialCategoryIds?: number[];
 }) {
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [modalOpts, setModalOpts] = useState<ShowModalOpts>({});
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
 
   const modalProducts = useMemo(() => {
     const map = new Map<number, StorefrontProduct>();
@@ -57,6 +62,10 @@ export default function ProductPageClient({
     setProducts(products);
   }, [products]);
 
+  useEffect(() => {
+    setSearchQuery(initialSearchQuery);
+  }, [initialSearchQuery]);
+
   return (
     <>
       {showModal && currentProduct && (
@@ -67,16 +76,18 @@ export default function ProductPageClient({
           focusOptionsOnOpen={!!modalOpts.focusOptionsOnOpen}
         />
       )}
-      <FeaturedBanner count={featured.length} />
-      <Featured featured={featured} handleShowModal={handleShowModal} />
+      
       <ProductsBanner />
       <ProductViewer
         products={allProducts}
         categories={categories}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
+        initialCategoryIds={initialCategoryIds}
         handleShowModal={handleShowModal}
       />
+      <FeaturedBanner count={featured.length} />
+      <Featured featured={featured} handleShowModal={handleShowModal} />
     </>
   );
 }

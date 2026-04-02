@@ -56,6 +56,25 @@ export async function GET(req: Request) {
                           }
                         }
                       }
+                      productOptions {
+                        edges {
+                          node {
+                            entityId
+                            displayName
+                            isRequired
+                            ... on MultipleChoiceOption {
+                              values {
+                                edges {
+                                  node {
+                                    label
+                                    entityId
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
                       
                       defaultImage { url(width: 640) altText }
                       images(first: 10) {
@@ -197,13 +216,23 @@ export async function GET(req: Request) {
                   }
                 }
                       
-                productOptions{
+                productOptions {
                   edges {
-                      node {
-                        entityId
-                        displayName
-                        isRequired
+                    node {
+                      entityId
+                      displayName
+                      isRequired
+                      ... on MultipleChoiceOption {
+                        values {
+                          edges {
+                            node {
+                              label
+                              entityId
+                            }
+                          }
+                        }
                       }
+                    }
                   }
                 }
 

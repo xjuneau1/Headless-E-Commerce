@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaTimes } from "react-icons/fa";
+import { FaChevronDown, FaChevronRight, FaTimes } from "react-icons/fa";
 import Image from "next/image";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
@@ -53,14 +53,26 @@ function getProductPreviewImageUrl(p: StorefrontProduct): string | null {
   return null;
 }
 
+function getProductOptionEdges(product: any): any[] {
+  return ((product?.productOptions?.edges ?? product?.options?.edges ?? []) as any[]);
+}
+
 function collectOptionNodeValues(node: any): string[] {
-  const values: string[] = [];
-  const directEdges = node?.values?.edges ?? node?.optionValues?.edges ?? [];
+  const byNormalized = new Map<string, string>();
+  const directEdges = [
+    ...((node?.values?.edges ?? []) as any[]),
+    ...((node?.optionValues?.edges ?? []) as any[]),
+  ];
+
   for (const edge of directEdges) {
     const label = String(edge?.node?.label ?? "").trim();
-    if (label) values.push(label);
+    if (!label) continue;
+
+    const normalized = normalizeOptionValue(label);
+    if (!byNormalized.has(normalized)) byNormalized.set(normalized, label);
   }
-  return values;
+
+  return Array.from(byNormalized.values());
 }
 
 function normalizeOptionValue(value: string): string {
@@ -94,13 +106,36 @@ function fmtMoney(n: number) {
   return `$${Math.round(n).toLocaleString()}`;
 }
 
+type FlatCategoryNode = CategoryNode & { depth: number; branchIds: number[] };
+
+function collectCategoryBranchIds(node: CategoryNode): number[] {
+  const ids = new Set<number>();
+
+  const visit = (current: CategoryNode) => {
+    if (typeof current?.entityId === "number") ids.add(current.entityId);
+    for (const child of current.children ?? []) {
+      visit(child);
+    }
+  };
+
+  visit(node);
+  return Array.from(ids);
+}
+
+function flattenCategoryTree(nodes: CategoryNode[] = [], depth = 0): FlatCategoryNode[] {
+  return nodes.flatMap((node) => [
+    { ...node, depth, branchIds: collectCategoryBranchIds(node) },
+    ...flattenCategoryTree(node.children ?? [], depth + 1),
+  ]);
+}
+
 function SectionTitle({
   title,
 }: {
   title: string;
 }) {
   return (
-    <div className="flex items-center justify-between px-2">
+    <div className="flex items-center justify-between">
       <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">{title}</h4>
       <div className="w-[66px]" />
     </div>
@@ -111,6 +146,7 @@ function SectionTitle({
 export default function FilterBar({
   categories,
   products = [],
+  activeCategoryIds: syncedCategoryIds = [],
   showByCategory,
   onChangeBrands,
   onChangeCategoryOptionValues,
@@ -123,6 +159,7 @@ export default function FilterBar({
 }: {
   categories: CategoryNode[];
   products?: StorefrontProduct[];
+  activeCategoryIds?: number[];
   showByCategory: (ids: number[]) => void;
   onChangeBrands: (brands: string[]) => void;
   onChangeCategoryOptionValues: (selected: Record<string, string[]>) => void;
@@ -139,7 +176,10 @@ export default function FilterBar({
   );
 
   const [activeCategories, setActiveCategories] = useState<number[]>([]);
+  const [expandedParentIds, setExpandedParentIds] = useState<number[]>([]);
   const [tabletAnchor, setTabletAnchor] = useState<Element | null>(null);
+  const [isMobileDrawerMounted, setIsMobileDrawerMounted] = useState(false);
+  const [isMobileDrawerVisible, setIsMobileDrawerVisible] = useState(false);
 
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedCategoryOptions, setSelectedCategoryOptions] = useState<Record<string, string[]>>({});
@@ -225,7 +265,7 @@ export default function FilterBar({
       const categoryProducts = safeProducts.filter((p) => productHasCategory(p, categoryId));
 
       for (const product of categoryProducts as any[]) {
-        const optionEdges = (product?.options?.edges ?? product?.productOptions?.edges ?? []) as any[];
+        const optionEdges = getProductOptionEdges(product);
 
         for (const edge of optionEdges) {
           const node = edge?.node;
@@ -242,24 +282,6 @@ export default function FilterBar({
           if (!groups.has(key)) groups.set(key, existing);
         }
 
-        const variantEdges = (product?.variants?.edges ?? []) as any[];
-        for (const variantEdge of variantEdges) {
-          const variantOptionEdges = (variantEdge?.node?.options?.edges ?? []) as any[];
-          for (const optionEdge of variantOptionEdges) {
-            const node = optionEdge?.node;
-            const displayName = String(node?.displayName ?? "").trim();
-            if (!displayName) continue;
-
-            const key = normalizeLabelKey(displayName);
-            if (!key) continue;
-
-            const existing = groups.get(key) ?? { key, label: displayName, values: new Set<string>() };
-            for (const value of collectOptionNodeValues(node)) {
-              existing.values.add(value);
-            }
-            if (!groups.has(key)) groups.set(key, existing);
-          }
-        }
       }
 
       const normalizedGroups = Array.from(groups.values())
@@ -293,6 +315,18 @@ export default function FilterBar({
     return false;
   }, [activeCategories, categoryOptionGroupsById]);
 
+  const activeCategoryOptionGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; values: string[] }>();
+
+    for (const categoryId of activeCategories) {
+      for (const group of categoryOptionGroupsById.get(categoryId) ?? []) {
+        if (!groups.has(group.key)) groups.set(group.key, group);
+      }
+    }
+
+    return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [activeCategories, categoryOptionGroupsById]);
+
   useEffect(() => {
     setSelectedCategoryOptions((prev) => {
       const allowedKeys = new Set<string>();
@@ -317,10 +351,42 @@ export default function FilterBar({
     });
   }, [activeCategories, categoryOptionGroupsById]);
 
+  const flatCategories = useMemo(
+    () => flattenCategoryTree(categories).filter((category) => String(category.name ?? "").trim().toLowerCase() !== "shop all"),
+    [categories]
+  );
+
+  const topLevelCategories = useMemo(
+    () => categories
+      .filter((category) => String(category.name ?? "").trim().toLowerCase() !== "shop all")
+      .map((category) => ({
+        ...category,
+        depth: 0,
+        branchIds: collectCategoryBranchIds(category),
+      })),
+    [categories]
+  );
+
+  useEffect(() => {
+    const nextIds = Array.isArray(syncedCategoryIds)
+      ? syncedCategoryIds.filter((id): id is number => Number.isFinite(id))
+      : [];
+
+    setActiveCategories(nextIds);
+    setExpandedParentIds(
+      topLevelCategories
+        .filter(
+          (category) =>
+            (category.children?.length ?? 0) > 0 && nextIds.some((id) => category.branchIds.includes(id))
+        )
+        .map((category) => category.entityId)
+    );
+  }, [syncedCategoryIds, topLevelCategories]);
+
   const categoryImageById = useMemo(() => {
     const map = new Map<number, string>();
 
-    for (const category of categories) {
+    for (const category of flatCategories) {
       const firstProductWithImage = safeProducts.find(
         (p) => productHasCategory(p, category.entityId) && !!getProductPreviewImageUrl(p)
       );
@@ -331,7 +397,7 @@ export default function FilterBar({
     }
 
     return map;
-  }, [categories, safeProducts]);
+  }, [flatCategories, safeProducts]);
 
 
 
@@ -356,6 +422,27 @@ export default function FilterBar({
   useEffect(() => {
     setTabletAnchor(document.getElementById("tablet-filter-dropdown-anchor"));
   }, []);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      setIsMobileDrawerMounted(true);
+      setIsMobileDrawerVisible(false);
+
+      let timer: number | undefined;
+      const frame = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(() => setIsMobileDrawerVisible(true), 20);
+      });
+
+      return () => {
+        window.cancelAnimationFrame(frame);
+        if (timer) window.clearTimeout(timer);
+      };
+    }
+
+    setIsMobileDrawerVisible(false);
+    const timeout = window.setTimeout(() => setIsMobileDrawerMounted(false), 280);
+    return () => window.clearTimeout(timeout);
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -422,231 +509,272 @@ export default function FilterBar({
 
   const clearCategoryOptions = () => setSelectedCategoryOptions({});
 
+  const toggleCategoryBranch = (branchIds: number[]) => {
+    const isFullyActive = branchIds.every((id) => activeCategories.includes(id));
+    const next = isFullyActive
+      ? activeCategories.filter((id) => !branchIds.includes(id))
+      : Array.from(new Set([...activeCategories, ...branchIds]));
+
+    setActiveCategories(next);
+    showByCategory(next);
+  };
+
+  const toggleParentExpansion = (parentId: number) => {
+    setExpandedParentIds((prev) =>
+      prev.includes(parentId) ? prev.filter((id) => id !== parentId) : [...prev, parentId]
+    );
+  };
+
   const filterSections = (
-    <>
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-col gap-4">
+        <section className="p-2">
+          <SectionTitle title="Categories" />
+
+          <div className="mt-3 grid gap-2">
+            {topLevelCategories.map((parent) => {
+              const categoryImage = categoryImageById.get(parent.entityId) ?? null;
+              const hasChildren = Array.isArray(parent.children) && parent.children.length > 0;
+              const isExpanded = expandedParentIds.includes(parent.entityId);
+              const isActive = parent.branchIds.some((id) => activeCategories.includes(id));
+              const children = flattenCategoryTree(parent.children ?? [], 1);
+
+              return (
+                <div key={parent.entityId} className="flex flex-col gap-2">
+                  <button
+                    key={parent.entityId}
+                    type="button"
+                    onClick={() => {
+                      if (hasChildren) {
+                        toggleParentExpansion(parent.entityId);
+                        return;
+                      }
+
+                      toggleCategoryBranch(parent.branchIds);
+                    }}
+                    className={`group flex min-h-[76px] items-center gap-3 px-3 py-3 text-left transition hover:cursor-pointer ${
+                      isActive
+                        ? "bg-[#1E3A5F] text-white shadow-sm"
+                        : "bg-white text-gray-800 shadow-sm hover:bg-[#EEF4FB]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden ${
+                        isActive ? "bg-white/15" : "bg-[#EEF4F9]"
+                      }`}
+                    >
+                      {categoryImage ? (
+                        <Image
+                          src={categoryImage}
+                          alt={`${parent.name} preview`}
+                          width={44}
+                          height={44}
+                          className="h-11 w-11 object-cover"
+                        />
+                      ) : (
+                        <span className={`text-xs font-semibold ${isActive ? "text-white" : "text-[#1E3A5F]"}`}>
+                          {String(parent.name ?? "").slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{parent.name}</span>
+                      
+                    </span>
+
+                    {hasChildren ? (
+                      isExpanded ? <FaChevronDown className="shrink-0 text-xs" /> : <FaChevronRight className="shrink-0 text-xs" />
+                    ) : null}
+                  </button>
+
+                  {hasChildren && isExpanded ? (
+                    <div className="ml-2 flex flex-col gap-2 border-l border-[#1E3A5F]/10 pl-3">
+
+                      <div className="grid gap-2">
+                        {children.map((child) => {
+                          const childIsActive = child.branchIds.some((id) => activeCategories.includes(id));
+
+                          return (
+                            <button
+                              key={child.entityId}
+                              type="button"
+                              onClick={() => toggleCategoryBranch(child.branchIds)}
+                              className={`px-3 py-2 text-left text-sm transition hover:cursor-pointer ${
+                                childIsActive
+                                  ? "bg-[#1E3A5F] text-white shadow-sm"
+                                  : "bg-white text-gray-800 shadow-sm hover:bg-[#EEF4FB]"
+                              }`}
+                              style={{ paddingLeft: `${12 + (child.depth - 1) * 12}px` }}
+                            >
+                              {child.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {hasCategoryOptionGroups ? (
+            <div className="mt-4 border-t border-[#1E3A5F]/10 pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h5 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+                  Options
+                </h5>
+                {isCategoryOptionsApplied ? (
+                  <button
+                    type="button"
+                    onClick={clearCategoryOptions}
+                    className="bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:bg-[#EEF4FB]"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="grid max-h-[220px] gap-2 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-1">
+                {activeCategoryOptionGroups.map((group) => (
+                  <div key={group.key} className="flex flex-col gap-1.5 px-3 py-2">
+                    <h6 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1E3A5F]">
+                      {group.label}
+                    </h6>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.values.map((value) => {
+                        const checked = (selectedCategoryOptions[group.key] ?? []).includes(value);
+                        return (
+                          <button
+                            key={`${group.key}-${value}`}
+                            type="button"
+                            onClick={() => toggleCategoryOptionValue(group.key, value)}
+                            className={`px-2.5 py-1 text-[11px] font-semibold transition hover:cursor-pointer ${
+                              checked
+                                ? "bg-[#1E3A5F] text-white shadow-sm"
+                                : "bg-[#F4F8FC] text-[#1E3A5F] hover:bg-[#E7F0F9]"
+                            }`}
+                          >
+                            {value}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="grid grid-cols-1 gap-3">
+          <section className="flex w-full flex-col p-4">
+            <SectionTitle title="Brands" />
+
+            {brands.length === 0 ? (
+              <div className="mt-3 text-sm text-gray-500">No brands available.</div>
+            ) : (
+              <div className="mt-3 flex w-full flex-wrap gap-2">
+                {brands.map((b) => {
+                  const checked = selectedBrands.includes(b);
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => toggleBrand(b)}
+                      className={`px-4 py-2 text-sm font-semibold transition hover:cursor-pointer ${
+                        checked
+                          ? "bg-[#1E3A5F] text-white shadow-sm"
+                          : "bg-white text-[#1E3A5F] shadow-sm hover:bg-[#EEF4FB]"
+                      }`}
+                    >
+                      {b}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="flex w-full flex-col p-4">
+            <SectionTitle title="Price" />
+
+            <div className="mt-3 text-xs text-gray-500">
+              Range: {prices.length ? `$${minAvailable.toFixed(0)} – $${maxAvailable.toFixed(0)}` : "—"}
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-gray-500">Min</label>
+                <input
+                  inputMode="numeric"
+                  value={minInput}
+                  onChange={(e) => setMinInput(e.target.value.replace(/[^\d.]/g, ""))}
+                  placeholder={prices.length ? String(Math.floor(minAvailable)) : ""}
+                  className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-gray-500">Max</label>
+                <input
+                  inputMode="numeric"
+                  value={maxInput}
+                  onChange={(e) => setMaxInput(e.target.value.replace(/[^\d.]/g, ""))}
+                  placeholder={prices.length ? String(Math.ceil(maxAvailable)) : ""}
+                  className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                />
+              </div>
+            </div>
+
+            {prices.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {pricePills.map((p) => {
+                  const isActive =
+                    (p.min == null ? minInput.trim() === "" : minInput.trim() === String(p.min)) &&
+                    (p.max == null ? maxInput.trim() === "" : maxInput.trim() === String(p.max));
+
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        if (isActive) clearPrice();
+                        else setQuickRange(p.min, p.max);
+                      }}
+                      className={`px-3 py-2 text-sm font-semibold transition hover:cursor-pointer ${
+                        isActive
+                          ? "bg-[#1E3A5F] text-white shadow-sm"
+                          : "bg-white text-[#1E3A5F] shadow-sm hover:bg-[#EEF4FB]"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
       {!mobileOpen && !tabletOpen && (
-        <div className="flex items-center justify-between px-2 pt-4">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#1E3A5F]">Filters</h3>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={clearAll}
-            className="rounded-md border border-[#1E3A5F]/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
+            className="bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:bg-[#EEF4FB]"
           >
             Clear All
           </button>
         </div>
       )}
-
-      <div className="flex flex-col gap-3">
-        <SectionTitle title="Categories" />
-
-        <div className="flex flex-col gap-2">
-          {categories.map((category) => {
-            const isActive = activeCategories.includes(category.entityId);
-            const name = category.name;
-            const categoryImage = categoryImageById.get(category.entityId) ?? null;
-            const categoryOptionGroups = categoryOptionGroupsById.get(category.entityId) ?? [];
-            return (
-              <div key={category.entityId}>
-                {name !== "Shop All" && <button
-                  key={category.entityId}
-                  onClick={() => {
-                    if (isActive) {
-                      const next = activeCategories.filter((id) => id !== category.entityId);
-                      setActiveCategories(next);
-                      showByCategory(next);
-                    } else {
-                      const next = [...activeCategories, category.entityId];
-                      setActiveCategories(next);
-                      showByCategory(next);
-                    }
-                  }}
-                  type="button"
-                  className={`
-                  relative group w-full text-left
-                  px-4 py-2 rounded-md transition-all duration-200 border hover:cursor-pointer
-                  ${isActive
-                      ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/10 text-[#1E3A5F]"
-                      : "bg-white/80 text-gray-800 border-[#1E3A5F]/12 hover:border-[#1E3A5F]/35 hover:bg-white"
-                    }
-                `}
-                >
-                  <span className="relative z-10 flex items-center">
-                    <span className="mr-2 inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden bg-transparent">
-                      {categoryImage ? (
-                        <Image
-                          src={categoryImage}
-                          alt={`${category.name} preview`}
-                          width={40}
-                          height={40}
-                          className="h-10 w-10 object-cover"
-                        />
-                      ) : (
-                        <span
-                          className={`h-2 w-2 rounded-full ${isActive ? "bg-[#1E3A5F]" : "bg-gray-500"}`}
-                        />
-                      )}
-                    </span>
-                    <span className="font-medium truncate">{category.name}</span>
-                  </span>
-                </button>}
-
-                {isActive && categoryOptionGroups.length > 0 && (
-                  <div className="mt-2 ml-5 rounded-md border border-[#1E3A5F]/12 bg-[#F8FAFD] p-3">
-                    <div className="mb-2 flex items-center justify-between">
-                      <h5 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                        Filter by Options
-                      </h5>
-                      {isCategoryOptionsApplied && hasCategoryOptionGroups ? (
-                        <button
-                          type="button"
-                          onClick={clearCategoryOptions}
-                          className="rounded-md border border-[#1E3A5F]/20 bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
-                        >
-                          Clear
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div className="flex max-h-[260px] flex-col gap-3 overflow-y-auto pr-1">
-                      {categoryOptionGroups.map((group) => (
-                        <div key={group.key} className="flex flex-col gap-2">
-                          <h6 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#1E3A5F]">
-                            {group.label}
-                          </h6>
-                          <div className="flex flex-col gap-1.5">
-                            {group.values.map((value) => {
-                              const checked = (selectedCategoryOptions[group.key] ?? []).includes(value);
-                              return (
-                                <label
-                                  key={`${group.key}-${value}`}
-                                  className="flex items-center gap-2 text-sm text-gray-800 cursor-pointer select-none"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() => toggleCategoryOptionValue(group.key, value)}
-                                    className="h-4 w-4 rounded border-[#1E3A5F]/30 text-[#1E3A5F] focus:ring-[#1E3A5F]/30"
-                                  />
-                                  <span className="truncate">{value}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <SectionTitle title="Brand" />
-
-        {brands.length === 0 ? (
-          <div className="px-2 text-sm text-gray-500">No brands available.</div>
-        ) : (
-          <div className="flex flex-col gap-2 px-2 md:max-h-[220px] md:overflow-auto md:pr-1">
-            {brands.map((b) => {
-              const checked = selectedBrands.includes(b);
-              return (
-                <label
-                  key={b}
-                  className="flex items-center gap-2 text-sm text-gray-800 cursor-pointer select-none"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleBrand(b)}
-                    className="h-4 w-4 rounded border-[#1E3A5F]/30 text-[#1E3A5F] focus:ring-[#1E3A5F]/30"
-                  />
-                  <span className="truncate">{b}</span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <SectionTitle title="Price" />
-
-        <div className="px-2 text-xs text-gray-500">
-          Range:{" "}
-          {prices.length ? `$${minAvailable.toFixed(0)} – $${maxAvailable.toFixed(0)}` : "—"}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 px-2">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-gray-500">Min</label>
-            <input
-              inputMode="numeric"
-              value={minInput}
-              onChange={(e) => setMinInput(e.target.value.replace(/[^\d.]/g, ""))}
-              placeholder={prices.length ? String(Math.floor(minAvailable)) : ""}
-              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-gray-500">Max</label>
-            <input
-              inputMode="numeric"
-              value={maxInput}
-              onChange={(e) => setMaxInput(e.target.value.replace(/[^\d.]/g, ""))}
-              placeholder={prices.length ? String(Math.ceil(maxAvailable)) : ""}
-              className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-            />
-          </div>
-        </div>
-
-        {prices.length > 0 && (
-          <div className="flex flex-wrap gap-2 px-2">
-            {pricePills.map((p) => (
-              (() => {
-                const isActive =
-                  (p.min == null ? minInput.trim() === "" : minInput.trim() === String(p.min)) &&
-                  (p.max == null ? maxInput.trim() === "" : maxInput.trim() === String(p.max));
-
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => {
-                      if (isActive) clearPrice();
-                      else setQuickRange(p.min, p.max);
-                    }}
-                    className={`rounded-md border px-3 py-1.5 text-sm transition hover:cursor-pointer ${
-                      isActive
-                        ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/10 text-[#1E3A5F]"
-                        : "border-[#1E3A5F]/15 bg-white/80 text-gray-700 hover:border-[#1E3A5F]/35 hover:bg-white"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })()
-            ))}
-          </div>
-        )}
-      </div>
-    </>
+    </div>
   );
 
   return (
     <>
-      <div
-        className="
-          relative hidden w-full min-[1201px]:flex min-[1201px]:w-1/6 min-[1201px]:self-start min-[1201px]:sticky min-[1201px]:top-44
-          min-[1201px]:max-h-[calc(100vh-11rem)] min-[1201px]:overflow-y-auto
-          border-b border-black/10 bg-white/75 p-4 md:border-b-0 md:border-r md:border-r-black/10
-          flex-col gap-6
-        "
-      >
+      <div className="hidden w-full lg:block">
         {filterSections}
       </div>
 
@@ -681,45 +809,49 @@ export default function FilterBar({
         tabletAnchor
       )}
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-[130] bg-[#EEF2F6] md:hidden">
-          <div className="flex h-full w-full flex-col bg-[#EEF2F6]">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white/95 px-5 py-4 backdrop-blur-sm">
-              <h3 className="text-lg font-bold text-[#1E3A5F]">Filters</h3>
+      {isMobileDrawerMounted && (
+        <div className="fixed inset-0 z-[130] md:hidden">
+          <div
+            className={`absolute inset-0 bg-[#08111C]/35 backdrop-blur-[2px] transition-opacity duration-300 ${
+              isMobileDrawerVisible ? "opacity-100" : "opacity-0"
+            }`}
+            onClick={() => onCloseMobile?.()}
+            aria-hidden="true"
+          />
+
+          <div
+            className={`absolute inset-y-0 right-0 flex h-full w-[88vw] max-w-[380px] flex-col border-l border-[#1E3A5F]/10 bg-[#EEF2F6] shadow-[-18px_0_40px_rgba(8,17,28,0.18)] transition-transform duration-300 ease-out ${
+              isMobileDrawerVisible ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white/95 px-4 py-4 backdrop-blur-sm">
+              <div>
+                <h3 className="text-base font-bold text-[#1E3A5F]">Filters</h3>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="rounded-md border border-[#1E3A5F]/20 bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1E3A5F] transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                 >
                   Clear All
                 </button>
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#1E3A5F]/15 bg-white text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8"
                   aria-label="Close filters"
                 >
-                  <FaTimes className="text-base" />
+                  <FaTimes className="text-sm" />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-5">
-              <div className="flex flex-col gap-6">
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+              <div className="flex flex-col gap-4">
                 {filterSections}
               </div>
-            </div>
-
-            <div className="border-t border-black/10 bg-white/95 px-4 py-4 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={() => onCloseMobile?.()}
-                className="w-full rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
-              >
-                Done
-              </button>
             </div>
           </div>
         </div>
