@@ -261,7 +261,7 @@ export default function CartDropdown() {
                 data-cartdropdown-button="true"
                 type="button"
                 onClick={() => setDropdownOpen((v) => !v)}
-                className="relative z-50 inline-flex items-center gap-2 rounded-md border border-transparent px-4 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-gray-700 transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F] md:text-base"
+                className="relative z-50 inline-flex items-center gap-2 rounded-md border border-transparent px-4 py-2 text-lg font-semibold uppercase tracking-[0.08em] text-white transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F] md:text-base"
             >
                 <span>Cart</span>
                 <span className="relative inline-flex items-center justify-center">

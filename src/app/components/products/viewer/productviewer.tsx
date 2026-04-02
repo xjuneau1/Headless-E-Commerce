@@ -8,8 +8,6 @@ import { addToCart } from "@/app/lib/cartClient";
 import Image from "next/image";
 import Link from "next/link";
 import FilterBar from "./filterbar";
-import ProductViewerBanner from "./viewerbanner";
-import ProductSearchBar from "./searchbar";
 import { useCartContext } from "@/app/lib/cartProvider";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
 type ProductsProp = StorefrontProduct[] | { data: StorefrontProduct[] };
@@ -131,10 +129,14 @@ function getBrandName(p: any): string {
   return String(p?.brand?.name ?? "").trim() || DETAIL_FALLBACK_TEXT;
 }
 
+function getProductOptionEdges(product: any): any[] {
+  return ((product?.productOptions?.edges ?? product?.options?.edges ?? []) as any[]);
+}
+
 function getSpecValue(p: any, labels: string[]): string | null {
   const normalizedLabels = labels.map((label) => label.toLowerCase());
 
-  const optionsEdges = p?.options?.edges ?? p?.productOptions?.edges ?? [];
+  const optionsEdges = getProductOptionEdges(p);
   for (const edge of optionsEdges) {
     const node = edge?.node;
     const displayName = String(node?.displayName ?? "").toLowerCase();
@@ -199,21 +201,27 @@ function normalizeOptionValue(value: string): string {
 }
 
 function collectOptionNodeValues(node: any): string[] {
-  const values: string[] = [];
+  const byNormalized = new Map<string, string>();
+  const directEdges = [
+    ...((node?.values?.edges ?? []) as any[]),
+    ...((node?.optionValues?.edges ?? []) as any[]),
+  ];
 
-  const directEdges = node?.values?.edges ?? node?.optionValues?.edges ?? [];
   for (const valueEdge of directEdges) {
     const label = String(valueEdge?.node?.label ?? "").trim();
-    if (label) values.push(label);
+    if (!label) continue;
+
+    const normalized = normalizeOptionValue(label);
+    if (!byNormalized.has(normalized)) byNormalized.set(normalized, label);
   }
 
-  return values;
+  return Array.from(byNormalized.values());
 }
 
 function getOptionValuesForLabelKey(p: StorefrontProduct, key: string): string[] {
   const collected = new Set<string>();
 
-  const optionEdges = ((p as any)?.options?.edges ?? (p as any)?.productOptions?.edges ?? []) as any[];
+  const optionEdges = getProductOptionEdges(p);
 
   for (const edge of optionEdges) {
     const node = edge?.node;
@@ -223,21 +231,6 @@ function getOptionValuesForLabelKey(p: StorefrontProduct, key: string): string[]
 
     for (const value of collectOptionNodeValues(node)) {
       collected.add(value);
-    }
-  }
-
-  const variantEdges = ((p as any)?.variants?.edges ?? []) as any[];
-  for (const variantEdge of variantEdges) {
-    const variantOptionEdges = (variantEdge?.node?.options?.edges ?? []) as any[];
-    for (const optionEdge of variantOptionEdges) {
-      const node = optionEdge?.node;
-      const displayName = String(node?.displayName ?? "").trim();
-      if (!displayName) continue;
-      if (normalizeLabelKey(displayName) !== key) continue;
-
-      for (const value of collectOptionNodeValues(node)) {
-        collected.add(value);
-      }
     }
   }
 
@@ -256,7 +249,7 @@ function getAvailableOptionColumns(products: StorefrontProduct[]): SummarySpecCo
   const stats = new Map<string, { label: string; valueHits: number; presenceHits: number }>();
 
   for (const product of products) {
-    const optionEdges = (((product as any)?.options?.edges ?? (product as any)?.productOptions?.edges ?? []) as any[]);
+    const optionEdges = getProductOptionEdges(product);
 
     for (const edge of optionEdges) {
       const node = edge?.node;
@@ -478,7 +471,7 @@ function getProductOptionSearchText(product: StorefrontProduct): string {
     if (text) tokens.add(text);
   };
 
-  const optionEdges = (((product as any)?.options?.edges ?? (product as any)?.productOptions?.edges ?? []) as any[]);
+  const optionEdges = getProductOptionEdges(product);
   for (const edge of optionEdges) {
     const node = edge?.node;
     addToken(node?.displayName);
@@ -590,12 +583,14 @@ export default function ProductViewer({
   categories,
   searchQuery,
   onSearchQueryChange,
+  initialCategoryIds = [],
   handleShowModal,
 }: {
   products: ProductsProp;
   categories: CategoryNode[];
   searchQuery?: string;
   onSearchQueryChange?: (nextValue: string) => void;
+  initialCategoryIds?: number[];
   featuredIds?: number[];
   handleShowModal: (
     show: boolean,
@@ -606,8 +601,12 @@ export default function ProductViewer({
 }) {
   const { setDropdownOpen, fetchCart } = useCartContext();
   const productsArray = useMemo(() => normalizeProducts(products), [products]);
+  const normalizedInitialCategoryIds = useMemo(
+    () => (Array.isArray(initialCategoryIds) ? initialCategoryIds.filter((id): id is number => Number.isFinite(id)) : []),
+    [initialCategoryIds]
+  );
   
-  const [activeCategoryIds, setActiveCategoryIds] = useState<number[]>([]);
+  const [activeCategoryIds, setActiveCategoryIds] = useState<number[]>(normalizedInitialCategoryIds);
   const [brandFilter, setBrandFilter] = useState<string[]>([]);
   const [categoryOptionFilters, setCategoryOptionFilters] = useState<Record<string, string[]>>({});
   const [sortBy, setSortBy] = useState<SortOption>("relevance");
@@ -704,6 +703,15 @@ export default function ProductViewer({
   useEffect(() => {
     setRemoteProducts(productsArray);
   }, [productsArray]);
+
+  useEffect(() => {
+    setActiveCategoryIds(normalizedInitialCategoryIds);
+    setBrandFilter([]);
+    setCategoryOptionFilters({});
+    setSortBy("relevance");
+    setPriceFilter({ min: null, max: null });
+    setRatingFilter(null);
+  }, [normalizedInitialCategoryIds]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1233,7 +1241,7 @@ export default function ProductViewer({
 
     if (mode === "select") {
       return `
-        rounded-lg px-6 py-3 text-sm font-semibold
+        px-6 py-3 text-sm font-semibold
         bg-slate-500 text-white
         shadow-md transition hover:bg-slate-600 hover:shadow-lg
       `;
@@ -1241,14 +1249,14 @@ export default function ProductViewer({
 
     if (mode === "loading") {
       return `
-        rounded-lg px-6 py-3 text-sm font-semibold
+        px-6 py-3 text-sm font-semibold
         bg-slate-500 text-white
         shadow-md opacity-95 cursor-wait transition
       `;
     }
 
     return `
-      rounded-lg px-6 py-3 text-sm font-semibold
+      px-6 py-3 text-sm font-semibold
       border border-[#1E3A5F] bg-[#1E3A5F] text-white
       shadow-md transition hover:bg-[#162E4B] hover:shadow-lg
       disabled:opacity-60 hover:cursor-pointer
@@ -1279,29 +1287,19 @@ export default function ProductViewer({
 
   return (
     <div className="flex flex-col w-full h-full items-center">
-      <ProductViewerBanner />
-
       <div
         id="product-search-top"
         className="sticky top-28 z-40 hidden w-full bg-white/95 md:block relative"
       >
-        <ProductSearchBar
-          inputId="product-search-desktop"
-          value={searchQuery ?? ""}
-          onChange={(next) => {
-            if (onSearchQueryChange) onSearchQueryChange(next);
-          }}
-        />
         <button
           type="button"
           onClick={() => setIsTabletFilterOpen((prev) => !prev)}
-          className="flex w-full justify-center border-t border-[#1E3A5F]/20 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA] min-[1201px]:hidden"
+          className="flex w-full justify-center border-b border-t border-[#1E3A5F]/20 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA] min-[1201px]:hidden"
           aria-expanded={isTabletFilterOpen}
           aria-label="Toggle filters"
         >
           {isTabletFilterOpen ? "Hide Filters" : "Filters"}
         </button>
-        <div className="border-b border-[#1E3A5F]/10" />
         <div id="tablet-filter-dropdown-anchor" className="absolute top-full left-0 w-full z-50" />
       </div>
 
@@ -1310,18 +1308,8 @@ export default function ProductViewer({
         id="product-search-top-mobile"
         className="sticky top-[calc(env(safe-area-inset-top)+9.5rem)] z-40 w-full border-b border-[#1E3A5F]/10 bg-white/95 md:hidden"
       >
-        <div className="relative z-10">
-          <ProductSearchBar
-            inputId="product-search-mobile"
-            value={searchQuery ?? ""}
-            onChange={(next) => {
-              if (onSearchQueryChange) onSearchQueryChange(next);
-            }}
-          />
-        </div>
-
         <div
-          className={`relative z-[1] -mt-px pb-0 transition-all duration-200 ease-out ${
+          className={`relative z-[1] transition-all duration-200 ease-out ${
             !isMobileFilterOpen && isMobileSearchSticky
               ? "translate-y-0 opacity-100"
               : "pointer-events-none -translate-y-2 opacity-0"
@@ -1331,7 +1319,7 @@ export default function ProductViewer({
           <button
             type="button"
             onClick={() => setIsMobileFilterOpen(true)}
-            className="flex w-full justify-center border-t border-[#1E3A5F]/20 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA]"
+            className="flex w-full justify-center bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA]"
             aria-label="Open filters"
           >
             Filters
@@ -1339,10 +1327,11 @@ export default function ProductViewer({
         </div>
       </div>
 
-      <div className="flex flex-col w-full h-full md:flex-row mx-4 mb-4 rounded-2xl border border-[#1E3A5F]/12 bg-gradient-to-br from-[#F7FAFC] via-white to-[#EFF4F9] shadow-lg overflow-visible">
+      <div className="mx-2 mb-4 flex w-[calc(100%-1rem)] flex-col gap-3 overflow-visible xl:w-[calc(100%-2rem)]">
         <FilterBar
           categories={categories}
           products={filterSourceProducts}
+          activeCategoryIds={activeCategoryIds}
           showByCategory={showByCategory}
           onChangeBrands={setBrandFilter}
           onChangeCategoryOptionValues={setCategoryOptionFilters}
@@ -1354,8 +1343,8 @@ export default function ProductViewer({
           onCloseTablet={() => setIsTabletFilterOpen(false)}
         />
 
-        <div className="flex flex-col justify-start w-full gap-5 bg-white/75 p-4 md:gap-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1E3A5F]/10 bg-[#F4F8FC] px-3 py-2">
+        <div className="flex w-full flex-col justify-start">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1E3A5F]">
                 {activeCategoryLabel}
@@ -1376,7 +1365,7 @@ export default function ProductViewer({
                 id="product-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="rounded-md border border-[#1E3A5F]/20 bg-white px-2 py-1 text-xs text-[#1E3A5F] focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                className="bg-white px-2 py-1 text-xs text-[#1E3A5F] shadow-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
                 aria-label="Sort products"
                 title={`Sorting by ${sortLabel}`}
               >
@@ -1391,34 +1380,17 @@ export default function ProductViewer({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#1E3A5F]/15 bg-[#F9FBFD] overflow-hidden">
-            <div
-              className="hidden lg:grid gap-3 border-b border-[#1E3A5F]/10 bg-[#EEF3F8] px-4 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-[#1E3A5F]"
-              style={{ gridTemplateColumns: desktopSummaryGridTemplate }}
-            >
-              <span>Name</span>
-              <span>Brand</span>
-              <span>SKU</span>
-              <span>Category</span>
-              {summarySpecColumns.map((col) => (
-                <span key={col.key}>{col.label}</span>
-              ))}
-              <span className="text-right">Price</span>
-            </div>
-
-            <div className="scroll-mt-24 space-y-2 bg-[#F4F8FC] p-2 md:space-y-3 md:p-3">
+          <div className="grid scroll-mt-24 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 bg-white">
             {sortedProducts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center w-full p-6 col-span-full">
-                <h2 className="text-lg h-64 font-semibold">No Products Found</h2>
+              <div className="col-span-full flex min-h-[280px] flex-col items-center justify-center bg-[#F4F8FC] p-6 text-center shadow-[0_10px_30px_rgba(30,58,95,0.06)]">
+                <h2 className="text-lg font-semibold text-[#1E3A5F]">No Products Found</h2>
+                <p className="mt-2 text-sm text-gray-600">Try adjusting your filters or search terms.</p>
               </div>
             ) : (
-              visibleProducts.map((p, idx) => {
+              visibleProducts.map((p) => {
                 const productId = p.entityId;
-                const isExpanded = expandedProductIds.includes(productId);
-                const isStriped = idx % 2 === 1;
-
                 const rawDesc = (p.description ?? "").replace(/<[^>]*>/g, "");
-                const description = rawDesc.length > 110 ? rawDesc.slice(0, 110) + "…" : rawDesc;
+                const description = rawDesc.length > 120 ? rawDesc.slice(0, 120) + "…" : rawDesc;
                 const sku = getProductSku(p as any);
                 const brand = getBrandName(p as any);
                 const category = getPrimaryCategoryName(p);
@@ -1427,7 +1399,7 @@ export default function ProductViewer({
                   label: col.label,
                   value: getSummarySpecValue(p, col),
                 }));
-                const importantDetails = getImportantDetails(p, 3);
+                const importantDetails = getImportantDetails(p, 2);
 
                 const images = getImageUrls(p);
                 const totalImages = images.length;
@@ -1436,323 +1408,163 @@ export default function ProductViewer({
                   Math.max(totalImages - 1, 0)
                 );
                 const currentImg = images[currentIndex] ?? null;
-                const summaryThumbUrl = p.defaultImage?.url ?? null;
-                const summaryThumbAlt = p.defaultImage?.altText ?? p.name;
-
                 const priceRange = getPriceRange(p);
 
                 return (
-                  <div
+                  <article
                     key={productId}
-                    className={`w-full overflow-hidden rounded-xl border shadow-sm transition hover:shadow-md ${
-                      isStriped
-                        ? "border-[#1E3A5F]/18 bg-[#FAFCFF]"
-                        : "border-[#1E3A5F]/14 bg-white"
-                    }`}
+                    className="flex h-full flex-col transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(30,58,95,0.1)] md:p-5"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearQuickUiFor(productId);
-                        toggleExpandedProduct(productId);
-                      }}
-                      className="w-full px-3 py-3 text-left transition hover:cursor-pointer hover:bg-[#EEF4FB] md:px-4 md:py-6"
-                      aria-expanded={isExpanded}
-                    >
-                      <div
-                        className="hidden lg:grid gap-3 items-center text-sm"
-                        style={{ gridTemplateColumns: desktopSummaryGridTemplate }}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          {summaryThumbUrl ? (
-                            <Image
-                              src={summaryThumbUrl}
-                              alt={summaryThumbAlt}
-                              width={36}
-                              height={36}
-                              className="h-[36px] w-[36px] shrink-0 rounded-sm bg-white object-contain p-0.5"
-                            />
-                          ) : null}
-                          <span className="truncate font-semibold text-[#0E2A47]">{p.name}</span>
-                        </span>
-                        <span className="font-semibold text-[#1E3A5F] truncate">{brand}</span>
-                        <span className="text-gray-700 truncate">{sku}</span>
-                        <span className="text-gray-700 truncate">{category}</span>
-                        {specEntries.map((entry) => (
-                          <span key={entry.key} className="text-gray-700 truncate">{entry.value}</span>
-                        ))}
-                        <span className="text-right font-semibold text-[#1E3A5F]">{formatPriceRange(priceRange)}</span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm lg:hidden">
-                        <div className="col-span-2 border-b border-[#1E3A5F]/10 pb-2">
-                          <div className="flex items-start gap-2.5">
-                            {summaryThumbUrl ? (
-                              <Image
-                                src={summaryThumbUrl}
-                                alt={summaryThumbAlt}
-                                width={56}
-                                height={56}
-                                className="h-14 w-14 shrink-0 rounded-md bg-white object-contain p-1"
-                              />
-                            ) : null}
-                            <div className="min-w-0">
-                              <h3 className="line-clamp-2 text-base font-semibold leading-5 text-[#1E3A5F]">{p.name}</h3>
-                              <p className="mt-1 text-sm font-semibold text-[#0E2A47]">{formatPriceRange(priceRange)}</p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">Brand</p>
-                          <p className="truncate font-medium text-[#1E3A5F]">{brand}</p>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">SKU</p>
-                          <p className="truncate font-medium text-[#1E3A5F]">{sku}</p>
-                        </div>
-
-                        <div className="col-span-2 min-w-0">
-                          <p className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">Category</p>
-                          <p className="truncate font-medium text-[#1E3A5F]">{category}</p>
-                        </div>
-
-                        {specEntries.length > 0 ? (
-                          <div className="col-span-2 rounded-md border border-[#1E3A5F]/10 bg-[#F7FAFD] px-2.5 py-2">
-                            <dl className="space-y-1.5">
-                              {specEntries.map((entry) => (
-                                <div key={entry.key} className="flex items-start justify-between gap-3">
-                                  <dt className="text-[11px] uppercase tracking-[0.06em] text-[#5A7693]">{entry.label}</dt>
-                                  <dd className="text-right font-medium text-[#1E3A5F]">{entry.value}</dd>
-                                </div>
-                              ))}
-                            </dl>
-                          </div>
-                        ) : null}
-                      </div>
-                    </button>
-
                     <div
-                      className={`grid overflow-hidden transition-all duration-300 ease-out ${
-                        isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                      }`}
-                      aria-hidden={!isExpanded}
+                      className="flex flex-col items-center"
+                      onTouchStart={handleTouchStart}
+                      onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
                     >
-                      <div className="min-h-0">
-                        <div className="border-t border-[#1E3A5F]/10 bg-white px-3 py-4 md:px-5 md:py-5">
-                        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[260px_1fr]">
-                          <div
-                            className="w-full flex flex-col items-center"
-                            onTouchStart={handleTouchStart}
-                            onTouchEnd={(e) => handleTouchEndCard(e, productId, totalImages)}
-                          >
-                            <div className="relative h-[210px] w-full max-w-[250px] overflow-hidden rounded-md border border-[#1E3A5F]/12 bg-white/80 sm:h-[220px] sm:w-[220px] sm:max-w-none">
-                              {currentImg?.url ? (
-                                <Image
-                                  fill
-                                  src={currentImg.url}
-                                  alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
-                                  className="object-contain p-3"
-                                  sizes="220px"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-gray-200 flex items-center justify-center text-sm text-gray-500">
-                                  No image
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="mt-3 mb-2 h-[44px] flex items-center justify-center">
-                              {totalImages > 1 ? (
-                                <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      prevImage(productId, totalImages);
-                                    }}
-                                    className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-                                    type="button"
-                                    title="Previous image"
-                                  >
-                                    <FaArrowLeft />
-                                  </button>
-
-                                  <span className="w-[64px] text-center text-xs text-gray-600">{`${currentIndex + 1}/${totalImages}`}</span>
-
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      nextImage(productId, totalImages);
-                                    }}
-                                    className="m-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer"
-                                    type="button"
-                                    title="Next image"
-                                  >
-                                    <FaArrowRight />
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="w-full flex items-center justify-center opacity-0 select-none">
-                                  <span className="text-xs w-[64px] text-center">0/0</span>
-                                </div>
-                              )}
-                            </div>
-
-                            {totalImages > 1 ? (
-                              <div className="w-full overflow-x-auto" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex gap-2 px-1 pb-1 justify-center">
-                                  {images.map((img, idx) => (
-                                    <button
-                                      key={img.url}
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setCurrentIndices((prev) => ({ ...prev, [productId]: idx }));
-                                      }}
-                                      className={`shrink-0 rounded-sm border transition ${idx === currentIndex
-                                        ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8"
-                                        : "border-[#1E3A5F]/15 bg-white"
-                                        }`}
-                                      title={`Image ${idx + 1}`}
-                                    >
-                                      <Image
-                                        src={img.url}
-                                        alt={img.alt ?? p.defaultImage?.altText ?? p.name}
-                                        width={44}
-                                        height={44}
-                                        className="rounded-sm object-contain p-1"
-                                      />
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : null}
+                      <div className="relative flex h-[220px] w-full items-center justify-center overflow-hidden">
+                        {currentImg?.url ? (
+                          <Image
+                            fill
+                            src={currentImg.url}
+                            alt={currentImg.alt ?? p.defaultImage?.altText ?? p.name}
+                            className="object-contain p-4"
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
+                            No image
                           </div>
-
-                          <div className="flex h-full flex-col gap-3">
-                            <div>
-                              <h3 className="text-lg font-semibold text-[#1E3A5F]">{p.name}</h3>
-                              <p className="mt-1 text-sm leading-6 text-gray-600">{description}</p>
-                            </div>
-
-                            {importantDetails.length > 0 && (
-                              <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
-                                {importantDetails.map((detail) => (
-                                  <li key={detail}>{detail}</li>
-                                ))}
-                              </ul>
-                            )}
-
-                            <div className="flex flex-wrap gap-2 text-xs">
-                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">Brand: {brand}</span>
-                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">SKU: {sku}</span>
-                              <span className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">Category: {category}</span>
-                              {specEntries.map((entry) => (
-                                <span key={entry.key} className="rounded-full border border-[#1E3A5F]/20 bg-[#F4F8FC] px-3 py-1 text-[#1E3A5F]">
-                                  {entry.label}: {entry.value}
-                                </span>
-                              ))}
-                            </div>
-
-                            <div className="mt-auto flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                              <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
-                                <Link
-                                  href={withProductIdQuery(toProductUrl(p.path), productId)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="w-full rounded-md border border-[#1E3A5F]/20 bg-white px-4 py-2 text-center text-sm font-medium text-[#1E3A5F] transition hover:bg-[#F4F8FC] sm:w-auto"
-                                >
-                                  View Product Page
-                                </Link>
-
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    handleShowModal(true, productId, undefined, p);
-                                  }}
-                                  className="w-full rounded-md border border-black/10 bg-white px-4 py-2 text-sm text-gray-700 transition hover:cursor-pointer hover:bg-gray-100 sm:w-auto"
-                                >
-                                  Quick View
-                                </button>
-                              </div>
-
-                              <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end lg:w-auto">
-                                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#1E3A5F]/25 bg-white">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      setQuantities((prev) => {
-                                        const current = Math.max(1, Number(prev[productId] ?? 1));
-                                        return { ...prev, [productId]: Math.max(1, current - 1) };
-                                      });
-                                    }}
-                                    className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer"
-                                    aria-label="Decrease quantity"
-                                  >
-                                    -
-                                  </button>
-
-                                  <input
-                                    type="number"
-                                    inputMode="numeric"
-                                    min={1}
-                                    max={99}
-                                    value={Math.max(1, Number(quantities[productId] ?? 1))}
-                                    onChange={(e) => {
-                                      const raw = Number.parseInt(e.target.value, 10);
-                                      const next = Number.isFinite(raw) ? Math.max(1, Math.min(99, raw)) : 1;
-                                      setQuantities((prev) => ({ ...prev, [productId]: next }));
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="w-14 border-x border-[#1E3A5F]/20 bg-white px-2 py-2 text-center text-sm font-semibold text-[#1E3A5F] outline-none"
-                                    aria-label="Quantity"
-                                  />
-
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      setQuantities((prev) => {
-                                        const current = Math.max(1, Number(prev[productId] ?? 1));
-                                        return { ...prev, [productId]: Math.min(99, current + 1) };
-                                      });
-                                    }}
-                                    className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer"
-                                    aria-label="Increase quantity"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    handleQuickAdd(e, p, Math.max(1, Number(quantities[productId] ?? 1)));
-                                  }}
-                                  disabled={!!adding[productId]}
-                                  className={`${getProminentButtonClasses(productId)} w-full sm:w-auto`}
-                                  type="button"
-                                  title="Add selected quantity to cart"
-                                >
-                                  {getButtonLabel(productId)}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        )}
                       </div>
+
+                      {totalImages > 1 ? (
+                        <div className="mt-3 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              prevImage(productId, totalImages);
+                            }}
+                            className="bg-[#F4F8FC] p-2 text-[#1E3A5F] transition hover:bg-[#E4EDF7] hover:cursor-pointer"
+                            type="button"
+                            title="Previous image"
+                          >
+                            <FaArrowLeft />
+                          </button>
+
+                          <span className="w-[64px] text-center text-xs text-gray-600">{`${currentIndex + 1}/${totalImages}`}</span>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              nextImage(productId, totalImages);
+                            }}
+                            className="bg-[#F4F8FC] p-2 text-[#1E3A5F] transition hover:bg-[#E4EDF7] hover:cursor-pointer"
+                            type="button"
+                            title="Next image"
+                          >
+                            <FaArrowRight />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-4 flex flex-1 flex-col">
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="line-clamp-2 text-lg font-semibold text-[#1E3A5F]">{p.name}</h3>
+                          <span className="shrink-0 text-sm font-semibold text-[#0E2A47]">
+                            {formatPriceRange(priceRange)}
+                          </span>
+                        </div>
+                        <p className="text-sm leading-6 text-gray-600">{description}</p>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+                        <span className="bg-[#F4F8FC] px-3 py-1 font-semibold text-[#1E3A5F]">{brand}</span>
+                        <span className="bg-[#F4F8FC] px-3 py-1 font-semibold text-[#1E3A5F]">{category}</span>
+                        <span className="bg-[#F4F8FC] px-3 py-1 font-semibold text-[#1E3A5F]">SKU: {sku}</span>
+                      </div>
+
+                      <div className="mt-5 flex flex-col gap-3 mt-auto">
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Link
+                            href={withProductIdQuery(toProductUrl(p.path), productId)}
+                            className="flex-1 bg-[#F4F8FC] px-4 py-2 text-center text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#E7F0F9]"
+                          >
+                            View Product
+                          </Link>
+                        </div>
+
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                          <div className="inline-flex items-center overflow-hidden bg-[#F4F8FC]">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setQuantities((prev) => {
+                                  const current = Math.max(1, Number(prev[productId] ?? 1));
+                                  return { ...prev, [productId]: Math.max(1, current - 1) };
+                                });
+                              }}
+                              className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#E7F0F9] hover:cursor-pointer"
+                              aria-label="Decrease quantity"
+                            >
+                              -
+                            </button>
+
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              max={99}
+                              value={Math.max(1, Number(quantities[productId] ?? 1))}
+                              onChange={(e) => {
+                                const raw = Number.parseInt(e.target.value, 10);
+                                const next = Number.isFinite(raw) ? Math.max(1, Math.min(99, raw)) : 1;
+                                setQuantities((prev) => ({ ...prev, [productId]: next }));
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-14 bg-transparent px-2 py-2 text-center text-sm font-semibold text-[#1E3A5F] outline-none"
+                              aria-label="Quantity"
+                            />
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setQuantities((prev) => {
+                                  const current = Math.max(1, Number(prev[productId] ?? 1));
+                                  return { ...prev, [productId]: Math.min(99, current + 1) };
+                                });
+                              }}
+                              className="px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#E7F0F9] hover:cursor-pointer"
+                              aria-label="Increase quantity"
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <button
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleQuickAdd(e, p, Math.max(1, Number(quantities[productId] ?? 1)));
+                            }}
+                            disabled={!!adding[productId]}
+                            className={`${getProminentButtonClasses(productId)} flex-1`}
+                            type="button"
+                            title="Add selected quantity to cart"
+                          >
+                            {getButtonLabel(productId)}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })
             )}
-            </div>
           </div>
 
           {canLoadMore && (

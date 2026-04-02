@@ -89,7 +89,7 @@ export default function Dropdown() {
         aria-label="Open navigation menu"
         aria-expanded={showMenu}
         onClick={handleShowMenu}
-        className="inline-flex items-center justify-center rounded-full border border-transparent px-4 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-gray-700 transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F]"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white shadow-sm transition duration-300 ease-in-out hover:cursor-pointer hover:border-white/30 hover:bg-white/10"
       >
         <FaBars className="text-lg" />
       </button>

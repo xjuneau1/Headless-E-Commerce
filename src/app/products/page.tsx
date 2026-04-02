@@ -16,22 +16,44 @@ async function getCategories() {
   return res.json();
 }
 
-async function getFeaturedProducts(){
+async function getFeaturedProducts() {
   const res = await fetch(`${baseUrl}/api/products/featured?limit=24`, { cache: "no-store" });
-    if (!res.ok) throw new Error("Failed to fetch featured products");
-    return res.json();
+  if (!res.ok) throw new Error("Failed to fetch featured products");
+  return res.json();
 }
 
-export default async function ProductsPage() {
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; categoryId?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const initialSearchQuery = String(Array.isArray(sp?.q) ? sp.q[0] ?? "" : sp?.q ?? "").trim();
+  const rawCategoryId = String(
+    Array.isArray(sp?.categoryId) ? sp.categoryId[0] ?? "" : sp?.categoryId ?? ""
+  ).trim();
+  const parsedCategoryId = Number(rawCategoryId);
+  const initialCategoryIds = Number.isFinite(parsedCategoryId) && parsedCategoryId > 0
+    ? [parsedCategoryId]
+    : [];
+
   const [productsJson, categoriesJson, featuredJson] = await Promise.all([
     getProducts(),
     getCategories(),
     getFeaturedProducts(),
   ]);
-  
+
   const products: StorefrontProduct[] = productsJson.products ?? [];
   const categories: CategoryNode[] = categoriesJson.categories ?? [];
   const featured: StorefrontProduct[] = featuredJson.products ?? [];
-  console.log("Fetched products:", products);
-  return <ProductPageClient products={products} categories={categories} featured={featured} />;
+
+  return (
+    <ProductPageClient
+      products={products}
+      categories={categories}
+      featured={featured}
+      initialSearchQuery={initialSearchQuery}
+      initialCategoryIds={initialCategoryIds}
+    />
+  );
 }
