@@ -288,7 +288,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
         if (selectedValueId == null) return null;
 
         const selectedValue = group.values?.find((value: any) => value.valueId === selectedValueId);
-        return selectedValue ? `${group.name}: ${selectedValue.label}` : null;
+        const cleanedGroupName = String(group.name ?? "")
+          .replace(/^configuration$/i, "")
+          .trim();
+        return selectedValue
+          ? cleanedGroupName
+            ? `${cleanedGroupName}: ${selectedValue.label}`
+            : `${selectedValue.label}`
+          : null;
       })
       .filter(Boolean);
 
@@ -631,21 +638,21 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
         {isQuoteModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 setIsQuoteModalOpen(false);
               }
             }}
           >
-            <div className="w-full max-w-xl bg-white p-5 shadow-2xl sm:p-6">
-              <div className="flex items-start justify-between gap-4">
+            <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl">
+              <div className="flex items-start justify-between gap-4 border-b border-black/5 px-4 py-4 sm:px-6 sm:py-5">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                     Personalized Quote
                   </p>
-                  <h2 className="mt-1 text-xl font-semibold text-[#1E3A5F]">Request pricing for {product.name}</h2>
-                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                  <h2 className="mt-1 text-lg font-semibold text-[#1E3A5F] sm:text-xl">Request pricing for {product.name}</h2>
+                  <p className="mt-2 max-w-lg text-sm leading-6 text-gray-600">
                     Share your details and we’ll email you a tailored quote.
                   </p>
                 </div>
@@ -653,14 +660,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 <button
                   type="button"
                   onClick={() => setIsQuoteModalOpen(false)}
-                  className="text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:text-gray-700"
+                  className="rounded-full p-2 px-4 text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-gray-100 hover:text-gray-700"
                   aria-label="Close quote request form"
                 >
                   ×
                 </button>
               </div>
 
-              <form className="mt-5 space-y-4" onSubmit={handleQuoteSubmit}>
+              <form className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5" onSubmit={handleQuoteSubmit}>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="block text-sm text-gray-700">
                     <span className="mb-1 block font-medium">Name</span>
@@ -717,10 +724,21 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   />
                 </label>
 
-                <div className="bg-[#F6F9FC] p-3 text-xs leading-5 text-gray-600">
-                  <div><span className="font-semibold text-[#1E3A5F]">Product:</span> {product.name}</div>
-                  <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {displayPrice ?? "Price unavailable"}</div>
-                  <div><span className="font-semibold text-[#1E3A5F]">Selected options:</span> {selectedOptionsSummary}</div>
+                <div className="border border-[#D9E3F0] bg-gradient-to-r from-[#F7FAFD] to-[#EEF4FA] p-4 text-sm text-gray-600">
+                  <div className="mb-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                      Quote Summary
+                    </p>
+                    <p className="mt-1 text-sm text-gray-500">
+                      We’ll use this information to prepare a more accurate quote for your setup.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div><span className="font-semibold text-[#1E3A5F]">Product:</span> {product.name}</div>
+                    <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {displayPrice ?? "Price unavailable"}</div>
+                    <div><span className="font-semibold text-[#1E3A5F]">Selected options:</span> {selectedOptionsSummary}</div>
+                  </div>
                 </div>
 
                 <label className="block text-sm text-gray-700">
@@ -740,18 +758,18 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   </p>
                 ) : null}
 
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-black/5 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0">
                   <button
                     type="button"
                     onClick={() => setIsQuoteModalOpen(false)}
-                    className="px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:cursor-pointer hover:text-gray-900"
+                    className="px-4 py-3 text-sm font-medium text-gray-600 transition hover:cursor-pointer hover:text-gray-900"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isQuoteSubmitting}
-                    className="bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isQuoteSubmitting ? "Sending..." : "Send quote request"}
                   </button>
@@ -829,7 +847,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                             </p>
                             <div className="min-h-[2.2rem] pt-0.5 sm:min-h-[2.5rem] sm:pt-1">
                               <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
-                                {priceText}
+                                Starting at {priceText}
                               </span>
                             </div>
                           </div>
