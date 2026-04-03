@@ -1,6 +1,7 @@
 import { Money } from "./Money";
 
 export type StorefrontProduct = {
+  brand: any;
   entityId: number;
   name: string;
   path?: string;
