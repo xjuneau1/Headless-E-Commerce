@@ -44,6 +44,14 @@ type Product = {
 
 type Img = { url: string; alt?: string };
 type DescriptionSection = { heading: string; items: string[] };
+type QuoteFormState = {
+  name: string;
+  email: string;
+  company: string;
+  phone: string;
+  quantity: string;
+  message: string;
+};
 
 const SPEC_HEADINGS = new Set([
   "General Specifications",
@@ -183,6 +191,21 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     return categoryNames[0] ?? "Industrial Equipment";
   }, [categoryNames]);
 
+  const brandName = useMemo(() => {
+    return String(product.brand?.name ?? "").trim();
+  }, [product.brand?.name]);
+
+  const heroDescription = useMemo(() => {
+    const allItems = descriptionSections.flatMap((section) => section.items);
+    const combined = allItems.join(" ").trim();
+
+    if (!combined) {
+      return "Built for demanding compressed air workflows, with configuration and pricing details ready directly in this view.";
+    }
+
+    return combined;
+  }, [descriptionSections]);
+
   const availabilityLabel = useMemo(() => {
     if ((product as any)?.availabilityV2?.description) {
       return (product as any).availabilityV2.description as string;
@@ -194,9 +217,9 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     return "Quote-ready";
   }, [product]);
 
-  const availabilityTone = (product as any)?.isInStock === false
-    ? "border-amber-300/70 bg-amber-50 text-amber-900"
-    : "border-emerald-300/70 bg-emerald-50 text-emerald-900";
+  const availabilityTextTone = (product as any)?.isInStock === false
+    ? "text-amber-700"
+    : "text-emerald-700";
 
   const images = useMemo(() => getImageUrls(product), [product]);
 
@@ -254,11 +277,51 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(priceVal);
   }, [priceVal, currency]);
 
+  const selectedOptionsSummary = useMemo(() => {
+    const groups = (purchase.hasVariantSelection
+      ? purchase.variantOptionGroups
+      : purchase.optionGroups) as any[];
+
+    const selected = groups
+      .map((group: any) => {
+        const selectedValueId = purchase.selectedOptions[group.optionId];
+        if (selectedValueId == null) return null;
+
+        const selectedValue = group.values?.find((value: any) => value.valueId === selectedValueId);
+        const cleanedGroupName = String(group.name ?? "")
+          .replace(/^configuration$/i, "")
+          .trim();
+        return selectedValue
+          ? cleanedGroupName
+            ? `${cleanedGroupName}: ${selectedValue.label}`
+            : `${selectedValue.label}`
+          : null;
+      })
+      .filter(Boolean);
+
+    return selected.length > 0 ? selected.join(", ") : "No options selected";
+  }, [
+    purchase.hasVariantSelection,
+    purchase.optionGroups,
+    purchase.selectedOptions,
+    purchase.variantOptionGroups,
+  ]);
+
   useEffect(() => {
     purchase.setSelectedOptions({});
     purchase.setSelectedVariantId(null);
     purchase.setQuantity(1);
-    
+    setIsQuoteModalOpen(false);
+    setQuoteStatus(null);
+    setQuoteForm({
+      name: "",
+      email: "",
+      company: "",
+      phone: "",
+      quantity: "1",
+      message: `I'm interested in a personalized quote for ${product.name}.`,
+    });
+
     if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
     }
@@ -268,6 +331,17 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
+  const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
+  const [isQuoteSubmitting, setIsQuoteSubmitting] = useState(false);
+  const [quoteStatus, setQuoteStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [quoteForm, setQuoteForm] = useState<QuoteFormState>({
+    name: "",
+    email: "",
+    company: "",
+    phone: "",
+    quantity: "1",
+    message: "",
+  });
   const { fetchCart, setDropdownOpen } = useCartContext();
 
   const handleAdd = async () => {
@@ -286,42 +360,66 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     }
   };
 
+  const openQuoteModal = () => {
+    setQuoteStatus(null);
+    setQuoteForm((prev) => ({
+      ...prev,
+      quantity: String(Math.max(1, purchase.quantity)),
+      message: prev.message.trim() || `I'm interested in a personalized quote for ${product.name}.`,
+    }));
+    setIsQuoteModalOpen(true);
+  };
+
+  const updateQuoteField = (field: keyof QuoteFormState, value: string) => {
+    setQuoteForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleQuoteSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isQuoteSubmitting) return;
+
+    try {
+      setIsQuoteSubmitting(true);
+      setQuoteStatus(null);
+
+      const response = await fetch("/api/quote-request", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...quoteForm,
+          productId: product.entityId,
+          productName: product.name,
+          productPath: product.path ?? "",
+          price: displayPrice ?? "Price unavailable",
+          selectedOptions: selectedOptionsSummary,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to send quote request right now.");
+      }
+
+      setQuoteStatus({
+        type: "success",
+        message: "Your quote request has been sent. We’ll follow up shortly.",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to send quote request right now.";
+      setQuoteStatus({ type: "error", message });
+    } finally {
+      setIsQuoteSubmitting(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2]">
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-10 md:px-8">
-        <div className="px-1 pb-2 pt-1 md:px-2 md:pb-3">
-          <div className="flex flex-wrap items-center gap-2 pb-3">
-            {categoryNames.length > 0 ? (
-              categoryNames.map((categoryName) => (
-                <span
-                  key={categoryName}
-                  className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]"
-                >
-                  {categoryName}
-                </span>
-              ))
-            ) : (
-              <span className="rounded-full border border-[#1E3A5F]/15 bg-[#1E3A5F]/6 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
-                {primaryCategoryName}
-              </span>
-            )}
-            <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${availabilityTone}`}>
-              {availabilityLabel}
-            </span>
-          </div>
-
-          <h1 className="max-w-4xl text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-gray-900 md:text-4xl">
-            {product.name}
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm font-medium leading-relaxed text-gray-500 md:text-[15px]">
-            Built for demanding compressed air workflows, with configuration and pricing details ready directly in this view.
-          </p>
-
-          <div className="mt-4 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
-        </div>
-
-        <div className="pt-4 pb-10 md:pt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8 md:py-10">
+        <article>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
             <div className="lg:sticky lg:top-28 lg:self-start">
               <GalleryPanelFlat
                 images={images.slice(0, 10)}
@@ -330,43 +428,59 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               />
             </div>
 
-            <div className="flex flex-col gap-5">
-              <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-6 shadow-sm">
-                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">Price</div>
-                    <div className="mt-1 text-3xl font-bold text-gray-900">{displayPrice ?? "Price unavailable"}</div>
-                  </div>
+            <div className="flex flex-col gap-6">
+              <div>
+                <div className="flex min-h-[1.1rem] flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:text-[11px]">
+                  {brandName ? <span className="truncate">{brandName}</span> : null}
+                  {brandName ? <span className="text-[#1E3A5F]/35">•</span> : null}
+                  <span className="truncate">{primaryCategoryName}</span>
+                  <span className="text-[#1E3A5F]/35">•</span>
+                  <span className={availabilityTextTone}>{availabilityLabel}</span>
+                </div>
 
-                  <div className="flex flex-col items-end">
-                    <span className="text-sm uppercase tracking-widest text-gray-500">Quantity</span>
-                    <div className="mt-2 flex items-center gap-2">
-                      <button
-                        className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer disabled:cursor-not-allowed"
-                        onClick={() => handleQty(purchase.quantity - 1)}
-                        type="button"
-                      >
-                        −
-                      </button>
-                      <div className="flex h-10 w-12 items-center justify-center rounded-xl border border-[#1E3A5F]/15 bg-white font-semibold text-gray-900">
-                        {purchase.quantity}
-                      </div>
-                      <button
-                        className="h-10 w-10 rounded-xl border border-[#1E3A5F]/20 bg-white text-[#1E3A5F] transition hover:bg-[#1E3A5F]/8 hover:cursor-pointer disabled:cursor-not-allowed"
-                        onClick={() => handleQty(purchase.quantity + 1)}
-                        type="button"
-                      >
-                        +
-                      </button>
+                <h1 className="mt-4 max-w-4xl text-3xl font-semibold leading-tight text-[#1E3A5F] md:text-4xl">
+                  {product.name}
+                </h1>
+                <p className="mt-3 max-w-3xl text-sm leading-6 text-gray-600">
+                  {heroDescription}
+                </p>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">Price</div>
+                  <div className="mt-1 text-3xl font-bold tracking-tight text-[#0E2A47]">
+                    {displayPrice ?? "Price unavailable"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">Quantity</div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      className="flex h-10 w-10 items-center justify-center border border-black/10 text-lg text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer disabled:cursor-not-allowed"
+                      onClick={() => handleQty(purchase.quantity - 1)}
+                      type="button"
+                    >
+                      −
+                    </button>
+                    <div className="flex h-10 w-12 items-center justify-center border border-black/10 text-sm font-semibold text-gray-900">
+                      {purchase.quantity}
                     </div>
+                    <button
+                      className="flex h-10 w-10 items-center justify-center border border-black/10 text-lg text-[#1E3A5F] transition hover:bg-[#F4F8FC] hover:cursor-pointer disabled:cursor-not-allowed"
+                      onClick={() => handleQty(purchase.quantity + 1)}
+                      type="button"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               </div>
+
               {(purchase.hasVariantSelection || purchase.hasOptionSelection) && (
-                <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-6 shadow-sm">
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
-                  <h3 className="pt-1 text-sm font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+                <div>
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                     {purchase.hasVariantSelection ? "Configure" : "Options"}
                   </h3>
 
@@ -382,13 +496,13 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       const displayName = group.name.toLowerCase() === "configuration" ? "Type" : group.name;
                       return (
                         <div key={group.optionId}>
-                          <label className="block mb-2 font-semibold">
+                          <label className="mb-2 block text-sm font-semibold text-[#1E3A5F]">
                             {displayName}
                             {group.isRequired ? <span className="text-red-500"> *</span> : null}
                           </label>
 
                           <select
-                            className="w-full rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
+                            className="w-full border border-black/10 bg-[#FBFCFE] px-3 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
                             value={purchase.selectedOptions[group.optionId] ?? ""}
                             onChange={(e) => {
                               const raw = e.target.value;
@@ -439,27 +553,17 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       );
                     })}
                   </div>
-
-                  <div className="mt-4 text-sm text-gray-600">
-                    {purchase.buildVariantLabel() ||
-                      (purchase.hasVariantSelection
-                        ? "Select all options to configure."
-                        : "No options selected.")}
-                  </div>
                 </div>
               )}
 
-              <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white/90 p-5">
+              <div>
                 <button
                   disabled={!purchase.canAddToCart || adding}
                   onClick={handleAdd}
-                  className={`
-                    w-full px-4 py-3 rounded-xl font-semibold transition hover:cursor-pointer
-                    ${purchase.canAddToCart && !adding
-                                      ? "border border-[#1E3A5F] bg-[#1E3A5F] text-white hover:bg-[#162E4B]"
-                                      : "bg-gray-300 text-gray-700 cursor-not-allowed"
-                                    }
-                  `}
+                  className={`w-full px-4 py-3 text-sm font-semibold transition ${purchase.canAddToCart && !adding
+                    ? "bg-[#1E3A5F] text-white hover:cursor-pointer hover:bg-[#162E4B]"
+                    : "cursor-not-allowed bg-gray-300 text-gray-700"
+                    }`}
                   type="button"
                 >
                   {adding
@@ -469,19 +573,26 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       : "Add to Cart"}
                 </button>
 
-                <p className="text-xs text-gray-500 mt-3">Taxes & shipping calculated at checkout.</p>
+                <button
+                  type="button"
+                  onClick={openQuoteModal}
+                  className="mt-3 inline-flex text-sm font-semibold text-[#1E3A5F] underline underline-offset-4 transition hover:cursor-pointer hover:text-[#162E4B]"
+                >
+                  Contact us for a personalized quote
+                </button>
+
+                <p className="mt-3 text-xs text-gray-500">Taxes & shipping calculated at checkout.</p>
               </div>
 
-              <div className="relative overflow-hidden rounded-3xl border border-[#1E3A5F]/12 bg-white p-7 pb-16 shadow-sm">
-                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#1E3A5F] via-[#3A5F87] to-[#8AA2BA]" />
-                <div className="mb-4 flex items-center justify-between gap-3 pt-1">
-                  <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
+              <div className="pt-2">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                     Product Description
                   </h3>
                 </div>
 
                 {descriptionSections.length > 0 ? (
-                  <div className="mt-2 grid grid-cols-1 gap-3 pb-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {descriptionSections.map((section, sectionIdx) => {
                       const isOverview = section.heading.toLowerCase() === "overview";
                       const hasSingleItem = section.items.length === 1;
@@ -489,14 +600,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                       return (
                         <div
                           key={`${section.heading}-${sectionIdx}`}
-                          className={`rounded-2xl border border-[#1E3A5F]/12 bg-[#F8FBFE] p-4 ${isOverview ? "md:col-span-2" : ""}`}
+                          className={`py-1 ${isOverview ? "md:col-span-2" : ""}`}
                         >
-                          <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">
+                          <h4 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                             {section.heading}
                           </h4>
 
                           {hasSingleItem ? (
-                            <p className={`mt-2 leading-relaxed text-gray-700 ${isOverview ? "text-[15px]" : "text-sm"}`}>
+                            <p className={`mt-2 whitespace-pre-line leading-relaxed text-gray-700 ${isOverview ? "text-[15px]" : "text-sm"}`}>
                               {section.items[0]}
                             </p>
                           ) : section.items.length > 1 ? (
@@ -511,102 +622,249 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                     })}
                   </div>
                 ) : (
-                  <p className="text-gray-500 text-sm mt-3">Description unavailable.</p>
+                  <p className="mt-3 text-sm text-gray-500">Description unavailable.</p>
                 )}
               </div>
-
-
-
-
             </div>
           </div>
+        </article>
 
-        </div>
         <div className="pb-4">
           {/* <BrandAdWireframe
             brandName={product.brand?.name}
             productName={product.name}
           /> */}
         </div>
-        <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen px-4 md:px-8 lg:px-12">
-        {filteredRelatedProducts.length > 0 && (
-          <div className="my-16 overflow-hidden border-y border-[#1E3A5F]/12 bg-white p-6 shadow-sm md:mt-24 md:rounded-[2rem] md:border md:mx-auto md:max-w-[1400px]">
-            <div className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between">
-              <div>
-                <h2 className="text-3xl font-bold tracking-[-0.02em] text-gray-900">Related Products</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-500">
-                  Explore products similar to {product.name} that might also fit your needs.
-                </p>
+
+        {isQuoteModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setIsQuoteModalOpen(false);
+              }
+            }}
+          >
+            <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl">
+              <div className="flex items-start justify-between gap-4 border-b border-black/5 px-4 py-4 sm:px-6 sm:py-5">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                    Personalized Quote
+                  </p>
+                  <h2 className="mt-1 text-lg font-semibold text-[#1E3A5F] sm:text-xl">Request pricing for {product.name}</h2>
+                  <p className="mt-2 max-w-lg text-sm leading-6 text-gray-600">
+                    Share your details and we’ll email you a tailored quote.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsQuoteModalOpen(false)}
+                  className="rounded-full p-2 px-4 text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-gray-100 hover:text-gray-700"
+                  aria-label="Close quote request form"
+                >
+                  ×
+                </button>
               </div>
 
-              <div className="text-xs font-medium text-gray-400">
-                {Math.min(filteredRelatedProducts.length, 8)} suggestions
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredRelatedProducts.slice(0, 8).map((rp) => {
-                const rpImages = getImageUrls(rp);
-                const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
-                const relatedCategory = getNonShopAllCategoryNames(rp.categories?.edges as any[] | undefined)[0] ?? "Related product";
-                const startingAtText = (() => {
-                  const sale = rp.prices?.salePrice?.value;
-                  const base = rp.prices?.price?.value;
-                  const value = sale ?? base ?? null;
-                  return typeof value === "number"
-                    ? `Starting at $${value.toFixed(2)}`
-                    : "Starting at Price unavailable";
-                })();
-                return (
-                  <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="block w-full">
-                    <div className="group relative block w-full overflow-hidden rounded-[1.75rem] border border-[#D9DEE4] bg-white p-5 text-left transition-all duration-200 ease-out hover:-translate-y-[4px] hover:border-[#1E3A5F]/20 hover:shadow-xl">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-full border border-[#1E3A5F]/12 bg-[#1E3A5F]/6 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]">
-                          {relatedCategory}
-                        </span>
-                      </div>
+              <form className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5" onSubmit={handleQuoteSubmit}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block text-sm text-gray-700">
+                    <span className="mb-1 block font-medium">Name</span>
+                    <input
+                      type="text"
+                      required
+                      value={quoteForm.name}
+                      onChange={(event) => updateQuoteField("name", event.target.value)}
+                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                    />
+                  </label>
 
-                      <div className="mt-4 min-h-[56px]">
-                        <div className="text-lg font-semibold leading-snug text-gray-900 line-clamp-2">{rp.name}</div>
-                      </div>
+                  <label className="block text-sm text-gray-700">
+                    <span className="mb-1 block font-medium">Email</span>
+                    <input
+                      type="email"
+                      required
+                      value={quoteForm.email}
+                      onChange={(event) => updateQuoteField("email", event.target.value)}
+                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                    />
+                  </label>
 
-                      <div className="mt-4 flex w-full justify-center bg-white p-3">
-                        <div className="relative h-[220px] w-[220px] overflow-hidden">
-                        {rpImages[0]?.url ? (
-                          <Image
-                            src={rpImages[0].url}
-                            alt={rpImages[0].alt ?? rpFallbackAlt}
-                            width={220}
-                            height={220}
-                            className="object-contain p-3"
-                            sizes="220px"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
-                            No image
-                          </div>
-                        )}
-                        </div>
-                      </div>
+                  <label className="block text-sm text-gray-700">
+                    <span className="mb-1 block font-medium">Company</span>
+                    <input
+                      type="text"
+                      value={quoteForm.company}
+                      onChange={(event) => updateQuoteField("company", event.target.value)}
+                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                    />
+                  </label>
 
-                      <div className="mt-5 flex items-end justify-between gap-4">
-                        <div>
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Starting at</div>
-                          <div className="mt-1 text-base font-semibold text-[#1E3A5F]">
-                            {startingAtText.replace(/^Starting at\s*/i, "")}
-                          </div>
-                        </div>
+                  <label className="block text-sm text-gray-700">
+                    <span className="mb-1 block font-medium">Phone</span>
+                    <input
+                      type="tel"
+                      value={quoteForm.phone}
+                      onChange={(event) => updateQuoteField("phone", event.target.value)}
+                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                    />
+                  </label>
+                </div>
 
-                        <span className="inline-flex items-center text-sm font-semibold text-[#1E3A5F] transition group-hover:translate-x-1 group-hover:text-[#162E4B]">
-                          View details
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+                <label className="block text-sm text-gray-700">
+                  <span className="mb-1 block font-medium">Quantity</span>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={quoteForm.quantity}
+                    onChange={(event) => updateQuoteField("quantity", event.target.value)}
+                    className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                  />
+                </label>
+
+                <div className="border border-[#D9E3F0] bg-gradient-to-r from-[#F7FAFD] to-[#EEF4FA] p-4 text-sm text-gray-600">
+                  <div className="mb-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                      Quote Summary
+                    </p>
+                    <p className="mt-1 text-sm text-gray-500">
+                      We’ll use this information to prepare a more accurate quote for your setup.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div><span className="font-semibold text-[#1E3A5F]">Product:</span> {product.name}</div>
+                    <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {displayPrice ?? "Price unavailable"}</div>
+                    <div><span className="font-semibold text-[#1E3A5F]">Selected options:</span> {selectedOptionsSummary}</div>
+                  </div>
+                </div>
+
+                <label className="block text-sm text-gray-700">
+                  <span className="mb-1 block font-medium">Message</span>
+                  <textarea
+                    required
+                    rows={5}
+                    value={quoteForm.message}
+                    onChange={(event) => updateQuoteField("message", event.target.value)}
+                    className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
+                  />
+                </label>
+
+                {quoteStatus ? (
+                  <p className={`text-sm ${quoteStatus.type === "success" ? "text-emerald-700" : "text-red-600"}`}>
+                    {quoteStatus.message}
+                  </p>
+                ) : null}
+
+                <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-black/5 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsQuoteModalOpen(false)}
+                    className="px-4 py-3 text-sm font-medium text-gray-600 transition hover:cursor-pointer hover:text-gray-900"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isQuoteSubmitting}
+                    className="bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isQuoteSubmitting ? "Sending..." : "Send quote request"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
+        <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] mt-16 w-screen px-4 md:px-8 lg:px-16 xl:px-24 2xl:px-32">
+          {filteredRelatedProducts.length > 0 && (
+            <section className="mx-auto w-full max-w-[1500px]">
+              <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#1E3A5F]">Related Products</h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-500">
+                    Explore products similar to {product.name} that might also fit your needs.
+                  </p>
+                </div>
+
+                <div className="text-xs font-medium text-gray-400">
+                  {Math.min(filteredRelatedProducts.length, 8)} suggestions
+                </div>
+              </div>
+
+              <div className="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-4 xl:gap-5">
+                {filteredRelatedProducts.slice(0, 8).map((rp) => {
+                  const rpImages = getImageUrls(rp);
+                  const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
+                  const relatedCategory = getNonShopAllCategoryNames(rp.categories?.edges as any[] | undefined)[0] ?? "Related product";
+                  const relatedBrand = String(rp.brand?.name ?? "").trim() || "Atlantic Compressor";
+                  const description = stripHtml(rp.description).trim();
+                  const shortDescription = description.length > 120 ? `${description.slice(0, 120)}…` : description;
+                  const sale = rp.prices?.salePrice?.value;
+                  const base = rp.prices?.price?.value;
+                  const value = sale ?? base ?? null;
+                  const currencyCode = rp.prices?.salePrice?.currencyCode ?? rp.prices?.price?.currencyCode ?? "USD";
+                  const priceText = typeof value === "number"
+                    ? new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode }).format(value)
+                    : "Price unavailable";
+
+                  return (
+                    <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="group flex h-full min-h-full flex-col px-0.5 py-1 transition duration-300 hover:-translate-y-1 sm:px-1 sm:py-1.5 md:px-1.5">
+                      <div className="px-1 sm:px-2">
+                        <div className="relative flex h-[165px] w-full items-center justify-center overflow-hidden sm:h-[190px] xl:h-[175px]">
+                          {rpImages[0]?.url ? (
+                            <Image
+                              fill
+                              src={rpImages[0].url}
+                              alt={rpImages[0].alt ?? rpFallbackAlt}
+                              className="object-contain p-2"
+                              sizes="(max-width: 768px) 100vw, 33vw"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
+                              No image
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-1 flex-col px-1 sm:mt-4 sm:px-2">
+                        <div className="space-y-2.5 sm:space-y-3">
+                          <div className="flex min-h-[1.1rem] flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:min-h-[1.25rem] sm:gap-x-3 sm:text-[11px]">
+                            <span className="truncate">{relatedBrand}</span>
+                            <span className="text-[#1E3A5F]/35">•</span>
+                            <span className="truncate">{relatedCategory}</span>
+                          </div>
+
+                          <div className="space-y-2">
+                            <h3 className="line-clamp-2 min-h-[3rem] text-base font-semibold text-[#1E3A5F] sm:min-h-[3.5rem] sm:text-lg md:text-[1.15rem]">
+                              {rp.name}
+                            </h3>
+                            <p className="line-clamp-3 min-h-[3.9rem] text-[13px] leading-5 text-gray-600 sm:min-h-[4.5rem] sm:text-sm sm:leading-6">
+                              {shortDescription || "Contact us for more details on this product."}
+                            </p>
+                            <div className="min-h-[2.2rem] pt-0.5 sm:min-h-[2.5rem] sm:pt-1">
+                              <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
+                                Starting at {priceText}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto pt-4 sm:pt-5">
+                          <span className="inline-flex w-full items-center justify-center bg-[#1E3A5F] px-3 py-2.5 text-center text-[13px] font-semibold text-white transition group-hover:bg-[#162E4B] sm:px-4 sm:py-3 sm:text-sm">
+                            View details
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         
       </div>
       </div>
@@ -734,11 +992,9 @@ function GalleryPanelFlat({
   const prev = () => total > 1 && setIdx((i) => (i - 1 + total) % total);
 
   return (
-    <div className="w-full flex flex-col gap-2">
+    <div className="flex w-full flex-col gap-3">
       <div
-        className="relative w-full rounded-2xl overflow-hidden
-                aspect-[4/3] lg:aspect-square
-                max-h-[420px] lg:max-h-[520px] border border-[#1E3A5F]/12 bg-white/80"
+        className="relative aspect-[4/3] w-full overflow-hidden lg:aspect-square max-h-[420px] lg:max-h-[520px]"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -758,44 +1014,44 @@ function GalleryPanelFlat({
         )}
       </div>
 
-      <div className="h-[36px] flex items-center justify-center">
+      <div className="flex h-[36px] items-center justify-center">
         <div className="flex items-center">
           <button
             onClick={prev}
             disabled={total <= 1}
-            className={`mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+            className={`mx-2 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:text-[#162E4B] hover:cursor-pointer" : "cursor-not-allowed opacity-50"}`}
             type="button"
             title="Previous image"
           >
-            <span className="text-lg mx-2">‹</span>
+            <span className="mx-2 text-lg">‹</span>
           </button>
 
-          <span className="text-xs text-gray-500 w-[64px] text-center">
+          <span className="w-[64px] text-center text-xs text-gray-500">
             {Math.min(idx + 1, Math.max(total, 1))}/{Math.max(total, 1)}
           </span>
 
           <button
             onClick={next}
             disabled={total <= 1}
-            className={`mx-2 rounded-md border border-[#1E3A5F]/15 bg-white/90 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:bg-[#1E3A5F]/8 hover:cursor-pointer" : "opacity-50 cursor-not-allowed"}`}
+            className={`mx-2 p-2 text-[#1E3A5F] transition ${total > 1 ? "hover:text-[#162E4B] hover:cursor-pointer" : "cursor-not-allowed opacity-50"}`}
             type="button"
             title="Next image"
           >
-            <span className="text-lg mx-2">›</span>
+            <span className="mx-2 text-lg">›</span>
           </button>
         </div>
       </div>
 
-      <div className="h-[52px] flex items-center justify-center">
+      <div className="flex h-[52px] items-center justify-center">
         <div className="w-full overflow-x-auto">
-          <div className="flex gap-2 justify-center px-1 pb-1">
+          <div className="flex justify-center gap-2 px-1 pb-1">
             {images.map((img, i) => (
               <button
                 key={`${img.url}-${i}`}
                 type="button"
                 onClick={() => setIdx(i)}
                 disabled={total <= 1}
-                className={`shrink-0 rounded-md border transition ${i === idx ? "border-[#1E3A5F]/40 bg-[#1E3A5F]/8" : "border-[#1E3A5F]/15 bg-white"} ${total > 1 ? "hover:cursor-pointer" : "cursor-default"}`}
+                className={`shrink-0 rounded-md transition ${i === idx ? "opacity-100" : "opacity-65"} ${total > 1 ? "hover:cursor-pointer hover:opacity-100" : "cursor-default"}`}
                 title={`Image ${i + 1}`}
               >
                 <div className="relative h-[44px] w-[44px] overflow-hidden rounded-md">
