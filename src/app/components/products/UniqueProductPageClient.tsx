@@ -6,7 +6,6 @@ import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import Link from "next/link";
-import BrandAdWireframe from "./brand/BrandAdWireframe";
 
 type Product = {
   entityId: number;
@@ -43,6 +42,7 @@ type Product = {
 };
 
 type Img = { url: string; alt?: string };
+type PriceInfo = { value: number; currencyCode?: string | null };
 type DescriptionSection = { heading: string; items: string[] };
 type QuoteFormState = {
   name: string;
@@ -165,12 +165,49 @@ function getImageUrls(p: Product): Img[] {
   return urls;
 }
 
+function getPriceInfo(source: { prices?: Product["prices"] } | null | undefined): PriceInfo | null {
+  const value = source?.prices?.salePrice?.value ?? source?.prices?.price?.value ?? null;
+  const currencyCode =
+    source?.prices?.salePrice?.currencyCode ??
+    source?.prices?.price?.currencyCode ??
+    null;
+
+  if (typeof value !== "number" || Number.isNaN(value)) return null;
+  return { value, currencyCode };
+}
+
+function getLowestProductPrice(product: Product): PriceInfo | null {
+  const candidates: PriceInfo[] = [];
+  const productPrice = getPriceInfo(product);
+
+  if (productPrice) {
+    candidates.push(productPrice);
+  }
+
+  const variantNodes = Array.isArray(product.variants)
+    ? product.variants
+    : (product.variants?.edges ?? []).map((edge: any) => edge?.node).filter(Boolean);
+
+  for (const variant of variantNodes) {
+    const variantPrice = getPriceInfo(variant);
+    if (variantPrice) {
+      candidates.push(variantPrice);
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  return candidates.reduce((lowest, current) =>
+    current.value < lowest.value ? current : lowest
+  );
+}
+
 export default function UniqueProductPageClient({ product, relatedProducts }: { product: Product, relatedProducts: Product[] }) {
   const purchase = useProductPurchase({
     productId: product.entityId,
     productDetail: product,
   });
-  
+
   const descriptionText = stripHtml(product.description);
   const descriptionSections = useMemo(
     () => (descriptionText ? buildDescriptionSections(descriptionText) : []),
@@ -194,17 +231,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const brandName = useMemo(() => {
     return String(product.brand?.name ?? "").trim();
   }, [product.brand?.name]);
-
-  const heroDescription = useMemo(() => {
-    const allItems = descriptionSections.flatMap((section) => section.items);
-    const combined = allItems.join(" ").trim();
-
-    if (!combined) {
-      return "Built for demanding compressed air workflows, with configuration and pricing details ready directly in this view.";
-    }
-
-    return combined;
-  }, [descriptionSections]);
 
   const availabilityLabel = useMemo(() => {
     if ((product as any)?.availabilityV2?.description) {
@@ -233,8 +259,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
       (rp) => (rp.categories?.edges?.length ?? 0) > 0
     );
 
-    // Product page related query may not include categories; in that case keep
-    // server-provided related products rather than filtering everything out.
+
     if (!hasCategoryDataOnRelated) {
       return relatedProducts.filter((rp) => rp.entityId !== product.entityId);
     }
@@ -248,34 +273,30 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   const fallbackAlt = product.defaultImage?.altText ?? product.name;
 
-  const selectedVariantPrice = useMemo(() => {
-    const variantPrices = purchase.selectedVariantData?.prices;
-    const value = variantPrices?.salePrice?.value ?? variantPrices?.price?.value ?? null;
-    const currencyCode =
-      variantPrices?.salePrice?.currencyCode ??
-      variantPrices?.price?.currencyCode ??
-      null;
-
-    if (value == null) return null;
-    return { value, currencyCode };
+  const selectedVariantPrice = useMemo<PriceInfo | null>(() => {
+    return getPriceInfo(purchase.selectedVariantData);
   }, [purchase.selectedVariantData]);
 
-  const priceVal =
-    selectedVariantPrice?.value ??
-    product.prices?.salePrice?.value ??
-    product.prices?.price?.value ??
-    null;
+  const startingPrice = useMemo(() => getLowestProductPrice(product), [product]);
 
-  const currency =
-    selectedVariantPrice?.currencyCode ??
-    product.prices?.salePrice?.currencyCode ??
-    product.prices?.price?.currencyCode ??
-    "USD";
+  const shouldShowStartingAt =
+    (purchase.hasVariantSelection || purchase.hasOptionSelection) &&
+    selectedVariantPrice == null;
 
   const displayPrice = useMemo(() => {
-    if (priceVal == null) return null;
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(priceVal);
-  }, [priceVal, currency]);
+    const activePrice = selectedVariantPrice ?? startingPrice;
+    if (!activePrice) return null;
+
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: activePrice.currencyCode ?? "USD",
+    }).format(activePrice.value);
+  }, [selectedVariantPrice, startingPrice]);
+
+  const priceSummaryText = useMemo(() => {
+    if (!displayPrice) return "Price unavailable";
+    return shouldShowStartingAt ? `Starting at ${displayPrice}` : displayPrice;
+  }, [displayPrice, shouldShowStartingAt]);
 
   const selectedOptionsSummary = useMemo(() => {
     const groups = (purchase.hasVariantSelection
@@ -312,6 +333,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     purchase.setSelectedVariantId(null);
     purchase.setQuantity(1);
     setIsQuoteModalOpen(false);
+    setShowPaymentInfo(false);
     setQuoteStatus(null);
     setQuoteForm({
       name: "",
@@ -325,13 +347,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
     }
-    
+
   }, [product.entityId]);
 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
+  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const [isQuoteSubmitting, setIsQuoteSubmitting] = useState(false);
   const [quoteStatus, setQuoteStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [quoteForm, setQuoteForm] = useState<QuoteFormState>({
@@ -343,6 +366,19 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     message: "",
   });
   const { fetchCart, setDropdownOpen } = useCartContext();
+
+  useEffect(() => {
+    if (!showPaymentInfo) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowPaymentInfo(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showPaymentInfo]);
 
   const handleAdd = async () => {
     if (adding) return;
@@ -392,7 +428,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
           productId: product.entityId,
           productName: product.name,
           productPath: product.path ?? "",
-          price: displayPrice ?? "Price unavailable",
+          price: priceSummaryText,
           selectedOptions: selectedOptionsSummary,
         }),
       });
@@ -441,16 +477,54 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 <h1 className="mt-4 max-w-4xl text-3xl font-semibold leading-tight text-[#1E3A5F] md:text-4xl">
                   {product.name}
                 </h1>
-                <p className="mt-3 max-w-3xl text-sm leading-6 text-gray-600">
-                  {heroDescription}
-                </p>
+
+                {descriptionSections.length > 0 ? (
+                  <div className="mt-4 max-w-3xl space-y-4 text-sm leading-6 text-gray-600">
+                    {descriptionSections.map((section, sectionIdx) => {
+                      const isOverview = section.heading.toLowerCase() === "overview";
+                      const hasSingleItem = section.items.length === 1;
+
+                      return (
+                        <div key={`${section.heading}-${sectionIdx}`} className="space-y-2">
+                          {!isOverview ? (
+                            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                              {section.heading}
+                            </h3>
+                          ) : null}
+
+                          {hasSingleItem ? (
+                            <p className="whitespace-pre-line text-sm leading-6 text-gray-600">
+                              {section.items[0]}
+                            </p>
+                          ) : section.items.length > 1 ? (
+                            <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-gray-600 marker:text-[#1E3A5F]/60">
+                              {section.items.map((item, itemIdx) => (
+                                <li key={`${section.heading}-${itemIdx}`}>{item}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="mt-3 max-w-3xl text-sm leading-6 text-gray-600">
+                    Description unavailable.
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">Price</div>
-                  <div className="mt-1 text-3xl font-bold tracking-tight text-[#0E2A47]">
-                    {displayPrice ?? "Price unavailable"}
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    {shouldShowStartingAt && displayPrice ? (
+                      <span className="text-sm font-semibold uppercase tracking-[0.08em] text-[#35597E]">
+                        Starting at
+                      </span>
+                    ) : null}
+                    <span className="text-3xl font-bold tracking-tight text-[#0E2A47]">
+                      {displayPrice ?? "Price unavailable"}
+                    </span>
                   </div>
                 </div>
 
@@ -556,7 +630,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 </div>
               )}
 
-              <div>
+              <div className="flex flex-col gap-2" >
                 <button
                   disabled={!purchase.canAddToCart || adding}
                   onClick={handleAdd}
@@ -580,54 +654,78 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 >
                   Contact us for a personalized quote
                 </button>
-
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfo(true)}
+                  className="mt-2 inline-flex text-xs font-medium text-[#1E3A5F] underline underline-offset-4 transition hover:cursor-pointer hover:text-[#162E4B]"
+                  aria-haspopup="dialog"
+                  aria-expanded={showPaymentInfo}
+                >
+                  How payment processing works
+                </button>
                 <p className="mt-3 text-xs text-gray-500">Taxes & shipping calculated at checkout.</p>
+
               </div>
 
-              <div className="pt-2">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                    Product Description
-                  </h3>
-                </div>
-
-                {descriptionSections.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {descriptionSections.map((section, sectionIdx) => {
-                      const isOverview = section.heading.toLowerCase() === "overview";
-                      const hasSingleItem = section.items.length === 1;
-
-                      return (
-                        <div
-                          key={`${section.heading}-${sectionIdx}`}
-                          className={`py-1 ${isOverview ? "md:col-span-2" : ""}`}
-                        >
-                          <h4 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                            {section.heading}
-                          </h4>
-
-                          {hasSingleItem ? (
-                            <p className={`mt-2 whitespace-pre-line leading-relaxed text-gray-700 ${isOverview ? "text-[15px]" : "text-sm"}`}>
-                              {section.items[0]}
-                            </p>
-                          ) : section.items.length > 1 ? (
-                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-gray-700 marker:text-[#1E3A5F]/60">
-                              {section.items.map((item, itemIdx) => (
-                                <li key={`${section.heading}-${itemIdx}`}>{item}</li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="mt-3 text-sm text-gray-500">Description unavailable.</p>
-                )}
-              </div>
             </div>
           </div>
         </article>
+
+        <div
+          className={`fixed inset-0 z-40 flex items-center justify-center bg-[#0E1F33]/60 p-4 transition-opacity duration-200 ${showPaymentInfo ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowPaymentInfo(false);
+            }
+          }}
+          aria-hidden={!showPaymentInfo}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-processing-modal-title"
+            className={`w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl transition-all duration-200 sm:p-6 ${showPaymentInfo ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                  Secure Checkout
+                </p>
+                <h2 id="payment-processing-modal-title" className="mt-1 text-lg font-semibold text-[#1E3A5F] sm:text-xl">
+                  How payment processing works
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPaymentInfo(false)}
+                className="rounded-full p-2 text-xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-gray-100 hover:text-gray-700"
+                aria-label="Close payment information"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm leading-6 text-gray-600">
+              <p>
+                When you continue to checkout, you’re securely redirected to our BigCommerce checkout to complete your purchase.
+              </p>
+              <p>
+                This app does <span className="font-semibold text-[#1E3A5F]">not</span> collect, store, or process your payment details directly.
+              </p>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowPaymentInfo(false)}
+                className="inline-flex items-center justify-center bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
+              >
+                Understood
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div className="pb-4">
           {/* <BrandAdWireframe
@@ -736,7 +834,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
                   <div className="space-y-2">
                     <div><span className="font-semibold text-[#1E3A5F]">Product:</span> {product.name}</div>
-                    <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {displayPrice ?? "Price unavailable"}</div>
+                    <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {priceSummaryText}</div>
                     <div><span className="font-semibold text-[#1E3A5F]">Selected options:</span> {selectedOptionsSummary}</div>
                   </div>
                 </div>
@@ -865,100 +963,12 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
               </div>
             </section>
           )}
-        
-      </div>
+
+        </div>
       </div>
     </div>
   );
 }
-
-function VariantDropdown({
-  options,
-  selectedId,
-  placeholder,
-  isOpen,
-  setIsOpen,
-  onSelect,
-}: {
-  options: { variantId: number; label: string }[];
-  selectedId: number | null;
-  placeholder: string;
-  isOpen: boolean;
-  setIsOpen: (next: boolean) => void;
-  onSelect: (id: number | null) => void;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [isOpen, setIsOpen]);
-
-  const selected = options.find((option) => option.variantId === selectedId) ?? null;
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        className="w-full min-h-[52px] rounded-xl border border-[#1E3A5F]/15 bg-white px-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 hover:cursor-pointer"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <span className={`text-sm leading-5 whitespace-normal break-words ${selected ? "text-black" : "text-gray-500"}`}>
-            {selected?.label ?? placeholder}
-          </span>
-          <span className="text-gray-500 pt-0.5">▾</span>
-        </div>
-      </button>
-
-      {isOpen && (
-        <div
-          className="absolute z-30 mt-2 max-h-[50vh] w-full overflow-y-auto overscroll-contain rounded-xl border border-[#1E3A5F]/15 bg-white shadow-lg"
-          role="listbox"
-        >
-          <button
-            type="button"
-            className="w-full px-3 py-2.5 text-left text-sm text-gray-500 hover:bg-gray-50"
-            onClick={() => {
-              onSelect(null);
-              setIsOpen(false);
-            }}
-          >
-            {placeholder}
-          </button>
-
-          {options.map((option) => {
-            const active = option.variantId === selectedId;
-            return (
-              <button
-                key={option.variantId}
-                type="button"
-                className={`w-full px-3 py-2.5 text-left text-sm leading-5 whitespace-normal break-words hover:bg-gray-50 hover:cursor-pointer ${active ? "bg-gray-100 font-semibold" : ""}`}
-                onClick={() => {
-                  onSelect(option.variantId);
-                  setIsOpen(false);
-                }}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 
 function GalleryPanelFlat({
   images,
@@ -972,14 +982,14 @@ function GalleryPanelFlat({
   const [idx, setIdx] = useState(0);
   const total = images.length;
 
-  
+
   const touchStartX = useRef(0);
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
   const handleTouchEnd = (e: React.TouchEvent) => {
     const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const threshold = 40; 
+    const threshold = 40;
     if (deltaX > threshold) prev();
     else if (deltaX < -threshold) next();
   };
@@ -1069,7 +1079,7 @@ function GalleryPanelFlat({
         </div>
       </div>
 
-      
+
     </div>
   );
 }

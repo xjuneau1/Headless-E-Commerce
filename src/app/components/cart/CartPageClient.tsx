@@ -191,9 +191,9 @@ export default function CartPageClient() {
 
   if (loading)
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#EEF2F6] px-4">
-        <div className="rounded-2xl border border-[#1E3A5F]/15 bg-white px-6 py-4 shadow-sm">
-          <p className="text-gray-700 font-semibold uppercase tracking-[0.08em]">Loading cart...</p>
+      <div className="min-h-[60vh] flex items-center justify-center bg-white px-4">
+        <div className="border border-black/10 bg-[#FBFCFE] px-6 py-4 shadow-sm">
+          <p className="font-semibold uppercase tracking-[0.08em] text-[#1E3A5F]">Loading cart...</p>
         </div>
       </div>
     );
@@ -202,18 +202,18 @@ export default function CartPageClient() {
 
   if (!cart)
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-[#EEF2F6] px-6">
-        <div className="w-full max-w-lg rounded-3xl border border-[#1E3A5F]/15 bg-white p-8 shadow-sm text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]/65">
+      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-white px-6">
+        <div className="w-full max-w-lg border border-black/10 bg-white p-8 text-center shadow-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
             Your Cart
           </p>
-          <h1 className="text-2xl font-bold">Your cart is empty</h1>
-          <p className="text-gray-600 mt-2">
+          <h1 className="mt-2 text-3xl font-semibold text-[#1E3A5F]">Your cart is empty</h1>
+          <p className="mt-2 text-sm leading-6 text-gray-600">
             Browse our line of high-quality air compressors.
           </p>
           <a
             href="/products"
-            className="mt-6 inline-flex rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-white shadow-sm transition hover:bg-[#162E4B] hover:shadow-md"
+            className="mt-6 inline-flex bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#162E4B]"
           >
             View Products
           </a>
@@ -224,55 +224,55 @@ export default function CartPageClient() {
   
 
   return (
-    <div className="min-h-screen bg-[#EEF2F6]">
-      <div className="mx-auto w-full max-w-6xl px-4 py-10" style={{ contain: 'layout style paint' }}>
-        <div className="mb-6 rounded-3xl border border-[#1E3A5F]/12 bg-gradient-to-r from-[#F4F7FA] via-white to-[#EAF0F7] px-6 py-6 shadow-sm md:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1E3A5F]/65">
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8 md:py-10" style={{ contain: 'layout style paint' }}>
+        <div className="mb-8 border-b border-black/5 pb-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
             Review and Checkout
           </p>
-          <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-[#1E3A5F] md:text-3xl">Shopping Cart</h1>
-              <p className="mt-1 text-sm text-gray-600 md:text-base">
+              <h1 className="text-3xl font-semibold leading-tight text-[#1E3A5F] md:text-4xl">Shopping Cart</h1>
+              <p className="mt-2 text-sm leading-6 text-gray-600 md:text-base">
                 {allCartItems.length} item{allCartItems.length === 1 ? "" : "s"} ready for checkout.
               </p>
             </div>
             <Link
               href="/products"
-              className="inline-flex items-center justify-center rounded-xl border border-[#1E3A5F]/20 bg-white px-4 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:border-[#1E3A5F]/40 hover:bg-[#1E3A5F]/8"
+              className="inline-flex items-center justify-center border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-[#1E3A5F] transition hover:bg-[#F4F8FC]"
             >
               Continue shopping
             </Link>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 auto-rows-max" style={{ contain: 'layout' }}>
+        <div className="grid auto-rows-max grid-cols-1 gap-8 lg:grid-cols-3" style={{ contain: 'layout' }}>
           <div className="lg:col-span-2 flex flex-col gap-4">
             {allCartItems.map((item) => {
               const unitPrice = getUnitPrice(item);
               const id = item.id;
               const isPendingDelete = pendingDeleteId === id;
               return isPendingDelete ? (
-                <div key={item.id} className="flex min-h-[140px] flex-col gap-4 rounded-2xl border border-[#1E3A5F]/15 bg-white shadow-sm p-4 md:p-5 sm:flex-row sm:items-center">
-                  <div className="flex w-full flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 p-4">
+                <div key={item.id} className="flex min-h-[140px] flex-col gap-4 border border-black/10 bg-white p-4 shadow-sm md:p-5 sm:flex-row sm:items-center">
+                  <div className="flex w-full flex-col gap-3 border border-red-200 bg-red-50/80 p-4">
                     <div className="text-sm font-semibold uppercase tracking-[0.08em] text-red-700">Remove this item from your cart?</div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition hover:cursor-pointer">Remove</button>
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition hover:cursor-pointer">Cancel</button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-red-700">Remove</button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="border border-black/10 px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F8FC]">Cancel</button>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div
                   key={item.id}
-                  className="group flex min-h-[220px] flex-col rounded-2xl border border-[#1E3A5F]/12 bg-white p-5 shadow-sm transition hover:-translate-y-[2px] hover:border-[#1E3A5F]/24 hover:shadow-md md:min-h-[200px] md:p-6"
+                  className="group flex min-h-[220px] flex-col bg-white p-5 transition duration-300 hover:-translate-y-[2px] hover:shadow-md md:min-h-[200px] md:p-6 hover:cursor-pointer"
                 >
                   <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
                     <Link
                       href={item.productEntityId ? `${toProductUrl(item.productPath)}?id=${item.productEntityId}` : "#"}
-                      className="flex min-w-0 flex-1 items-start gap-4 rounded-xl md:gap-5"
+                      className="flex min-w-0 flex-1 items-start gap-4 md:gap-5"
                     >
-                      <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-[#1E3A5F]/10 bg-gradient-to-br from-[#F8FBFD] to-[#EEF3F8] shadow-sm md:h-36 md:w-36">
+                      <div className="relative h-28 w-28 shrink-0 overflow-hidden border border-black/10 bg-[#FBFCFE] md:h-36 md:w-36">
                         {item.image_url ? (
                           <Image
                             src={item.image_url}
@@ -291,7 +291,7 @@ export default function CartPageClient() {
                       </div>
 
                       <div className="min-w-0 flex-1 flex flex-col justify-center">
-                        <div className="line-clamp-3 break-words text-lg font-bold leading-tight text-[#13263D] md:text-[1.35rem]">
+                        <div className="line-clamp-3 break-words text-xl font-semibold leading-tight text-[#1E3A5F] md:text-[1.35rem]">
                           {item.name}
                         </div>
 
@@ -301,20 +301,20 @@ export default function CartPageClient() {
                               item.variantDetails.map((detail, idx) => (
                                 <div
                                   key={`${item.id}-variant-${idx}`}
-                                  className="rounded-full border border-[#1E3A5F]/12 bg-[#F4F7FA] px-3 py-1.5 font-medium text-[#37506C]"
+                                  className="border border-black/10 bg-[#F4F8FC] px-3 py-1.5 font-medium text-[#35597E]"
                                 >
                                   {detail}
                                 </div>
                               ))
                             ) : (
-                              <div className="rounded-full border border-[#1E3A5F]/12 bg-[#F4F7FA] px-3 py-1.5 font-medium text-[#37506C]">
+                              <div className="border border-black/10 bg-[#F4F8FC] px-3 py-1.5 font-medium text-[#35597E]">
                                 {item.variantLabel}
                               </div>
                             )}
                           </div>
                         ) : item.sku ? (
                           <div className="mt-3 w-full text-sm leading-tight text-gray-500">
-                            <div className="inline-flex rounded-full border border-[#1E3A5F]/12 bg-[#F4F7FA] px-3 py-1.5 font-medium text-[#37506C]">
+                            <div className="inline-flex border border-black/10 bg-[#F4F8FC] px-3 py-1.5 font-medium text-[#35597E]">
                               Click product to view details
                             </div>
                           </div>
@@ -328,19 +328,19 @@ export default function CartPageClient() {
                       <button
                         onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                         onClick={(e) => { e.stopPropagation(); if (item.quantity > 1) { updateQuantity(item.id, item.quantity - 1); } else { setPendingDeleteId(item.id); } }}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#1E3A5F]/20 bg-white text-lg font-semibold text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8 sm:h-8 sm:w-8 sm:text-base md:col-start-1 md:row-start-1"
+                        className="flex h-9 w-9 items-center justify-center border border-black/10 text-lg text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F8FC] sm:h-8 sm:w-8 sm:text-base md:col-start-1 md:row-start-1"
                       >
                         –
                       </button>
 
-                      <div className="flex min-h-9 min-w-12 items-center justify-center rounded-md border border-[#1E3A5F]/12 bg-[#F7FAFC] px-3 text-sm font-semibold text-gray-700 sm:min-h-8 sm:min-w-11 sm:text-sm md:col-start-2 md:row-start-1">
+                      <div className="flex min-h-9 min-w-12 items-center justify-center border border-black/10 px-3 text-sm font-semibold text-gray-900 sm:min-h-8 sm:min-w-11 sm:text-sm md:col-start-2 md:row-start-1">
                         {item.quantity}
                       </div>
 
                       <button
                         onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                         onClick={(e) => { e.stopPropagation(); updateQuantity(item.id, item.quantity + 1); }}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#1E3A5F]/20 bg-white text-lg font-semibold text-[#1E3A5F] shadow-sm transition hover:cursor-pointer hover:border-[#1E3A5F]/35 hover:bg-[#1E3A5F]/8 sm:h-8 sm:w-8 sm:text-base md:col-start-3 md:row-start-1"
+                        className="flex h-9 w-9 items-center justify-center border border-black/10 text-lg text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F8FC] sm:h-8 sm:w-8 sm:text-base md:col-start-3 md:row-start-1"
                       >
                         +
                       </button>
@@ -351,7 +351,7 @@ export default function CartPageClient() {
                         type="button"
                         title="Remove item"
                         aria-label={`Remove ${item.name} from cart`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-red-300 bg-white text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:h-9 sm:w-9 md:col-start-3 md:row-start-2"
+                        className="inline-flex h-10 w-10 items-center justify-center border border-red-300 bg-white text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:h-9 sm:w-9 md:col-start-3 md:row-start-2"
                       >
                         <FaTrashAlt className="text-sm text-red-600 sm:text-xs" />
                       </button>
@@ -359,11 +359,11 @@ export default function CartPageClient() {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-[#1E3A5F]/12 pt-4">
+                  <div className="mt-5 flex items-center justify-between border-t border-black/10 pt-4">
                     <div />
 
                     <div className="text-right">
-                      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1E3A5F]/55">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                         Unit Price
                       </div>
                       <div className="mt-1 text-lg font-bold text-[#1E3A5F] md:text-xl">
@@ -377,30 +377,32 @@ export default function CartPageClient() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="sticky top-6 min-h-[280px] rounded-3xl border border-[#1E3A5F]/15 bg-white shadow-sm p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]/65">
+            <div className="sticky top-28 min-h-[280px] border border-black/10 bg-[#FBFCFE] p-5 shadow-sm md:p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                 Summary
               </p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">
+              <h2 className="mt-1 text-2xl font-semibold text-[#1E3A5F]">
                 Order Summary
               </h2>
 
-              <div className="mt-4 flex items-center justify-between text-sm text-gray-700">
+              <div className="mt-5 flex items-center justify-between text-sm text-gray-700">
                 <span>Subtotal ({allCartItems.length} item{allCartItems.length === 1 ? "" : "s"})</span>
-                <span className="font-semibold">
+                <span className="font-semibold text-[#1E3A5F]">
                   ${totalPrice.toFixed(2)}
                 </span>
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-sm text-gray-700">
+              <div className="mt-3 flex items-center justify-between text-sm text-gray-700">
                 <span>Shipping</span>
                 <span className="font-semibold">Calculated at checkout</span>
               </div>
 
-              <div className="my-4 border-t border-[#1E3A5F]/15" />
+              <p className="mt-3 text-xs text-gray-500">Taxes & shipping calculated at checkout.</p>
+
+              <div className="my-5 border-t border-black/10" />
 
               <div className="flex items-center justify-between">
-                <span className="text-gray-900 font-semibold">
+                <span className="font-semibold text-gray-900">
                   Total
                 </span>
                 <span className="text-xl font-bold text-[#1E3A5F]">
@@ -409,7 +411,7 @@ export default function CartPageClient() {
               </div>
 
               <button
-                className="mt-5 w-full rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-5 py-3 text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
+                className="mt-5 w-full bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
                 onClick={handleCheckout}
                 disabled={checkoutLoading}
               >
