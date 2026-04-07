@@ -5,6 +5,7 @@ import {
   parseJsonBody,
   rejectIfDisallowedOrigin,
 } from "../../../lib/apiSecurity";
+import { enforceRateLimit } from "../../../lib/rateLimit";
 
 function isVariantRequiredMessage(msg: string) {
   const s = msg.toLowerCase();
@@ -21,6 +22,13 @@ export async function POST(req: Request) {
   try {
     const originError = rejectIfDisallowedOrigin(req);
     if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(req, {
+      keyPrefix: "cart-create",
+      limit: 60,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
 
     const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) {

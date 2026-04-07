@@ -6,6 +6,7 @@ import {
   parseJsonBody,
   rejectIfDisallowedOrigin,
 } from "../../../lib/apiSecurity";
+import { enforceRateLimit } from "../../../lib/rateLimit";
 
 function extractGraphQLErrorMessage(json: any): string | null {
   const top = json?.errors?.[0]?.message;
@@ -40,6 +41,13 @@ export async function POST(req: Request) {
   try {
     const originError = rejectIfDisallowedOrigin(req);
     if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(req, {
+      keyPrefix: "cart-add-item",
+      limit: 120,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
 
     const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) {

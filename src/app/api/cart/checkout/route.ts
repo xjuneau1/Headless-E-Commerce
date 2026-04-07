@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSafeIdentifier, parseJsonBody, rejectIfDisallowedOrigin } from "../../../lib/apiSecurity";
+import { enforceRateLimit } from "../../../lib/rateLimit";
 
 export async function POST(req: Request) {
   try {
     const originError = rejectIfDisallowedOrigin(req);
     if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(req, {
+      keyPrefix: "cart-checkout",
+      limit: 30,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
 
     const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) {

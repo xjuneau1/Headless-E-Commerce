@@ -41,6 +41,10 @@ export default function PrivacyPolicyPage() {
                 This information is used solely to process and respond to your quote request, including sending the
                 request details by email using Resend.
               </p>
+              <p>
+                When anti-spam protection is enabled, a security verification service may also process limited technical
+                and browser interaction data to help confirm that a real person is submitting the form.
+              </p>
             </div>
 
             <div className="space-y-3">
@@ -91,6 +95,10 @@ export default function PrivacyPolicyPage() {
               <li>
                 <span className="font-semibold text-[#1E3A5F]">BigCommerce</span>, for storefront, cart, and checkout
                 operations.
+              </li>
+              <li>
+                <span className="font-semibold text-[#1E3A5F]">Cloudflare Turnstile</span>, when enabled, to help
+                protect quote request forms from spam and abuse.
               </li>
               <li>Service providers that help host and operate the site.</li>
               <li>If required by law or necessary to protect our rights, safety, or property.</li>

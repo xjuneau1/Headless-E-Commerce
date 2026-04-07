@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
+import Script from "next/script";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
@@ -52,6 +53,23 @@ type QuoteFormState = {
   quantity: string;
   message: string;
 };
+
+type TurnstileRenderOptions = {
+  sitekey: string;
+  callback?: (token: string) => void;
+  "expired-callback"?: () => void;
+  "error-callback"?: () => void;
+  theme?: "light" | "dark" | "auto";
+};
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: TurnstileRenderOptions) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
 
 const SPEC_HEADINGS = new Set([
   "General Specifications",
@@ -366,6 +384,24 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     message: "",
   });
   const { fetchCart, setDropdownOpen } = useCartContext();
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  const isTurnstileEnabled = turnstileSiteKey.length > 0;
+  const [isTurnstileReady, setIsTurnstileReady] = useState(false);
+  const [isLocalDevTurnstileBypass, setIsLocalDevTurnstileBypass] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const shouldRequireTurnstile = isTurnstileEnabled && !isLocalDevTurnstileBypass;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hostname = window.location.hostname;
+    setIsLocalDevTurnstileBypass(
+      process.env.NODE_ENV !== "production" &&
+      (hostname === "localhost" || hostname === "127.0.0.1")
+    );
+  }, []);
 
   useEffect(() => {
     if (!showPaymentInfo) return;
@@ -379,6 +415,45 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showPaymentInfo]);
+
+  useEffect(() => {
+    if (!isQuoteModalOpen) {
+      setTurnstileToken("");
+      setTurnstileError(null);
+      turnstileWidgetIdRef.current = null;
+    }
+  }, [isQuoteModalOpen]);
+
+  useEffect(() => {
+    if (
+      !isQuoteModalOpen ||
+      !shouldRequireTurnstile ||
+      !isTurnstileReady ||
+      !turnstileContainerRef.current ||
+      typeof window === "undefined" ||
+      !window.turnstile ||
+      turnstileWidgetIdRef.current
+    ) {
+      return;
+    }
+
+    turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+      sitekey: turnstileSiteKey,
+      theme: "light",
+      callback: (token: string) => {
+        setTurnstileToken(token);
+        setTurnstileError(null);
+      },
+      "expired-callback": () => {
+        setTurnstileToken("");
+        setTurnstileError("Verification expired. Please complete the security check again.");
+      },
+      "error-callback": () => {
+        setTurnstileToken("");
+        setTurnstileError("Security verification failed to load. Please refresh and try again.");
+      },
+    });
+  }, [isQuoteModalOpen, shouldRequireTurnstile, isTurnstileReady, turnstileSiteKey]);
 
   const handleAdd = async () => {
     if (adding) return;
@@ -398,6 +473,9 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   const openQuoteModal = () => {
     setQuoteStatus(null);
+    setTurnstileToken("");
+    setTurnstileError(null);
+    turnstileWidgetIdRef.current = null;
     setQuoteForm((prev) => ({
       ...prev,
       quantity: String(Math.max(1, purchase.quantity)),
@@ -413,6 +491,11 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   const handleQuoteSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isQuoteSubmitting) return;
+
+    if (shouldRequireTurnstile && !turnstileToken) {
+      setTurnstileError("Please complete the security check before sending your request.");
+      return;
+    }
 
     try {
       setIsQuoteSubmitting(true);
@@ -430,6 +513,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
           productPath: product.path ?? "",
           price: priceSummaryText,
           selectedOptions: selectedOptionsSummary,
+          turnstileToken,
         }),
       });
 
@@ -453,6 +537,14 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   return (
     <div className="min-h-screen bg-white">
+      {shouldRequireTurnstile ? (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onLoad={() => setIsTurnstileReady(true)}
+        />
+      ) : null}
+
       <div className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8 md:py-10">
         <article>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
@@ -850,6 +942,26 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   />
                 </label>
 
+                {isTurnstileEnabled ? (
+                  shouldRequireTurnstile ? (
+                    <div className="space-y-2">
+                      <span className="block text-sm font-medium text-gray-700">Security Check</span>
+                      <div
+                        ref={turnstileContainerRef}
+                        className="min-h-[72px] overflow-hidden border border-black/10 bg-[#FBFCFE] p-2"
+                      />
+                      <p className={`text-xs ${turnstileError ? "text-red-600" : "text-gray-500"}`}>
+                        {turnstileError ?? "Please complete this verification to help prevent spam and abuse."}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">
+                      Security verification is bypassed on `localhost` during development. In production, Cloudflare
+                      Turnstile will protect this form.
+                    </p>
+                  )
+                ) : null}
+
                 {quoteStatus ? (
                   <p className={`text-sm ${quoteStatus.type === "success" ? "text-emerald-700" : "text-red-600"}`}>
                     {quoteStatus.message}
@@ -866,7 +978,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   </button>
                   <button
                     type="submit"
-                    disabled={isQuoteSubmitting}
+                    disabled={isQuoteSubmitting || (shouldRequireTurnstile && !turnstileToken)}
                     className="bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isQuoteSubmitting ? "Sending..." : "Send quote request"}

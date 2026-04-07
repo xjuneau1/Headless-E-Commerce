@@ -7,6 +7,8 @@ import {
   parseJsonBody,
   rejectIfDisallowedOrigin,
 } from "../../lib/apiSecurity";
+import { enforceRateLimit } from "../../lib/rateLimit";
+import { verifyTurnstileToken } from "../../lib/turnstile";
 
 export const runtime = "nodejs";
 
@@ -27,6 +29,13 @@ export async function POST(request: Request) {
     const originError = rejectIfDisallowedOrigin(request);
     if (originError) return originError;
 
+    const rateLimitError = enforceRateLimit(request, {
+      keyPrefix: "quote-request",
+      limit: 5,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
+
     const body = await parseJsonBody<Record<string, unknown>>(request);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
@@ -43,6 +52,7 @@ export async function POST(request: Request) {
     const productPath = getOptionalSafeString(body.productPath, 250);
     const price = getOptionalSafeString(body.price, 100) || "Price unavailable";
     const selectedOptions = getOptionalSafeString(body.selectedOptions, 500) || "No options selected";
+    const turnstileToken = getOptionalSafeString(body.turnstileToken, 2048);
 
     if (!name || !email || !isValidEmail(email) || !message || !productName) {
       return NextResponse.json(
@@ -53,6 +63,14 @@ export async function POST(request: Request) {
 
     if (quantityValue == null) {
       return NextResponse.json({ error: "Quantity must be between 1 and 1000." }, { status: 400 });
+    }
+
+    const turnstileResult = await verifyTurnstileToken(request, turnstileToken || null);
+    if (!turnstileResult.ok) {
+      return NextResponse.json(
+        { error: "Please complete the security check and try again." },
+        { status: 400 }
+      );
     }
 
     if (!resend) {
