@@ -25,7 +25,7 @@ async function getFeaturedProducts() {
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; categoryId?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; categoryId?: string | string[]; brand?: string | string[] }>;
 }) {
   const sp = await searchParams;
   const initialSearchQuery = String(Array.isArray(sp?.q) ? sp.q[0] ?? "" : sp?.q ?? "").trim();
@@ -36,6 +36,10 @@ export default async function ProductsPage({
   const initialCategoryIds = Number.isFinite(parsedCategoryId) && parsedCategoryId > 0
     ? [parsedCategoryId]
     : [];
+  const initialBrandNames = (Array.isArray(sp?.brand) ? sp.brand : [sp?.brand])
+    .flatMap((value) => String(value ?? "").split(","))
+    .map((value) => value.trim())
+    .filter(Boolean);
 
   const [productsJson, categoriesJson, featuredJson] = await Promise.all([
     getProducts(),
@@ -54,6 +58,7 @@ export default async function ProductsPage({
       featured={featured}
       initialSearchQuery={initialSearchQuery}
       initialCategoryIds={initialCategoryIds}
+      initialBrandNames={initialBrandNames}
     />
   );
 }

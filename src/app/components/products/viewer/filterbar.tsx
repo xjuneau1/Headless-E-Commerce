@@ -79,6 +79,11 @@ function normalizeOptionValue(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function areStringArraysEqual(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+}
+
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
@@ -147,6 +152,7 @@ export default function FilterBar({
   categories,
   products = [],
   activeCategoryIds: syncedCategoryIds = [],
+  selectedBrands: syncedSelectedBrands = [],
   showByCategory,
   onChangeBrands,
   onChangeCategoryOptionValues,
@@ -160,6 +166,7 @@ export default function FilterBar({
   categories: CategoryNode[];
   products?: StorefrontProduct[];
   activeCategoryIds?: number[];
+  selectedBrands?: string[];
   showByCategory: (ids: number[]) => void;
   onChangeBrands: (brands: string[]) => void;
   onChangeCategoryOptionValues: (selected: Record<string, string[]>) => void;
@@ -181,7 +188,9 @@ export default function FilterBar({
   const [isMobileDrawerMounted, setIsMobileDrawerMounted] = useState(false);
   const [isMobileDrawerVisible, setIsMobileDrawerVisible] = useState(false);
 
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>(() =>
+    Array.isArray(syncedSelectedBrands) ? syncedSelectedBrands.filter(Boolean) : []
+  );
   const [selectedCategoryOptions, setSelectedCategoryOptions] = useState<Record<string, string[]>>({});
 
   const prices = useMemo(() => {
@@ -399,7 +408,18 @@ export default function FilterBar({
     return map;
   }, [flatCategories, safeProducts]);
 
+  const normalizedSyncedSelectedBrands = useMemo(
+    () => (Array.isArray(syncedSelectedBrands) ? syncedSelectedBrands.filter(Boolean) : []),
+    [syncedSelectedBrands]
+  );
 
+  useEffect(() => {
+    setSelectedBrands((prev) =>
+      areStringArraysEqual(prev, normalizedSyncedSelectedBrands)
+        ? prev
+        : normalizedSyncedSelectedBrands
+    );
+  }, [normalizedSyncedSelectedBrands]);
 
   useEffect(() => {
     onChangeBrands(selectedBrands);

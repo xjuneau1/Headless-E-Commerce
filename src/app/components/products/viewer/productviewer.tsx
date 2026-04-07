@@ -626,6 +626,7 @@ export default function ProductViewer({
   searchQuery,
   onSearchQueryChange,
   initialCategoryIds = [],
+  initialBrandNames = [],
   handleShowModal,
 }: {
 
@@ -634,6 +635,7 @@ export default function ProductViewer({
   searchQuery?: string;
   onSearchQueryChange?: (nextValue: string) => void;
   initialCategoryIds?: number[];
+  initialBrandNames?: string[];
   featuredIds?: number[];
   handleShowModal: (
     show: boolean,
@@ -649,9 +651,13 @@ export default function ProductViewer({
     () => (Array.isArray(initialCategoryIds) ? initialCategoryIds.filter((id): id is number => Number.isFinite(id)) : []),
     [initialCategoryIds]
   );
+  const normalizedInitialBrandNames = useMemo(
+    () => (Array.isArray(initialBrandNames) ? initialBrandNames.map((name) => String(name).trim()).filter(Boolean) : []),
+    [initialBrandNames]
+  );
   
   const [activeCategoryIds, setActiveCategoryIds] = useState<number[]>(normalizedInitialCategoryIds);
-  const [brandFilter, setBrandFilter] = useState<string[]>([]);
+  const [brandFilter, setBrandFilter] = useState<string[]>(normalizedInitialBrandNames);
   const [categoryOptionFilters, setCategoryOptionFilters] = useState<Record<string, string[]>>({});
   const [sortBy, setSortBy] = useState<SortOption>("relevance");
   const [priceFilter, setPriceFilter] = useState<{ min: number | null; max: number | null }>({
@@ -750,12 +756,12 @@ export default function ProductViewer({
 
   useEffect(() => {
     setActiveCategoryIds(normalizedInitialCategoryIds);
-    setBrandFilter([]);
+    setBrandFilter(normalizedInitialBrandNames);
     setCategoryOptionFilters({});
     setSortBy("relevance");
     setPriceFilter({ min: null, max: null });
     setRatingFilter(null);
-  }, [normalizedInitialCategoryIds]);
+  }, [normalizedInitialCategoryIds, normalizedInitialBrandNames]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1371,6 +1377,7 @@ export default function ProductViewer({
           categories={categories}
           products={filterSourceProducts}
           activeCategoryIds={activeCategoryIds}
+          selectedBrands={brandFilter}
           showByCategory={showByCategory}
           onChangeBrands={setBrandFilter}
           onChangeCategoryOptionValues={setCategoryOptionFilters}
