@@ -7,6 +7,78 @@ import { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
 import stripHtml from "@/app/lib/utils/stripHtml";
 
+function getProductOptionEdges(product: StorefrontProduct): any[] {
+  return ((product as any)?.productOptions?.edges ?? product?.options?.edges ?? []) as any[];
+}
+
+function collectOptionNodeValues(node: any): string[] {
+  const labels = new Set<string>();
+  const directEdges = [
+    ...((node?.values?.edges ?? []) as any[]),
+    ...((node?.optionValues?.edges ?? []) as any[]),
+  ];
+
+  for (const edge of directEdges) {
+    const label = String(edge?.node?.label ?? "").trim();
+    if (label) labels.add(label);
+  }
+
+  return Array.from(labels);
+}
+
+function getConfigurationCount(product: StorefrontProduct): number {
+  const variantEdges = ((product as any)?.variants?.edges ?? []) as any[];
+  const uniqueVariantIds = new Set<number>();
+
+  for (const edge of variantEdges) {
+    const id = Number(edge?.node?.entityId);
+    if (Number.isFinite(id)) uniqueVariantIds.add(id);
+  }
+
+  if (uniqueVariantIds.size > 0) return uniqueVariantIds.size;
+
+  const optionEdges = getProductOptionEdges(product);
+  if (optionEdges.length === 0) return 0;
+
+  let combinations = 1;
+  let hasValues = false;
+
+  for (const edge of optionEdges) {
+    const valueCount = collectOptionNodeValues(edge?.node).length;
+    if (valueCount > 0) {
+      combinations *= valueCount;
+      hasValues = true;
+    }
+  }
+
+  return hasValues ? combinations : optionEdges.length;
+}
+
+function formatConfigurationLabel(count: number): string {
+  if (count <= 0) return "";
+  return `${count.toLocaleString("en-US")} configuration${count === 1 ? "" : "s"} available`;
+}
+
+function getLowestPriceInfo(product: StorefrontProduct): { value: number; currencyCode: string } | null {
+  const variantValues = (((product as any)?.variants?.edges ?? []) as any[])
+    .map((edge: any) => {
+      const node = edge?.node;
+      const value = node?.prices?.salePrice?.value ?? node?.prices?.price?.value ?? null;
+      const currencyCode = node?.prices?.salePrice?.currencyCode ?? node?.prices?.price?.currencyCode ?? null;
+      return typeof value === "number" ? { value, currencyCode: currencyCode ?? "USD" } : null;
+    })
+    .filter(Boolean) as { value: number; currencyCode: string }[];
+
+  if (variantValues.length > 0) {
+    return variantValues.reduce((lowest, current) => (current.value < lowest.value ? current : lowest));
+  }
+
+  const value = product.prices?.salePrice?.value ?? product.prices?.price?.value ?? null;
+  const currencyCode = product.prices?.salePrice?.currencyCode ?? product.prices?.price?.currencyCode ?? "USD";
+
+  return typeof value === "number" ? { value, currencyCode } : null;
+}
+
 export default function Products({
   products,
   limit = 6,
@@ -64,14 +136,11 @@ export default function Products({
                   const description = stripHtml(p.description).trim();
                   const shortDescription = description.length > 120 ? `${description.slice(0, 120)}…` : description;
 
-                  const priceVal =
-                    p.prices?.salePrice?.value ??
-                    p.prices?.price?.value ??
-                    null;
-                  const currency =
-                    p.prices?.salePrice?.currencyCode ??
-                    p.prices?.price?.currencyCode ??
-                    "USD";
+                  const lowestPrice = getLowestPriceInfo(p);
+                  const configurationCount = getConfigurationCount(p);
+                  const configurationLabel = configurationCount > 0
+                    ? formatConfigurationLabel(configurationCount)
+                    : "";
 
                   return (
                     <Link
@@ -112,15 +181,23 @@ export default function Products({
                             <p className="line-clamp-3 min-h-[3.9rem] text-[13px] leading-5 text-gray-600 sm:min-h-[4.5rem] sm:text-sm sm:leading-6">
                               {shortDescription || "Contact us for more details on this product."}
                             </p>
-                            <div className="min-h-[2.2rem] pt-0.5 sm:min-h-[2.5rem] sm:pt-1">
+                            <div className="min-h-[3.2rem] pt-0.5 sm:min-h-[3.75rem] sm:pt-1">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:text-[11px]">
+                                Starting at
+                              </p>
                               <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
-                                Starting at {priceVal != null
+                                {lowestPrice
                                   ? new Intl.NumberFormat(undefined, {
                                       style: "currency",
-                                      currency,
-                                    }).format(priceVal)
+                                      currency: lowestPrice.currencyCode,
+                                    }).format(lowestPrice.value)
                                   : "Price unavailable"}
                               </span>
+                              {configurationLabel ? (
+                                <p className="mt-1 text-xs text-[#35597E] sm:text-[13px]">
+                                  {configurationLabel}
+                                </p>
+                              ) : null}
                             </div>
                           </div>
                         </div>

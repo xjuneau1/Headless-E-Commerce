@@ -1444,13 +1444,10 @@ export default function ProductViewer({
                 const hasSelectableOptions = getProductOptionEdges(p).length > 0;
                 const priceRange = getPriceRange(p);
                 const configurationCount = getConfigurationCount(p);
-                const shouldShowStartingAt =
-                  !!priceRange &&
-                  (hasSelectableOptions || configurationCount > 1 || Math.abs(priceRange.max - priceRange.min) >= 0.005);
-                const configurationLabel =
-                  configurationCount > 0 && (hasSelectableOptions || configurationCount > 1)
-                    ? formatConfigurationLabel(configurationCount)
-                    : "";
+                const shouldShowStartingAt = !!priceRange;
+                const configurationLabel = configurationCount > 0
+                  ? formatConfigurationLabel(configurationCount)
+                  : "";
 
                 return (
                   <article
