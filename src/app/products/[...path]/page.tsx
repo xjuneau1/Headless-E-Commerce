@@ -145,6 +145,10 @@ export default async function ProductPage({
                   entityId
                   name
                   path
+                  description
+                  brand {
+                    name
+                  }
                   defaultImage {
                     url(width: 400)
                     altText
@@ -160,6 +164,71 @@ export default async function ProductPage({
                   prices {
                     price { value currencyCode }
                     salePrice { value currencyCode }
+                  }
+                  options {
+                    edges {
+                      node {
+                        entityId
+                        displayName
+                        isRequired
+                        values {
+                          edges {
+                            node {
+                              label
+                              entityId
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                  productOptions {
+                    edges {
+                      node {
+                        entityId
+                        displayName
+                        isRequired
+                        ... on MultipleChoiceOption {
+                          values {
+                            edges {
+                              node {
+                                label
+                                entityId
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                  variants(first: 100) {
+                    edges {
+                      node {
+                        entityId
+                        sku
+                        isPurchasable
+                        prices {
+                          price { value currencyCode }
+                          salePrice { value currencyCode }
+                        }
+                        options {
+                          edges {
+                            node {
+                              entityId
+                              displayName
+                              values {
+                                edges {
+                                  node {
+                                    entityId
+                                    label
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                   categories {
                     edges {

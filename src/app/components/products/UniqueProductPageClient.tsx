@@ -220,6 +220,67 @@ function getLowestProductPrice(product: Product): PriceInfo | null {
   );
 }
 
+function getProductOptionEdges(product: Product): any[] {
+  return ((product as any)?.productOptions?.edges ?? product?.options?.edges ?? []) as any[];
+}
+
+function collectOptionNodeValues(node: any): string[] {
+  const labels = new Set<string>();
+  const directEdges = [
+    ...((node?.values?.edges ?? []) as any[]),
+    ...((node?.optionValues?.edges ?? []) as any[]),
+  ];
+
+  for (const edge of directEdges) {
+    const label = String(edge?.node?.label ?? "").trim();
+    if (label) labels.add(label);
+  }
+
+  return Array.from(labels);
+}
+
+function getConfigurationCount(product: Product): number {
+  const variantEdges = ((product as any)?.variants?.edges ?? []) as any[];
+  const uniqueVariantIds = new Set<number>();
+
+  for (const edge of variantEdges) {
+    const id = Number(edge?.node?.entityId);
+    if (Number.isFinite(id)) uniqueVariantIds.add(id);
+  }
+
+  if (uniqueVariantIds.size > 0) return uniqueVariantIds.size;
+
+  const optionEdges = getProductOptionEdges(product);
+  if (optionEdges.length === 0) return 0;
+
+  let combinations = 1;
+  let hasValues = false;
+
+  for (const edge of optionEdges) {
+    const valueCount = collectOptionNodeValues(edge?.node).length;
+    if (valueCount > 0) {
+      combinations *= valueCount;
+      hasValues = true;
+    }
+  }
+
+  return hasValues ? combinations : optionEdges.length;
+}
+
+function formatConfigurationLabel(count: number): string {
+  if (count <= 0) return "";
+  return `${count.toLocaleString("en-US")} configuration${count === 1 ? "" : "s"} available`;
+}
+
+function formatPriceInfo(price: PriceInfo | null): string {
+  if (!price) return "Price unavailable";
+
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: price.currencyCode ?? "USD",
+  }).format(price.value);
+}
+
 export default function UniqueProductPageClient({ product, relatedProducts }: { product: Product, relatedProducts: Product[] }) {
   const purchase = useProductPurchase({
     productId: product.entityId,
@@ -1037,18 +1098,23 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   const relatedBrand = String(rp.brand?.name ?? "").trim() || "Atlantic Compressor";
                   const description = stripHtml(rp.description).trim();
                   const shortDescription = description.length > 120 ? `${description.slice(0, 120)}…` : description;
-                  const sale = rp.prices?.salePrice?.value;
-                  const base = rp.prices?.price?.value;
-                  const value = sale ?? base ?? null;
-                  const currencyCode = rp.prices?.salePrice?.currencyCode ?? rp.prices?.price?.currencyCode ?? "USD";
-                  const priceText = typeof value === "number"
-                    ? new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode }).format(value)
-                    : "Price unavailable";
+                  const relatedHasSelectableOptions = getProductOptionEdges(rp).length > 0;
+                  const relatedLowestPrice = getLowestProductPrice(rp);
+                  const relatedPriceText = formatPriceInfo(relatedLowestPrice);
+                  const relatedConfigurationCount = getConfigurationCount(rp);
+                  const relatedShouldShowStartingAt = !!relatedLowestPrice;
+                  const relatedConfigurationLabel = relatedConfigurationCount > 0
+                    ? formatConfigurationLabel(relatedConfigurationCount)
+                    : "";
 
                   return (
-                    <Link href={`/products${rp.path}?id=${rp.entityId}`} key={rp.entityId} className="group flex h-full min-h-full flex-col px-0.5 py-1 transition duration-300 hover:-translate-y-1 sm:px-1 sm:py-1.5 md:px-1.5">
+                    <Link
+                      href={`/products${rp.path}?id=${rp.entityId}`}
+                      key={rp.entityId}
+                      className="group flex h-full min-h-full flex-col bg-white px-0.5 py-1.5 transition duration-300 hover:-translate-y-1 hover:bg-[#FBFCFE] hover:shadow-[0_16px_34px_rgba(30,58,95,0.1)] sm:px-1 sm:py-2 md:px-2"
+                    >
                       <div className="px-1 sm:px-2">
-                        <div className="relative flex h-[165px] w-full items-center justify-center overflow-hidden sm:h-[190px] xl:h-[175px]">
+                        <div className="relative flex h-[190px] w-full items-center justify-center overflow-hidden sm:h-[220px]">
                           {rpImages[0]?.url ? (
                             <Image
                               fill
@@ -1080,17 +1146,27 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                             <p className="line-clamp-3 min-h-[3.9rem] text-[13px] leading-5 text-gray-600 sm:min-h-[4.5rem] sm:text-sm sm:leading-6">
                               {shortDescription || "Contact us for more details on this product."}
                             </p>
-                            <div className="min-h-[2.2rem] pt-0.5 sm:min-h-[2.5rem] sm:pt-1">
+                            <div className="min-h-[3.2rem] pt-0.5 sm:min-h-[3.75rem] sm:pt-1">
+                              {relatedShouldShowStartingAt ? (
+                                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:text-[11px]">
+                                  Starting at
+                                </p>
+                              ) : null}
                               <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
-                                Starting at {priceText}
+                                {relatedPriceText}
                               </span>
+                              {relatedConfigurationLabel ? (
+                                <p className="mt-1 text-xs text-[#35597E] sm:text-[13px]">
+                                  {relatedConfigurationLabel}
+                                </p>
+                              ) : null}
                             </div>
                           </div>
                         </div>
 
                         <div className="mt-auto pt-4 sm:pt-5">
                           <span className="inline-flex w-full items-center justify-center bg-[#1E3A5F] px-3 py-2.5 text-center text-[13px] font-semibold text-white transition group-hover:bg-[#162E4B] sm:px-4 sm:py-3 sm:text-sm">
-                            View details
+                            {relatedHasSelectableOptions ? "Select Options" : "View details"}
                           </span>
                         </div>
                       </div>
