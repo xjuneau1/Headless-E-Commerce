@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import {
+  getOptionalSafeString,
+  getPositiveInt,
+  isValidEmail,
+  parseJsonBody,
+  rejectIfDisallowedOrigin,
+} from "../../lib/apiSecurity";
+import { enforceRateLimit } from "../../lib/rateLimit";
+import { verifyTurnstileToken } from "../../lib/turnstile";
 
 export const runtime = "nodejs";
 
-const resend = new Resend(
-  process.env.RESEND_API_KEY || "re_S1WjpCvE_HCyoipqRYrvbcmrfXSR8bFP3"
-);
+const resendApiKey = process.env.RESEND_API_KEY;
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 function escapeHtml(value: string) {
   return value
@@ -18,27 +26,62 @@ function escapeHtml(value: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const originError = rejectIfDisallowedOrigin(request);
+    if (originError) return originError;
 
-    const name = String(body?.name ?? "").trim();
-    const email = String(body?.email ?? "").trim();
-    const company = String(body?.company ?? "").trim();
-    const phone = String(body?.phone ?? "").trim();
-    const quantity = String(body?.quantity ?? "1").trim();
-    const message = String(body?.message ?? "").trim();
-    const productName = String(body?.productName ?? "").trim();
-    const productId = String(body?.productId ?? "").trim();
-    const productPath = String(body?.productPath ?? "").trim();
-    const price = String(body?.price ?? "Price unavailable").trim();
-    const selectedOptions = String(body?.selectedOptions ?? "No options selected").trim();
+    const rateLimitError = enforceRateLimit(request, {
+      keyPrefix: "quote-request",
+      limit: 5,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
 
-    if (!name || !email || !message || !productName) {
+    const body = await parseJsonBody<Record<string, unknown>>(request);
+    if (!body) {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    const name = getOptionalSafeString(body.name, 100);
+    const email = getOptionalSafeString(body.email, 120);
+    const company = getOptionalSafeString(body.company, 120);
+    const phone = getOptionalSafeString(body.phone, 40);
+    const quantityValue = body.quantity == null ? 1 : getPositiveInt(body.quantity, { min: 1, max: 1000 });
+    const message = getOptionalSafeString(body.message, 4000);
+    const productName = getOptionalSafeString(body.productName, 200);
+    const productId = getOptionalSafeString(body.productId, 50);
+    const productPath = getOptionalSafeString(body.productPath, 250);
+    const price = getOptionalSafeString(body.price, 100) || "Price unavailable";
+    const selectedOptions = getOptionalSafeString(body.selectedOptions, 500) || "No options selected";
+    const turnstileToken = getOptionalSafeString(body.turnstileToken, 2048);
+
+    if (!name || !email || !isValidEmail(email) || !message || !productName) {
       return NextResponse.json(
-        { error: "Name, email, message, and product are required." },
+        { error: "A valid name, email, message, and product are required." },
         { status: 400 }
       );
     }
 
+    if (quantityValue == null) {
+      return NextResponse.json({ error: "Quantity must be between 1 and 1000." }, { status: 400 });
+    }
+
+    const turnstileResult = await verifyTurnstileToken(request, turnstileToken || null);
+    if (!turnstileResult.ok) {
+      return NextResponse.json(
+        { error: "Please complete the security check and try again." },
+        { status: 400 }
+      );
+    }
+
+    if (!resend) {
+      console.error("QUOTE REQUEST ERROR: Missing RESEND_API_KEY");
+      return NextResponse.json(
+        { error: "Quote requests are temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    const quantity = String(quantityValue);
     const productUrl = productPath
       ? `https://www.atlanticcompressor.com/products${productPath}?id=${encodeURIComponent(productId)}`
       : "Not provided";

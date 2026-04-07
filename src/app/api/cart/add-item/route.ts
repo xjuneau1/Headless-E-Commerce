@@ -1,6 +1,12 @@
-
 import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../../lib/storefront";
+import {
+  getPositiveInt,
+  getSafeIdentifier,
+  parseJsonBody,
+  rejectIfDisallowedOrigin,
+} from "../../../lib/apiSecurity";
+import { enforceRateLimit } from "../../../lib/rateLimit";
 
 function extractGraphQLErrorMessage(json: any): string | null {
   const top = json?.errors?.[0]?.message;
@@ -28,35 +34,47 @@ function isVariantRequiredMessage(msg: string) {
 
 function isVariantNotPurchasableMessage(msg: string) {
   const s = msg.toLowerCase();
-  return (
-    s.includes("not purchasable") ||
-    s.includes("variant") && s.includes("purchasable")
-  );
+  return s.includes("not purchasable") || (s.includes("variant") && s.includes("purchasable"));
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    const originError = rejectIfDisallowedOrigin(req);
+    if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(req, {
+      keyPrefix: "cart-add-item",
+      limit: 120,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (rateLimitError) return rateLimitError;
+
+    const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body", code: "BAD_JSON" }, { status: 400 });
     }
 
-    const { cartId, productId, variantId, quantity } = body as {
-      cartId?: string; 
-      productId?: number;
-      variantId?: number;
-      quantity?: number;
-    };
+    const cartId = body.cartId == null ? null : getSafeIdentifier(body.cartId);
+    const productId = getPositiveInt(body.productId, { min: 1, max: 1_000_000_000 });
+    const variantId = body.variantId == null ? undefined : getPositiveInt(body.variantId, { min: 1, max: 1_000_000_000 }) ?? undefined;
+    const qty = body.quantity == null ? 1 : getPositiveInt(body.quantity, { min: 1, max: 100 });
 
-    if (!Number.isFinite(productId)) {
+    if (body.cartId != null && !cartId) {
+      return NextResponse.json({ error: "Invalid cartId", code: "BAD_CART_ID" }, { status: 400 });
+    }
+
+    if (!productId) {
       return NextResponse.json({ error: "productId required", code: "MISSING_PRODUCT" }, { status: 400 });
     }
 
-    const qty = Math.max(1, Number(quantity) || 1);
+    if (body.variantId != null && variantId == null) {
+      return NextResponse.json({ error: "Invalid variantId", code: "BAD_VARIANT_ID" }, { status: 400 });
+    }
 
-    
-    
-    
+    if (qty == null) {
+      return NextResponse.json({ error: "quantity must be between 1 and 100", code: "BAD_QUANTITY" }, { status: 400 });
+    }
+
     if (!cartId) {
       const mutation = `
         mutation CreateCart($input: CreateCartInput!) {
@@ -98,10 +116,9 @@ export async function POST(req: Request) {
       }
 
       const newCartId = json?.data?.cart?.createCart?.cart?.entityId;
-
       if (!newCartId) {
         return NextResponse.json(
-          { error: "Cart ID missing from response", code: "CART_ID_MISSING", details: json },
+          { error: "Cart ID missing from response", code: "CART_ID_MISSING" },
           { status: 500 }
         );
       }
@@ -109,9 +126,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ cartId: String(newCartId) }, { status: 200 });
     }
 
-    
-    
-    
     const mutation = `
       mutation AddCartLineItems($input: AddCartLineItemsInput!) {
         cart {
@@ -152,17 +166,6 @@ export async function POST(req: Request) {
         );
       }
 
-      if (isVariantNotPurchasableMessage(errMsg)) {
-        return NextResponse.json(
-          {
-            error: "Variant not purchasable",
-            code: "VARIANT_NOT_PURCHASABLE",
-            message: errMsg,
-          },
-          { status: 422 }
-        );
-      }
-
       if (!variantId && isVariantRequiredMessage(errMsg)) {
         return NextResponse.json(
           { error: "Variant required", code: "VARIANT_REQUIRED", message: errMsg },
@@ -176,7 +179,7 @@ export async function POST(req: Request) {
         s.includes("invalid") ||
         s.includes("cartentityid") ||
         s.includes("not found");
-      console.log("add-item error:", { code: "VARIANT_REQUIRED", message: errMsg });
+
       return NextResponse.json(
         {
           error: "Failed to add item",
