@@ -611,7 +611,6 @@ function buildProductSearchCorpus(product: StorefrontProduct): { fullText: strin
 }
 
 type ButtonMode = "default" | "select" | "loading";
-type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
 type SortOption =
   | "relevance"
   | "price-asc"
@@ -627,22 +626,13 @@ export default function ProductViewer({
   onSearchQueryChange,
   initialCategoryIds = [],
   initialBrandNames = [],
-  handleShowModal,
 }: {
-
   products: ProductsProp;
   categories: CategoryNode[];
   searchQuery?: string;
   onSearchQueryChange?: (nextValue: string) => void;
   initialCategoryIds?: number[];
   initialBrandNames?: string[];
-  featuredIds?: number[];
-  handleShowModal: (
-    show: boolean,
-    id: number,
-    opts?: ShowModalOpts,
-    seedProduct?: StorefrontProduct
-  ) => void;
 }) {
   const router = useRouter();
   const { setDropdownOpen, fetchCart } = useCartContext();
@@ -737,9 +727,13 @@ export default function ProductViewer({
     setQuickAddMsg((prev) => ({ ...prev, [productId]: "Make a Selection" }));
     setQuickAddMode((prev) => ({ ...prev, [productId]: "select" }));
 
+    const p = remoteProducts.find((x) => x.entityId === productId) ??
+      filterSourceProducts.find((x) => x.entityId === productId) ?? null;
+    const href = p ? withProductIdQuery(toProductUrl(p.path), productId) : null;
+
     const open = window.setTimeout(() => {
       setQuickAddMode((prev) => ({ ...prev, [productId]: "loading" }));
-      handleShowModal(true, productId, { focusOptionsOnOpen: true });
+      if (href) router.push(href);
     }, 1500);
 
     const clear = window.setTimeout(() => {
@@ -1215,7 +1209,7 @@ export default function ProductViewer({
     const mode = quickAddMode[productId];
     if (mode === "select" || mode === "loading") {
       clearQuickUiFor(productId);
-      handleShowModal(true, productId, { focusOptionsOnOpen: true });
+      router.push(withProductIdQuery(toProductUrl(p.path), productId));
       return;
     }
 

@@ -1,17 +1,32 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
-type ShowModalOpts = { startOnSuccess?: boolean; focusOptionsOnOpen?: boolean };
+import toProductUrl from "@/app/lib/utils/toProductUrl";
+
+function withProductIdQuery(url: string, productId: number): string {
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}id=${encodeURIComponent(String(productId))}`;
+}
+
+function formatPrice(value: number): string {
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
 function getProductStartingPriceText(product: StorefrontProduct): string {
   const sale = product.prices?.salePrice?.value;
   const base = product.prices?.price?.value;
   const defaultValue = sale ?? base ?? null;
   if (typeof defaultValue === "number") {
-    return `Starting at $${defaultValue.toFixed(2)}`;
+    return `Starting at ${formatPrice(defaultValue)}`;
   }
 
   const variants = ((product as any)?.variants?.edges ?? [])
@@ -27,7 +42,7 @@ function getProductStartingPriceText(product: StorefrontProduct): string {
     .find((v: number | null): v is number => v != null);
 
   if (fallbackValue != null) {
-    return `Starting at $${fallbackValue.toFixed(2)}`;
+    return `Starting at ${formatPrice(fallbackValue)}`;
   }
 
   return "Starting at Price unavailable";
@@ -37,10 +52,8 @@ const COPIES = 3;
 
 export default function Featured({
   featured,
-  handleShowModal,
 }: {
   featured: StorefrontProduct[];
-  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
 }) {
   const count = featured?.length ?? 0;
   const [activeIdx, setActiveIdx] = useState(0);
@@ -153,7 +166,6 @@ export default function Featured({
             <FeaturedCard
               key={`${product.entityId}-${idx}`}
               product={product}
-              handleShowModal={handleShowModal}
               isActive={count > 0 && idx % count === activeIdx}
             />
           ))}
@@ -204,11 +216,9 @@ export default function Featured({
 
 function FeaturedCard({
   product,
-  handleShowModal,
   isActive,
 }: {
   product: StorefrontProduct;
-  handleShowModal: (show: boolean, id: number, opts?: ShowModalOpts, seedProduct?: StorefrontProduct) => void;
   isActive: boolean;
 }) {
   const images = (product.images?.edges ?? [])
@@ -223,48 +233,67 @@ function FeaturedCard({
         : [];
 
   const currentImg = normalizedImages[0] ?? null;
-  const priceRangeText = getProductStartingPriceText(product);
+  const brandName = String((product as any)?.brand?.name ?? "").trim();
+  const startingPriceText = getProductStartingPriceText(product);
+  const isStartingAt = startingPriceText.startsWith("Starting at ");
+  const priceDisplay = isStartingAt ? startingPriceText.replace("Starting at ", "") : startingPriceText;
+
+  const href = withProductIdQuery(toProductUrl(product.path), product.entityId);
 
   return (
-    <div
-      onClick={() => handleShowModal(true, product.entityId, { startOnSuccess: false })}
+    <Link
+      href={href}
       style={{ scrollSnapAlign: "start" }}
       className={`
         group flex-shrink-0
         w-52 sm:w-60 md:w-72 lg:w-80 xl:w-96
-        flex flex-col items-center rounded-md p-4 md:p-5
-        border bg-white
-        transition-all duration-500 ease-out hover:cursor-pointer hover:-translate-y-1 hover:shadow-md
-        ${isActive ? "-translate-y-2 border-[#1E3A5F]/45 shadow-xl" : "border-[#D9DEE4]"}
+        flex flex-col bg-white px-4 py-5 md:px-5
+        border transition-all duration-500 ease-out hover:-translate-y-1
+        ${isActive
+          ? "-translate-y-2 border-[#1E3A5F]/30 shadow-[0_16px_34px_rgba(30,58,95,0.14)]"
+          : "border-black/10 hover:border-[#1E3A5F]/20 hover:shadow-[0_16px_34px_rgba(30,58,95,0.09)]"}
       `}
     >
-      <div className="flex min-h-[48px] items-center justify-center">
-        <h2 className="line-clamp-2 text-center text-sm md:text-base font-semibold leading-snug text-[#0E2A47]">
-          {product.name}
-        </h2>
-      </div>
+      {brandName ? (
+        <span className="mb-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#35597E]">
+          {brandName}
+        </span>
+      ) : null}
 
-      <div className="mt-3 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         {currentImg?.url ? (
           <Image
             src={currentImg.url}
             width={240}
             height={240}
             alt={currentImg.altText ?? product.defaultImage?.altText ?? product.name}
-            className="h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 lg:h-60 lg:w-60 object-contain p-2"
+            className="h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 lg:h-56 lg:w-56 object-contain p-2"
             sizes="(min-width: 1280px) 240px, (min-width: 1024px) 200px, (min-width: 768px) 180px, 144px"
           />
         ) : (
-          <div className="flex h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 items-center justify-center bg-gray-100 text-xs text-gray-400">
+          <div className="flex h-36 w-36 sm:h-44 sm:w-44 md:h-52 md:w-52 items-center justify-center bg-gray-50 text-xs text-gray-400">
             No image
           </div>
         )}
       </div>
 
-      <div className="mt-3 text-center text-sm md:text-base font-semibold text-[#1E3A5F]">
-        {priceRangeText}
+      <div className="mt-4 flex flex-1 flex-col">
+        <h2 className="line-clamp-2 min-h-[2.75rem] text-sm font-semibold leading-snug text-[#1E3A5F] sm:text-base">
+          {product.name}
+        </h2>
+
+        <div className="mt-3">
+          {isStartingAt ? (
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E]">
+              Starting at
+            </p>
+          ) : null}
+          <span className="text-xl font-bold tracking-tight text-[#0E2A47]">
+            {priceDisplay}
+          </span>
+        </div>
       </div>
-    </div>
+    </Link>
   );
 }
 
