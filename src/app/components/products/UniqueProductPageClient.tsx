@@ -351,6 +351,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     purchase.setSelectedVariantId(null);
     purchase.setQuantity(1);
     setIsQuoteModalOpen(false);
+    setIsQuoteModalVisible(false);
     setShowPaymentInfo(false);
     setQuoteStatus(null);
     setQuoteForm({
@@ -372,6 +373,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   const [adding, setAdding] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
+  const [isQuoteModalVisible, setIsQuoteModalVisible] = useState(false);
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const [isQuoteSubmitting, setIsQuoteSubmitting] = useState(false);
   const [quoteStatus, setQuoteStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -407,10 +409,18 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
   useEffect(() => {
     if (!isQuoteModalOpen) {
+      setIsQuoteModalVisible(false);
       setTurnstileToken("");
       setTurnstileError(null);
       turnstileWidgetIdRef.current = null;
+      return;
     }
+
+    const frame = window.requestAnimationFrame(() => {
+      setIsQuoteModalVisible(true);
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, [isQuoteModalOpen]);
 
   useEffect(() => {
@@ -753,7 +763,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
         </article>
 
         <div
-          className={`fixed inset-0 z-40 flex items-center justify-center bg-[#0E1F33]/60 p-4 transition-opacity duration-200 ${showPaymentInfo ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
+          className={`fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-[#0E1F33]/60 px-4 pt-24 pb-6 transition-opacity duration-200 sm:px-6 sm:pt-28 ${showPaymentInfo ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setShowPaymentInfo(false);
@@ -765,45 +775,78 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
             role="dialog"
             aria-modal="true"
             aria-labelledby="payment-processing-modal-title"
-            className={`w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl transition-all duration-200 sm:p-6 ${showPaymentInfo ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}
+            className={`w-full max-w-2xl overflow-hidden border border-black/5 bg-white shadow-2xl transition-all duration-200 ${showPaymentInfo ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                  Secure Checkout
-                </p>
-                <h2 id="payment-processing-modal-title" className="mt-1 text-lg font-semibold text-[#1E3A5F] sm:text-xl">
-                  How payment processing works
-                </h2>
+            <div className="bg-gradient-to-r from-[#F7FAFD] via-white to-[#EEF4FA] px-5 py-5 sm:px-6 sm:py-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                    Secure Checkout
+                  </p>
+                  <h2 id="payment-processing-modal-title" className="mt-1 text-xl font-semibold text-[#1E3A5F] sm:text-2xl">
+                    How payment processing works
+                  </h2>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+                    Orders are completed through our trusted BigCommerce checkout so your payment information stays in a secure, hosted checkout environment.
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
+                    <span>Powered by</span>
+                    <Image
+                      src="/images/bigcommerce-ar21.svg"
+                      alt="BigCommerce"
+                      width={200}
+                      height={50}
+                      className="h-auto w-[110px] sm:w-[180px]"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfo(false)}
+                  className="p-2 text-xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-white/80 hover:text-gray-700"
+                  aria-label="Close payment information"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 py-5 sm:px-6 sm:py-6">
+              <div className="flex flex-col gap-4">
+                <div className="border border-[#D9E3F0] bg-[#FBFCFE] p-4">
+                  <h3 className="text-sm font-semibold text-[#1E3A5F]">What happens at checkout</h3>
+                  <ul className="mt-3 space-y-2 text-sm leading-6 text-gray-600">
+                    <li>• You review your cart in this storefront.</li>
+                    <li>• You’re redirected to BigCommerce to complete payment.</li>
+                    <li>• Shipping, taxes, and final checkout details are handled there securely.</li>
+                  </ul>
+                </div>
+
+                <div className="border border-[#D9E3F0] bg-[#FBFCFE] p-4">
+                  <h3 className="text-sm font-semibold text-[#1E3A5F]">What we do not handle here</h3>
+                  <ul className="mt-3 space-y-2 text-sm leading-6 text-gray-600">
+                    <li>• No card numbers are entered on this site.</li>
+                    <li>• We do not store or directly process payment credentials on this site.</li>
+                    <li>• Sensitive payment entry happens on BigCommerce’s hosted checkout.</li>
+                  </ul>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowPaymentInfo(false)}
-                className="rounded-full p-2 text-xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-gray-100 hover:text-gray-700"
-                aria-label="Close payment information"
-              >
-                ×
-              </button>
-            </div>
+              <div className="mt-4 border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-900">
+                <span className="font-semibold">Why this helps:</span> it keeps checkout familiar, secure, and separated from the browsing experience on this site.
+              </div>
 
-            <div className="mt-4 space-y-3 text-sm leading-6 text-gray-600">
-              <p>
-                When you continue to checkout, you’re securely redirected to our BigCommerce checkout to complete your purchase.
-              </p>
-              <p>
-                This app does <span className="font-semibold text-[#1E3A5F]">not</span> collect, store, or process your payment details directly.
-              </p>
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowPaymentInfo(false)}
-                className="inline-flex items-center justify-center bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
-              >
-                Understood
-              </button>
+              <div className="mt-5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfo(false)}
+                  className="inline-flex items-center justify-center bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B]"
+                >
+                  Understood
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -817,15 +860,15 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
         {isQuoteModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+            className={`fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-[#0E1F33]/60 px-4 pt-20 pb-6 transition-opacity duration-200 sm:px-6 sm:pt-24 ${isQuoteModalVisible ? "opacity-100" : "opacity-0"}`}
             onClick={(event) => {
               if (event.target === event.currentTarget) {
                 setIsQuoteModalOpen(false);
               }
             }}
           >
-            <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl">
-              <div className="flex items-start justify-between gap-4 border-b border-black/5 px-4 py-4 sm:px-6 sm:py-5">
+            <div className={`flex h-[calc(100dvh-5rem)] w-full flex-col overflow-hidden border border-black/5 bg-white shadow-2xl transition-all duration-200 sm:h-auto sm:max-h-[90vh] sm:max-w-xl ${isQuoteModalVisible ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}>
+              <div className="flex items-start justify-between gap-4 border-b border-black/5 bg-gradient-to-r from-[#F7FAFD] via-white to-[#EEF4FA] px-4 py-4 sm:px-6 sm:py-5">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                     Personalized Quote
@@ -839,7 +882,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 <button
                   type="button"
                   onClick={() => setIsQuoteModalOpen(false)}
-                  className="rounded-full p-2 px-4 text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-gray-100 hover:text-gray-700"
+                  className="p-2 px-4 text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-white/80 hover:text-gray-700"
                   aria-label="Close quote request form"
                 >
                   ×
@@ -932,11 +975,11 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                 </label>
 
                 {isTurnstileEnabled ? (
-                  <div className="space-y-2">
+                  <div className="space-y-2 border border-[#D9E3F0] bg-[#FBFCFE] p-4">
                     <span className="block text-sm font-medium text-gray-700">Security Check</span>
                     <div
                       ref={turnstileContainerRef}
-                      className="min-h-[72px] overflow-hidden border border-black/10 bg-[#FBFCFE] p-2"
+                      className="min-h-[72px] overflow-hidden border border-black/10 bg-white p-2"
                     />
                     <p className={`text-xs ${turnstileError ? "text-red-600" : "text-gray-500"}`}>
                       {turnstileError ?? "Please complete this verification to help prevent spam and abuse."}
