@@ -90,7 +90,7 @@ export default function ProductPageClient({
         handleShowModal={handleShowModal}
       />
       <FeaturedBanner count={featured.length} />
-      <Featured featured={featured} handleShowModal={handleShowModal} />
+      <Featured featured={featured} />
     </>
   );
 }
