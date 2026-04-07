@@ -11,7 +11,6 @@ export default function ProductsBanner() {
 
           <h2 className="mt-2 text-2xl font-bold leading-tight text-[#1E3A5F] md:text-3xl lg:text-[2rem]">
             <span className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:gap-3">
-              <span className="sm:flex sm:items-end sm:pt-3 lg:pt-6">Power your operation with</span>
               <span className="flex items-end self-start">
                 <Image
                   src="/images/Atlantic_logo_hires.png"
@@ -22,6 +21,8 @@ export default function ProductsBanner() {
                   priority
                 />
               </span>
+              <span className="sm:flex sm:items-end sm:pt-3 lg:pt-6">keeps your operation running smoothly</span>
+              
             </span>
           </h2>
 

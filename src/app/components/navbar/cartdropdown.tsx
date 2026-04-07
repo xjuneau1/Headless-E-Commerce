@@ -133,6 +133,7 @@ export default function CartDropdown() {
     }, [items, unitPriceMap]);
 
     const debouncedUpdate = useDebouncedCallback(updateQuantity, 200);
+    const itemCountText = items.length === 1 ? "1 item" : `${items.length} items`;
 
     
     useEffect(() => {
@@ -171,9 +172,21 @@ export default function CartDropdown() {
     const cartItemsMarkup = (
         <>
             {items.length === 0 ? (
-                <div className="p-4 text-sm text-gray-500">Your cart is empty.</div>
+                <div className="p-4 sm:p-5">
+                    <div className="border border-[#1E3A5F]/10 bg-[linear-gradient(180deg,#FFFFFF_0%,#F7FAFD_100%)] px-5 py-8 text-center shadow-[0_12px_28px_rgba(30,58,95,0.08)]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#35597E]">
+                            Cart summary
+                        </p>
+                        <p className="mt-2 text-base font-semibold text-[#1E3A5F]">
+                            Your cart is empty.
+                        </p>
+                        <p className="mt-1 text-sm text-gray-500">
+                            Add products to review pricing and quantities here.
+                        </p>
+                    </div>
+                </div>
             ) : (
-                <div className="p-3 flex flex-col gap-3">
+                <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-4">
                     {items.map((it) => {
                         const id = String(it.entityId);
                         const unit = unitPriceMap.current[id] ?? 0;
@@ -190,39 +203,42 @@ export default function CartDropdown() {
                         const isPendingDelete = pendingDeleteId === id;
 
                         const Row = isPendingDelete ? (
-                            <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-                                <div className="text-sm font-medium text-red-700 ">Remove this item from your cart?</div>
+                            <div className="flex flex-col gap-3 border border-red-200 bg-[linear-gradient(180deg,#FFF7F7_0%,#FFF0F0_100%)] p-4 shadow-sm">
+                                <div className="text-sm font-semibold text-red-700">Remove this item from your cart?</div>
                                 <div className="flex gap-2">
-                                    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition hover:cursor-pointer">Remove</button>
-                                    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-semibold hover:bg-gray-100 transition hover:cursor-pointer">Cancel</button>
+                                    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeItem(id); setPendingDeleteId(null); }} className="rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-red-700">Remove</button>
+                                    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(null); }} className="rounded-md border border-[#1E3A5F]/15 bg-white px-3 py-2 text-sm font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA]">Cancel</button>
                                 </div>
                             </div>
                         ) : (
-                            <div className="flex min-h-[132px] flex-col rounded-xl border border-[#1E3A5F]/12 bg-white p-4 transition hover:border-[#1E3A5F]/28 hover:bg-white sm:min-h-[116px] sm:p-3">
+                            <div className="flex min-h-[132px] flex-col border border-[#1E3A5F]/10 bg-[linear-gradient(180deg,#FFFFFF_0%,#F9FBFD_100%)] p-4 shadow-[0_10px_24px_rgba(30,58,95,0.07)] transition hover:border-[#1E3A5F]/20 hover:shadow-[0_16px_30px_rgba(30,58,95,0.1)] sm:min-h-[116px] sm:p-3.5">
                                 <div className="flex items-start gap-4 sm:gap-3">
-                                    <div className="relative h-20 w-20 shrink-0 self-center overflow-hidden sm:h-16 sm:w-16">
-                                        {imageUrl ? <Image src={imageUrl} alt={it.name} fill unoptimized className="object-contain p-2" sizes="56px" /> : <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">No image</div>}
+                                    <div className="relative h-20 w-20 shrink-0 self-center overflow-hidden border border-[#1E3A5F]/8 bg-[#F4F7FA] sm:h-16 sm:w-16">
+                                        {imageUrl ? <Image src={imageUrl} alt={it.name} fill unoptimized className="object-contain p-2" sizes="56px" /> : <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">No image</div>}
                                     </div>
 
                                     <div className="min-w-0 flex-1 flex flex-col">
-                                        <div className="line-clamp-2 break-words text-base font-semibold leading-snug text-gray-900 sm:line-clamp-1 sm:text-sm">{it.name}</div>
+                                        <div className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[#1E3A5F] sm:text-[15px]">{it.name}</div>
                                         {variantDetails.length > 0 && (
-                                            <div className="mt-1 w-full text-xs leading-tight text-gray-500 sm:text-[11px]">
+                                            <div className="mt-1 w-full text-xs leading-tight text-[#35597E] sm:text-[11px]">
                                                 {variantDetails.map((detail: string, idx: number) => (
                                                     <div key={`${id}-variant-${idx}`} className="line-clamp-2">{detail}</div>
                                                 ))}
                                             </div>
                                         )}
-                                        <div className="mt-2 flex items-center gap-2 self-end">
-                                            <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); it.quantity > 1 ? debouncedUpdate(id, it.quantity - 1) : setPendingDeleteId(id); }} className="flex h-7 w-7 items-center justify-center rounded-md border border-[#1E3A5F]/25 text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#1E3A5F]/8 sm:h-6 sm:w-6 sm:text-sm">–</button>
-                                            <div className="w-12 rounded border border-[#1E3A5F]/15 bg-white text-center text-sm font-medium text-gray-700 sm:w-10 sm:text-xs">{it.quantity}</div>
-                                            <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); debouncedUpdate(id, it.quantity + 1); }} className="flex h-7 w-7 items-center justify-center rounded-md border border-[#1E3A5F]/25 text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#1E3A5F]/8 sm:h-6 sm:w-6 sm:text-sm">+</button>
+                                        <div className="mt-3 flex items-center gap-2 self-end">
+                                            <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); it.quantity > 1 ? debouncedUpdate(id, it.quantity - 1) : setPendingDeleteId(id); }} className="flex h-8 w-8 items-center justify-center rounded-md border border-[#1E3A5F]/20 bg-white text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA] sm:h-7 sm:w-7 sm:text-sm">–</button>
+                                            <div className="w-12 rounded-md border border-[#1E3A5F]/12 bg-[#F8FAFD] px-1 py-1 text-center text-sm font-semibold text-[#0E2A47] sm:w-10 sm:text-xs">{it.quantity}</div>
+                                            <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); debouncedUpdate(id, it.quantity + 1); }} className="flex h-8 w-8 items-center justify-center rounded-md border border-[#1E3A5F]/20 bg-white text-base font-semibold text-[#1E3A5F] transition hover:cursor-pointer hover:bg-[#F4F7FA] sm:h-7 sm:w-7 sm:text-sm">+</button>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="mt-3 flex items-center justify-between border-t border-[#1E3A5F]/12 pt-3">
-                                    <div className="text-base font-semibold text-gray-900 sm:text-sm">{money(unit, cart?.currencyCode ?? "USD")}</div>
+                                <div className="mt-3 flex items-center justify-between border-t border-[#1E3A5F]/10 pt-3">
+                                    <div>
+                                        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">Unit price</div>
+                                        <div className="text-base font-bold text-[#0E2A47] sm:text-sm">{money(unit, cart?.currencyCode ?? "USD")}</div>
+                                    </div>
                                     <button
                                         type="button"
                                         title="Remove item"
@@ -233,7 +249,7 @@ export default function CartDropdown() {
                                             removeItem(id);
                                             setPendingDeleteId(null);
                                         }}
-                                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-red-300 text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:h-7 sm:w-7"
+                                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-red-200 bg-white text-red-600 transition hover:cursor-pointer hover:bg-red-50 sm:h-8 sm:w-8"
                                     >
                                         <FaTrashAlt className="text-sm text-red-600 sm:text-xs" />
                                     </button>
@@ -261,13 +277,13 @@ export default function CartDropdown() {
                 data-cartdropdown-button="true"
                 type="button"
                 onClick={() => setDropdownOpen((v) => !v)}
-                className="relative z-50 inline-flex items-center gap-2 rounded-md border border-transparent px-4 py-2 text-lg font-semibold uppercase tracking-[0.08em] text-white transition duration-300 ease-in-out hover:cursor-pointer hover:border-[#1E3A5F]/20 hover:bg-[#1E3A5F]/8 hover:text-[#1E3A5F] md:text-base"
+                className="relative z-50 inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-white transition duration-300 ease-in-out hover:cursor-pointer hover:border-white/30 hover:bg-white/10 md:text-base"
             >
                 <span>Cart</span>
                 <span className="relative inline-flex items-center justify-center">
                     <FaShoppingCart className="text-[17px]" />
                     {cartCount > 0 && (
-                        <span className={`absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#1E3A5F] px-1 text-[11px] font-bold text-white transition-transform duration-200 ${bump ? "scale-125" : "scale-100"}`}>
+                        <span className={`absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#8FB2D9] px-1 text-[11px] font-bold text-[#0E2A47] shadow-sm transition-transform duration-200 ${bump ? "scale-125" : "scale-100"}`}>
                             {cartCount > 99 ? "99+" : cartCount}
                         </span>
                     )}
@@ -278,30 +294,41 @@ export default function CartDropdown() {
                 <>
                     {mounted && createPortal(
                         <div
-                            className="fixed inset-0 z-[2147483647] bg-[#EEF2F6] sm:hidden"
-                            style={{ backgroundColor: "#EEF2F6", zIndex: 2147483647 }}
+                            className="fixed inset-0 z-[2147483647] bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF3F8_100%)] sm:hidden"
+                            style={{ zIndex: 2147483647 }}
                             onMouseDown={() => setDropdownOpen(false)}
                         >
                             <div
                                 className="flex h-full min-h-0 flex-col"
                                 onMouseDown={(e) => e.stopPropagation()}
                             >
-                                <div className="flex items-center justify-between border-b border-black/10 bg-white/80 px-4 py-3">
-                                    <div className="text-sm font-semibold uppercase tracking-[0.08em] text-[#1E3A5F]">Cart</div>
-                                    <button type="button" onClick={() => setDropdownOpen(false)} className="text-gray-500 hover:text-gray-900 text-3xl leading-none hover:cursor-pointer">&times;</button>
+                                <div className="border-b border-[#1E3A5F]/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 py-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div>
+                                            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#35597E]">
+                                                <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
+                                                Cart summary
+                                            </div>
+                                            <div className="mt-1 text-lg font-bold text-[#1E3A5F]">Your cart</div>
+                                            <div className="text-sm text-[#35597E]">{itemCountText}</div>
+                                        </div>
+                                        <button type="button" onClick={() => setDropdownOpen(false)} className="text-3xl leading-none text-gray-500 transition hover:cursor-pointer hover:text-[#1E3A5F]">&times;</button>
+                                    </div>
                                 </div>
 
                                 <div className="min-h-0 flex-1 overflow-auto">
                                     {cartItemsMarkup}
                                 </div>
 
-                                <div className="border-t border-black/10 bg-white/90 p-4">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-sm text-gray-600">Total</span>
-                                        <span className="text-base font-bold text-gray-900">{money(total, cart?.currencyCode ?? "USD")}</span>
-                                    </div>
-                                    <div className="mt-3 flex gap-2">
-                                        <Link href="/cart" className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] text-white text-sm font-semibold transition hover:bg-[#162E4B]" onClick={() => setDropdownOpen(false)}>View Cart</Link>
+                                <div className="border-t border-[#1E3A5F]/10 bg-white/90 p-4 backdrop-blur-sm">
+                                    <div className="border border-[#1E3A5F]/10 bg-[linear-gradient(180deg,#FFFFFF_0%,#F7FAFD_100%)] p-4 shadow-sm">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-sm text-[#35597E]">Total</span>
+                                            <span className="text-lg font-bold text-[#0E2A47]">{money(total, cart?.currencyCode ?? "USD")}</span>
+                                        </div>
+                                        <div className="mt-3 flex gap-2">
+                                            <Link href="/cart" className="inline-flex flex-1 items-center justify-center rounded-md border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#162E4B]" onClick={() => setDropdownOpen(false)}>View Cart</Link>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -313,29 +340,40 @@ export default function CartDropdown() {
                         ref={panelRef}
                         data-cartdropdown-panel="true"
                         onMouseDown={(e) => e.stopPropagation()}
-                        className="hidden sm:block sm:inset-auto sm:absolute sm:z-[120] sm:mt-3 sm:overflow-hidden sm:bg-[#EEF2F6] sm:shadow-[0_18px_50px_rgba(30,58,95,0.18)]
-                                   sm:w-[440px] sm:max-w-[calc(100vw-2rem)]
-                                   sm:rounded-xl sm:border sm:border-[#1E3A5F]/15
-                                   sm:left-1/2 sm:-translate-x-1/2
-                                   sm:p-0
-                                   lg:left-auto lg:translate-x-0 lg:right-0"
+                        className="hidden sm:block sm:inset-auto sm:absolute sm:z-[120] sm:mt-3 sm:overflow-hidden sm:bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF3F8_100%)] sm:shadow-[0_18px_50px_rgba(30,58,95,0.18)]
+                                   sm:w-[420px] md:w-[440px] lg:w-[460px] sm:max-w-[calc(100vw-1rem)]
+                                   sm:border sm:border-[#1E3A5F]/12
+                                   sm:right-2 sm:left-auto sm:translate-x-0
+                                   md:right-0
+                                   sm:p-0"
                     >
-                        <div className="flex items-center justify-between border-b border-black/10 bg-white/80 px-4 py-3">
-                            <div className="text-sm font-semibold uppercase tracking-[0.08em] text-[#1E3A5F]">Cart</div>
-                            <button type="button" onClick={() => setDropdownOpen(false)} className="text-gray-500 hover:text-gray-900 text-3xl leading-none hover:cursor-pointer">&times;</button>
+                        <div className="border-b border-[#1E3A5F]/10 bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 py-3">
+                            <div className="flex items-start justify-between gap-3">
+                                <div>
+                                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#35597E]">
+                                        <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
+                                        Cart summary
+                                    </div>
+                                    <div className="mt-1 text-lg font-bold text-[#1E3A5F]">Your cart</div>
+                                    <div className="text-sm text-[#35597E]">{itemCountText}</div>
+                                </div>
+                                <button type="button" onClick={() => setDropdownOpen(false)} className="text-3xl leading-none text-gray-500 transition hover:cursor-pointer hover:text-[#1E3A5F]">&times;</button>
+                            </div>
                         </div>
 
                         <div className="max-h-[520px] overflow-auto">
                             {cartItemsMarkup}
                         </div>
 
-                        <div className="border-t border-black/10 bg-white/90 p-4">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-600">Total</span>
-                                <span className="text-base font-bold text-gray-900">{money(total, cart?.currencyCode ?? "USD")}</span>
-                            </div>
-                            <div className="mt-3 flex gap-2">
-                                <Link href="/cart" className="flex-1 inline-flex items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#162E4B]" onClick={() => setDropdownOpen(false)}>View Cart</Link>
+                        <div className="border-t border-[#1E3A5F]/10 bg-white/90 p-4 backdrop-blur-sm">
+                            <div className="border border-[#1E3A5F]/10 bg-[linear-gradient(180deg,#FFFFFF_0%,#F7FAFD_100%)] p-4 shadow-sm">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm text-[#35597E]">Total</span>
+                                    <span className="text-lg font-bold text-[#0E2A47]">{money(total, cart?.currencyCode ?? "USD")}</span>
+                                </div>
+                                <div className="mt-3 flex gap-2">
+                                    <Link href="/cart" className="inline-flex flex-1 items-center justify-center rounded-md border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#162E4B]" onClick={() => setDropdownOpen(false)}>View Cart</Link>
+                                </div>
                             </div>
                         </div>
                     </div>
