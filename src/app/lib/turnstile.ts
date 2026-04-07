@@ -3,13 +3,6 @@ type TurnstileVerificationResult = {
   "error-codes"?: string[];
 };
 
-function isLocalDevelopmentRequest(request: Request): boolean {
-  if (process.env.NODE_ENV === "production") return false;
-
-  const host = request.headers.get("host")?.toLowerCase() ?? "";
-  return host.includes("localhost") || host.includes("127.0.0.1");
-}
-
 function getRequestIp(request: Request): string | null {
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
@@ -27,10 +20,6 @@ function getRequestIp(request: Request): string | null {
 }
 
 export async function verifyTurnstileToken(request: Request, token: string | null | undefined) {
-  if (isLocalDevelopmentRequest(request)) {
-    return { ok: true, reason: "local-dev-bypass" as const };
-  }
-
   const secret = process.env.TURNSTILE_SECRET_KEY;
 
   if (!secret) {
