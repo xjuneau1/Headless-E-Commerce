@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Atlantic Compressor Storefront
+
+A custom `Next.js` storefront for **Atlantic Compressor**, powered by **BigCommerce**. This app supports product browsing, category pages, cart management, checkout redirection, and personalized quote requests for industrial equipment.
+
+## Features
+
+- Browse products and categories from BigCommerce
+- View featured and best-selling products
+- Product detail pages with option-aware pricing
+- Shopping cart with quantity updates and checkout redirect
+- Personalized quote request form on product pages
+- Privacy policy page and customer-facing checkout messaging
+- Basic API hardening with validation, rate limiting, and Turnstile support
+
+## Tech Stack
+
+- `Next.js 16` (App Router)
+- `React 19` + `TypeScript`
+- `Tailwind CSS`
+- `BigCommerce` Storefront and cart APIs
+- `Resend` for quote-request emails
+- `Cloudflare Turnstile` for spam prevention
+
+## Project Structure
+
+```text
+src/app/                    App routes, pages, API routes, and UI components
+src/app/components/         Reusable storefront components
+src/app/lib/                BigCommerce, cart, and security helpers
+src/interfaces/             Shared TypeScript interfaces
+public/images/              Static site imagery and product-related assets
+```
 
 ## Getting Started
 
-First, run the development server:
+### 1) Install dependencies
+
+```bash
+npm install
+```
+
+### 2) Configure environment variables
+
+Create a `.env.local` file in the project root and add the values required for your store and email setup:
+
+```env
+BIGCOMMERCE_STORE_HASH=
+BIGCOMMERCE_ACCESS_TOKEN=
+BIGCOMMERCE_CLIENT_ID=
+BIGCOMMERCE_CHANNEL_ID=
+JWT_SECRET=
+RESEND_API_KEY=
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+```
+
+### 3) Start the development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Available Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the local development server |
+| `npm run build` | Build the app for production |
+| `npm run start` | Run the production build locally |
+| `npm run lint` | Run project linting |
 
-## Learn More
+## Quote Requests
 
-To learn more about Next.js, take a look at the following resources:
+Quote requests are submitted from the product page and sent via `Resend`. In production, Turnstile should be configured with your live hostname so the form can render and verify correctly.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Set all required environment variables in your hosting provider.
+- Values in `.env.local` apply only to local development.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` must be present at build time for the widget to appear.
+- Add your production domain to Cloudflare Turnstile hostname settings.
+- Checkout is handled by **BigCommerce**, not directly by this app.
 
-## Deploy on Vercel
+## Purpose
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This repository powers the Atlantic Compressor storefront experience with a clean product catalog, quote-request workflow, and BigCommerce-backed purchasing flow.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
