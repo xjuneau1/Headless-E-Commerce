@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 export default function Footer() {
     return (
@@ -16,7 +17,15 @@ export default function Footer() {
                 <p className="text-[11px] tracking-[0.08em] text-gray-500 opacity-80">
                     created by Juneau Digital Designs
                 </p>
-                <p className="font-bold text-black">© 2025 Atlantic Compressor. All rights reserved.</p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+                    <Link
+                        href="/privacy-policy"
+                        className="font-medium text-[#1E3A5F] underline underline-offset-4 transition hover:text-[#162E4B]"
+                    >
+                        Privacy Policy
+                    </Link>
+                </div>
+                <p className="mt-3 font-bold text-black">© 2025 Atlantic Compressor. All rights reserved.</p>
 
                 
             </div>
