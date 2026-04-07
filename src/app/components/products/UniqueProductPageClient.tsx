@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
-import Script from "next/script";
 import { useProductPurchase } from "@/app/lib/useProductPurchase";
 import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import Link from "next/link";
+import QuoteRequestModal from "@/app/components/shared/QuoteRequestModal";
 
 type Product = {
   entityId: number;
@@ -45,31 +45,6 @@ type Product = {
 type Img = { url: string; alt?: string };
 type PriceInfo = { value: number; currencyCode?: string | null };
 type DescriptionSection = { heading: string; items: string[] };
-type QuoteFormState = {
-  name: string;
-  email: string;
-  company: string;
-  phone: string;
-  quantity: string;
-  message: string;
-};
-
-type TurnstileRenderOptions = {
-  sitekey: string;
-  callback?: (token: string) => void;
-  "expired-callback"?: () => void;
-  "error-callback"?: () => void;
-  theme?: "light" | "dark" | "auto";
-};
-
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (container: HTMLElement, options: TurnstileRenderOptions) => string;
-      reset: (widgetId?: string) => void;
-    };
-  }
-}
 
 const SPEC_HEADINGS = new Set([
   "General Specifications",
@@ -412,48 +387,19 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     purchase.setSelectedVariantId(null);
     purchase.setQuantity(1);
     setIsQuoteModalOpen(false);
-    setIsQuoteModalVisible(false);
     setShowPaymentInfo(false);
-    setQuoteStatus(null);
-    setQuoteForm({
-      name: "",
-      email: "",
-      company: "",
-      phone: "",
-      quantity: "1",
-      message: `I'm interested in a personalized quote for ${product.name}.`,
-    });
 
     if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
     }
-
   }, [product.entityId]);
 
   const handleQty = (next: number) => purchase.setQuantity(Math.max(1, next));
 
   const [adding, setAdding] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
-  const [isQuoteModalVisible, setIsQuoteModalVisible] = useState(false);
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
-  const [isQuoteSubmitting, setIsQuoteSubmitting] = useState(false);
-  const [quoteStatus, setQuoteStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const [quoteForm, setQuoteForm] = useState<QuoteFormState>({
-    name: "",
-    email: "",
-    company: "",
-    phone: "",
-    quantity: "1",
-    message: "",
-  });
   const { fetchCart, setDropdownOpen } = useCartContext();
-  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
-  const isTurnstileEnabled = turnstileSiteKey.length > 0;
-  const [isTurnstileReady, setIsTurnstileReady] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileError, setTurnstileError] = useState<string | null>(null);
-  const turnstileWidgetIdRef = useRef<string | null>(null);
-  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!showPaymentInfo) return;
@@ -468,52 +414,6 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showPaymentInfo]);
 
-  useEffect(() => {
-    if (!isQuoteModalOpen) {
-      setIsQuoteModalVisible(false);
-      setTurnstileToken("");
-      setTurnstileError(null);
-      turnstileWidgetIdRef.current = null;
-      return;
-    }
-
-    const frame = window.requestAnimationFrame(() => {
-      setIsQuoteModalVisible(true);
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [isQuoteModalOpen]);
-
-  useEffect(() => {
-    if (
-      !isQuoteModalOpen ||
-      !isTurnstileEnabled ||
-      !isTurnstileReady ||
-      !turnstileContainerRef.current ||
-      typeof window === "undefined" ||
-      !window.turnstile ||
-      turnstileWidgetIdRef.current
-    ) {
-      return;
-    }
-
-    turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
-      sitekey: turnstileSiteKey,
-      theme: "light",
-      callback: (token: string) => {
-        setTurnstileToken(token);
-        setTurnstileError(null);
-      },
-      "expired-callback": () => {
-        setTurnstileToken("");
-        setTurnstileError("Verification expired. Please complete the security check again.");
-      },
-      "error-callback": () => {
-        setTurnstileToken("");
-        setTurnstileError("Security verification failed to load. Please refresh and try again.");
-      },
-    });
-  }, [isQuoteModalOpen, isTurnstileEnabled, isTurnstileReady, turnstileSiteKey]);
 
   const handleAdd = async () => {
     if (adding) return;
@@ -532,79 +432,11 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
   };
 
   const openQuoteModal = () => {
-    setQuoteStatus(null);
-    setTurnstileToken("");
-    setTurnstileError(null);
-    turnstileWidgetIdRef.current = null;
-    setQuoteForm((prev) => ({
-      ...prev,
-      quantity: String(Math.max(1, purchase.quantity)),
-      message: prev.message.trim() || `I'm interested in a personalized quote for ${product.name}.`,
-    }));
     setIsQuoteModalOpen(true);
-  };
-
-  const updateQuoteField = (field: keyof QuoteFormState, value: string) => {
-    setQuoteForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleQuoteSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (isQuoteSubmitting) return;
-
-    if (isTurnstileEnabled && !turnstileToken) {
-      setTurnstileError("Please complete the security check before sending your request.");
-      return;
-    }
-
-    try {
-      setIsQuoteSubmitting(true);
-      setQuoteStatus(null);
-
-      const response = await fetch("/api/quote-request", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...quoteForm,
-          productId: product.entityId,
-          productName: product.name,
-          productPath: product.path ?? "",
-          price: priceSummaryText,
-          selectedOptions: selectedOptionsSummary,
-          turnstileToken,
-        }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data?.error || "Unable to send quote request right now.");
-      }
-
-      setQuoteStatus({
-        type: "success",
-        message: "Your quote request has been sent. We’ll follow up shortly.",
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unable to send quote request right now.";
-      setQuoteStatus({ type: "error", message });
-    } finally {
-      setIsQuoteSubmitting(false);
-    }
   };
 
   return (
     <div className="min-h-screen bg-white">
-      {isTurnstileEnabled ? (
-        <Script
-          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-          strategy="afterInteractive"
-          onLoad={() => setIsTurnstileReady(true)}
-        />
-      ) : null}
-
       <div className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8 md:py-10">
         <article>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
@@ -919,161 +751,16 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
           /> */}
         </div>
 
-        {isQuoteModalOpen && (
-          <div
-            className={`fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-[#0E1F33]/60 px-4 pt-20 pb-6 transition-opacity duration-200 sm:px-6 sm:pt-24 ${isQuoteModalVisible ? "opacity-100" : "opacity-0"}`}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) {
-                setIsQuoteModalOpen(false);
-              }
-            }}
-          >
-            <div className={`flex h-[calc(100dvh-5rem)] w-full flex-col overflow-hidden border border-black/5 bg-white shadow-2xl transition-all duration-200 sm:h-auto sm:max-h-[90vh] sm:max-w-xl ${isQuoteModalVisible ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}>
-              <div className="flex items-start justify-between gap-4 border-b border-black/5 bg-gradient-to-r from-[#F7FAFD] via-white to-[#EEF4FA] px-4 py-4 sm:px-6 sm:py-5">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                    Personalized Quote
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold text-[#1E3A5F] sm:text-xl">Request pricing for {product.name}</h2>
-                  <p className="mt-2 max-w-lg text-sm leading-6 text-gray-600">
-                    Share your details and we’ll email you a tailored quote.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsQuoteModalOpen(false)}
-                  className="p-2 px-4 text-2xl leading-none text-gray-400 transition hover:cursor-pointer hover:bg-white/80 hover:text-gray-700"
-                  aria-label="Close quote request form"
-                >
-                  ×
-                </button>
-              </div>
-
-              <form className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5" onSubmit={handleQuoteSubmit}>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <label className="block text-sm text-gray-700">
-                    <span className="mb-1 block font-medium">Name</span>
-                    <input
-                      type="text"
-                      required
-                      value={quoteForm.name}
-                      onChange={(event) => updateQuoteField("name", event.target.value)}
-                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                    />
-                  </label>
-
-                  <label className="block text-sm text-gray-700">
-                    <span className="mb-1 block font-medium">Email</span>
-                    <input
-                      type="email"
-                      required
-                      value={quoteForm.email}
-                      onChange={(event) => updateQuoteField("email", event.target.value)}
-                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                    />
-                  </label>
-
-                  <label className="block text-sm text-gray-700">
-                    <span className="mb-1 block font-medium">Company</span>
-                    <input
-                      type="text"
-                      value={quoteForm.company}
-                      onChange={(event) => updateQuoteField("company", event.target.value)}
-                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                    />
-                  </label>
-
-                  <label className="block text-sm text-gray-700">
-                    <span className="mb-1 block font-medium">Phone</span>
-                    <input
-                      type="tel"
-                      value={quoteForm.phone}
-                      onChange={(event) => updateQuoteField("phone", event.target.value)}
-                      className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                    />
-                  </label>
-                </div>
-
-                <label className="block text-sm text-gray-700">
-                  <span className="mb-1 block font-medium">Quantity</span>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={quoteForm.quantity}
-                    onChange={(event) => updateQuoteField("quantity", event.target.value)}
-                    className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                  />
-                </label>
-
-                <div className="border border-[#D9E3F0] bg-gradient-to-r from-[#F7FAFD] to-[#EEF4FA] p-4 text-sm text-gray-600">
-                  <div className="mb-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
-                      Quote Summary
-                    </p>
-                    <p className="mt-1 text-sm text-gray-500">
-                      We’ll use this information to prepare a more accurate quote for your setup.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div><span className="font-semibold text-[#1E3A5F]">Product:</span> {product.name}</div>
-                    <div><span className="font-semibold text-[#1E3A5F]">Current price:</span> {priceSummaryText}</div>
-                    <div><span className="font-semibold text-[#1E3A5F]">Selected options:</span> {selectedOptionsSummary}</div>
-                  </div>
-                </div>
-
-                <label className="block text-sm text-gray-700">
-                  <span className="mb-1 block font-medium">Message</span>
-                  <textarea
-                    required
-                    rows={5}
-                    value={quoteForm.message}
-                    onChange={(event) => updateQuoteField("message", event.target.value)}
-                    className="w-full border border-black/10 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20"
-                  />
-                </label>
-
-                {isTurnstileEnabled ? (
-                  <div className="space-y-2 border border-[#D9E3F0] bg-[#FBFCFE] p-4">
-                    <span className="block text-sm font-medium text-gray-700">Security Check</span>
-                    <div
-                      ref={turnstileContainerRef}
-                      className="min-h-[72px] overflow-hidden border border-black/10 bg-white p-2"
-                    />
-                    <p className={`text-xs ${turnstileError ? "text-red-600" : "text-gray-500"}`}>
-                      {turnstileError ?? "Please complete this verification to help prevent spam and abuse."}
-                    </p>
-                  </div>
-                ) : null}
-
-                {quoteStatus ? (
-                  <p className={`text-sm ${quoteStatus.type === "success" ? "text-emerald-700" : "text-red-600"}`}>
-                    {quoteStatus.message}
-                  </p>
-                ) : null}
-
-                <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-black/5 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsQuoteModalOpen(false)}
-                    className="px-4 py-3 text-sm font-medium text-gray-600 transition hover:cursor-pointer hover:text-gray-900"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isQuoteSubmitting || (isTurnstileEnabled && !turnstileToken)}
-                    className="bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white transition hover:cursor-pointer hover:bg-[#162E4B] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isQuoteSubmitting ? "Sending..." : "Send quote request"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
+        <QuoteRequestModal
+          isOpen={isQuoteModalOpen}
+          onClose={() => setIsQuoteModalOpen(false)}
+          productName={product.name}
+          productId={product.entityId}
+          productPath={product.path ?? ""}
+          price={priceSummaryText}
+          selectedOptions={selectedOptionsSummary}
+          defaultQuantity={purchase.quantity}
+        />
         <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] mt-16 w-screen px-4 md:px-8 lg:px-16 xl:px-24 2xl:px-32">
           {filteredRelatedProducts.length > 0 && (
             <section className="mx-auto w-full max-w-[1500px]">
