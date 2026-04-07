@@ -80,6 +80,39 @@ function getPriceRange(p: StorefrontProduct): { min: number; max: number } | nul
   return null;
 }
 
+function getConfigurationCount(p: StorefrontProduct): number {
+  const variantEdges = ((p as any)?.variants?.edges ?? []) as any[];
+  const uniqueVariantIds = new Set<number>();
+
+  for (const edge of variantEdges) {
+    const id = Number(edge?.node?.entityId);
+    if (Number.isFinite(id)) uniqueVariantIds.add(id);
+  }
+
+  if (uniqueVariantIds.size > 0) return uniqueVariantIds.size;
+
+  const optionEdges = getProductOptionEdges(p);
+  if (optionEdges.length === 0) return 0;
+
+  let combinations = 1;
+  let hasValues = false;
+
+  for (const edge of optionEdges) {
+    const valueCount = collectOptionNodeValues(edge?.node).length;
+    if (valueCount > 0) {
+      combinations *= valueCount;
+      hasValues = true;
+    }
+  }
+
+  return hasValues ? combinations : optionEdges.length;
+}
+
+function formatConfigurationLabel(count: number): string {
+  if (count <= 0) return "";
+  return `${count.toLocaleString("en-US")} configuration${count === 1 ? "" : "s"} available`;
+}
+
 function formatCurrency(value: number): string {
   return value.toLocaleString("en-US", {
     style: "currency",
@@ -1297,7 +1330,7 @@ export default function ProductViewer({
   }, [sortBy]);
 
   return (
-    <div className="flex h-full w-full flex-col items-center lg:py-6">
+    <div className="flex h-full w-full max-w-[1760px] flex-col items-center lg:mx-auto lg:py-6 2xl:px-4">
       <div
         id="product-search-top"
         className="sticky top-[6.7rem] md:top-[7.5rem] z-40 hidden w-full bg-white/95 md:block lg:hidden relative"
@@ -1333,7 +1366,7 @@ export default function ProductViewer({
         </div>
       </div>
 
-      <div className="mb-4 grid w-full grid-cols-1 gap-4 overflow-visible px-3 sm:px-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6 lg:px-6 xl:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="mb-4 grid w-full grid-cols-1 gap-4 overflow-visible px-3 sm:px-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6 lg:px-10 xl:grid-cols-[280px_minmax(0,1fr)] xl:px-16 2xl:px-24">
         <FilterBar
           categories={categories}
           products={filterSourceProducts}
@@ -1410,6 +1443,14 @@ export default function ProductViewer({
                 const productHref = withProductIdQuery(toProductUrl(p.path), productId);
                 const hasSelectableOptions = getProductOptionEdges(p).length > 0;
                 const priceRange = getPriceRange(p);
+                const configurationCount = getConfigurationCount(p);
+                const shouldShowStartingAt =
+                  !!priceRange &&
+                  (hasSelectableOptions || configurationCount > 1 || Math.abs(priceRange.max - priceRange.min) >= 0.005);
+                const configurationLabel =
+                  configurationCount > 0 && (hasSelectableOptions || configurationCount > 1)
+                    ? formatConfigurationLabel(configurationCount)
+                    : "";
 
                 return (
                   <article
@@ -1493,10 +1534,20 @@ export default function ProductViewer({
                           <p className="line-clamp-3 min-h-[3.9rem] text-[13px] leading-5 text-gray-600 sm:min-h-[4.5rem] sm:text-sm sm:leading-6">
                             {description || "Contact us for more details on this product."}
                           </p>
-                          <div className="min-h-[2.2rem] pt-0.5 sm:min-h-[2.5rem] sm:pt-1">
+                          <div className="min-h-[3.2rem] pt-0.5 sm:min-h-[3.75rem] sm:pt-1">
+                            {shouldShowStartingAt ? (
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:text-[11px]">
+                                Starting at
+                              </p>
+                            ) : null}
                             <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
-                              {formatPriceRange(priceRange)}
+                              {priceRange ? formatCurrency(priceRange.min) : "Price unavailable"}
                             </span>
+                            {configurationLabel ? (
+                              <p className="mt-1 text-xs text-[#35597E] sm:text-[13px]">
+                                {configurationLabel}
+                              </p>
+                            ) : null}
                           </div>
                         </div>
                       </div>
