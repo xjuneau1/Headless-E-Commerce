@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../../lib/storefront";
+import { getSafeIdentifier, parseJsonBody, rejectIfDisallowedOrigin } from "../../../lib/apiSecurity";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    const originError = rejectIfDisallowedOrigin(req);
+    if (originError) return originError;
+
+    const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
-    const { cartId, lineItemId } = body as {
-      cartId?: string;
-      lineItemId?: string;
-    };
+    const cartId = getSafeIdentifier(body.cartId);
+    const lineItemId = getSafeIdentifier(body.lineItemId);
 
     if (!cartId || !lineItemId) {
       return NextResponse.json({ error: "cartId and lineItemId required" }, { status: 400 });
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
     const json = await storefrontGraphQL(mutation, variables);
     return NextResponse.json({ ok: true, cartId: json?.data?.cart?.removeCartLineItem?.cart?.entityId ?? cartId }, { status: 200 });
   } catch (err) {
-    console.error(err);
+    console.error("REMOVE ITEM ERROR:", err);
     return NextResponse.json({ error: "Failed to remove item" }, { status: 500 });
   }
 }

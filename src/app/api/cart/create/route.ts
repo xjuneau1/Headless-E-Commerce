@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../../lib/storefront";
+import {
+  getPositiveInt,
+  parseJsonBody,
+  rejectIfDisallowedOrigin,
+} from "../../../lib/apiSecurity";
 
 function isVariantRequiredMessage(msg: string) {
   const s = msg.toLowerCase();
@@ -14,25 +19,32 @@ function isVariantRequiredMessage(msg: string) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    const originError = rejectIfDisallowedOrigin(req);
+    if (originError) return originError;
+
+    const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body", code: "BAD_JSON" }, { status: 400 });
     }
 
-    const { productId, variantId, quantity } = body as {
-      productId?: number;
-      variantId?: number;
-      quantity?: number;
-    };
+    const productId = getPositiveInt(body.productId, { min: 1, max: 1_000_000_000 });
+    const variantId = body.variantId == null ? undefined : getPositiveInt(body.variantId, { min: 1, max: 1_000_000_000 }) ?? undefined;
+    const qty = body.quantity == null ? 1 : getPositiveInt(body.quantity, { min: 1, max: 100 });
 
-    if (!Number.isFinite(productId)) {
+    if (!productId) {
       return NextResponse.json(
         { error: "productId required to create a cart", code: "MISSING_PRODUCT" },
         { status: 400 }
       );
     }
 
-    const qty = Math.max(1, Number(quantity) || 1);
+    if (body.variantId != null && variantId == null) {
+      return NextResponse.json({ error: "Invalid variantId", code: "BAD_VARIANT_ID" }, { status: 400 });
+    }
+
+    if (qty == null) {
+      return NextResponse.json({ error: "quantity must be between 1 and 100", code: "BAD_QUANTITY" }, { status: 400 });
+    }
 
     const mutation = `
       mutation CreateCart($input: CreateCartInput!) {
@@ -77,7 +89,7 @@ export async function POST(req: Request) {
 
     if (!cartId) {
       return NextResponse.json(
-        { error: "Cart ID missing from response", code: "CART_ID_MISSING", details: json },
+        { error: "Cart ID missing from response", code: "CART_ID_MISSING" },
         { status: 500 }
       );
     }

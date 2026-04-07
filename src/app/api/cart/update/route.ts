@@ -1,35 +1,44 @@
 import { NextResponse } from "next/server";
 import { storefrontGraphQL } from "../../../lib/storefront";
+import {
+  getNonNegativeInt,
+  getOptionalSafeString,
+  getPositiveInt,
+  getSafeIdentifier,
+  parseJsonBody,
+  rejectIfDisallowedOrigin,
+} from "../../../lib/apiSecurity";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    const originError = rejectIfDisallowedOrigin(req);
+    if (originError) return originError;
+
+    const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
-    const {
-      cartId,
-      lineItemId,
-      quantity,
-      productEntityId,
-      variantEntityId,
-      sku,
-    } = body as {
-      cartId?: string;       
-      lineItemId?: string;   
-      quantity?: number;
-      productEntityId?: number;
-      variantEntityId?: number;
-      sku?: string;          
-    };
+    const cartId = getSafeIdentifier(body.cartId);
+    const lineItemId = getSafeIdentifier(body.lineItemId);
+    const quantity = getNonNegativeInt(body.quantity, 100);
+    const productEntityId = body.productEntityId == null ? null : getPositiveInt(body.productEntityId, { min: 1, max: 1_000_000_000 });
+    const variantEntityId = body.variantEntityId == null ? null : getPositiveInt(body.variantEntityId, { min: 1, max: 1_000_000_000 });
+    const sku = getOptionalSafeString(body.sku, 120);
 
-    if (!cartId || !lineItemId || typeof quantity !== "number") {
+    if (!cartId || !lineItemId || quantity == null) {
       return NextResponse.json(
-        { error: "cartId, lineItemId, quantity required" },
+        { error: "cartId, lineItemId, and a valid quantity are required" },
         { status: 400 }
       );
     }
 
-    
+    if (body.productEntityId != null && productEntityId == null) {
+      return NextResponse.json({ error: "Invalid productEntityId" }, { status: 400 });
+    }
+
+    if (body.variantEntityId != null && variantEntityId == null) {
+      return NextResponse.json({ error: "Invalid variantEntityId" }, { status: 400 });
+    }
+
     if (quantity < 1) {
       const delMutation = `
         mutation DeleteCartLineItem($input: DeleteCartLineItemInput!) {
@@ -49,10 +58,8 @@ export async function POST(req: Request) {
       });
     }
 
-    
-    
-    const hasProductVariant = Number.isFinite(productEntityId) && Number.isFinite(variantEntityId);
-    const hasProductOnly = Number.isFinite(productEntityId);
+    const hasProductVariant = productEntityId != null && variantEntityId != null;
+    const hasProductOnly = productEntityId != null;
 
     if (!hasProductVariant && !hasProductOnly && !sku) {
       return NextResponse.json(
