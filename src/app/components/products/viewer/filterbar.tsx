@@ -774,7 +774,7 @@ export default function FilterBar({
 
   return (
     <>
-      <div className="hidden w-full lg:block">
+      <div className="hidden w-full lg:block lg:pr-3 xl:pr-5 2xl:pr-6">
         {filterSections}
       </div>
 
