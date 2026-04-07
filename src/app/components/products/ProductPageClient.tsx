@@ -17,12 +17,14 @@ export default function ProductPageClient({
   featured,
   initialSearchQuery = "",
   initialCategoryIds = [],
+  initialBrandNames = [],
 }: {
   products: StorefrontProduct[];
   categories: CategoryNode[];
   featured: StorefrontProduct[];
   initialSearchQuery?: string;
   initialCategoryIds?: number[];
+  initialBrandNames?: string[];
 }) {
   const [allProducts, setProducts] = useState<StorefrontProduct[]>(products);
   const [currentProduct, setCurrentProduct] = useState<StorefrontProduct | null>(null);
@@ -84,6 +86,7 @@ export default function ProductPageClient({
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
         initialCategoryIds={initialCategoryIds}
+        initialBrandNames={initialBrandNames}
         handleShowModal={handleShowModal}
       />
       <FeaturedBanner count={featured.length} />

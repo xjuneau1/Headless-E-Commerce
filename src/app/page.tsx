@@ -84,10 +84,10 @@ export default async function HomePage() {
     <div className="w-full h-full overflow-hidden flex flex-col items-center">
 
       <Welcome />
-      <About />
       <LogoBanner brandNames={productBrandNames} />
       <Products products={products} />
-
+      <About />
+      
       
     </div>
   )
