@@ -6,6 +6,7 @@ import { useMemo, useState, useEffect } from "react";
 import { FaTrashAlt } from "react-icons/fa";
 import { useCartContext } from "@/app/lib/cartProvider";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 
 type UIItem = {
@@ -166,13 +167,13 @@ export default function CartPageClient() {
         throw new Error("Missing checkoutUrl or checkout_url");
 
       const url = new URL(checkoutUrl);
-      const allowedHostnames = [
-        "test-commerce-x6.mybigcommerce.com",
-        "atlanticcompressor.mybigcommerce.com",
-        "shop.atlanticcompressor.com",
-      ];
+      const allowedHostnames = new Set([
+        ...siteConfig.checkoutHosts,
+        window.location.host,
+      ]);
+      const isTrustedBigCommerceHost = url.host.endsWith(".mybigcommerce.com");
 
-      if (!allowedHostnames.includes(url.host)) {
+      if (!isTrustedBigCommerceHost && !allowedHostnames.has(url.host)) {
         throw new Error(
           `Refusing to redirect to unexpected host: ${url.host}`
         );
@@ -209,7 +210,7 @@ export default function CartPageClient() {
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-[#1E3A5F]">Your cart is empty</h1>
           <p className="mt-2 text-sm leading-6 text-gray-600">
-            Browse our line of high-quality air compressors.
+            {siteConfig.catalog.emptyCartDescription}
           </p>
           <a
             href="/products"

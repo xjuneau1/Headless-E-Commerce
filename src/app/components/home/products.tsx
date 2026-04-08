@@ -6,6 +6,7 @@ import Image from "next/image";
 import { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import toProductUrl from "@/app/lib/utils/toProductUrl";
 import stripHtml from "@/app/lib/utils/stripHtml";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 function getProductOptionEdges(product: StorefrontProduct): any[] {
   return ((product as any)?.productOptions?.edges ?? product?.options?.edges ?? []) as any[];
@@ -104,7 +105,7 @@ export default function Products({
               <h2 className="mt-3 text-3xl font-bold leading-tight text-gray-900 md:text-4xl">
                 {title}
               </h2>
-              <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
+              <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[var(--theme-accent)] via-[var(--theme-secondary)] to-[var(--theme-primary)]" />
               <p className="mt-3 text-base text-gray-600 md:text-lg">
                 {subtitle}
               </p>
@@ -112,7 +113,7 @@ export default function Products({
 
             <Link
               href="/products"
-              className="inline-flex items-center justify-center rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[#162E4B] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--theme-primary)] bg-[var(--theme-primary)] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[var(--theme-primary-dark)] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
             >
               View all products →
             </Link>
@@ -120,14 +121,14 @@ export default function Products({
 
           <div className="mt-6">
             {items.length === 0 ? (
-              <div className="rounded-2xl border border-[#1E3A5F]/12 bg-white/75 p-6">
+              <div className="rounded-2xl border border-[var(--theme-primary)]/12 bg-white/75 p-6">
                 <p className="text-sm text-gray-700">No products found.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {items.map((p) => {
                   const img = p.defaultImage?.url ?? null;
-                  const brand = String(p.brand?.name ?? "").trim() || "Atlantic Compressor";
+                  const brand = String(p.brand?.name ?? "").trim() || siteConfig.company.name;
                   const category =
                     p.categories?.edges?.find((edge) => {
                       const name = String(edge?.node?.name ?? "").trim();
@@ -168,24 +169,24 @@ export default function Products({
 
                       <div className="mt-3 flex flex-1 flex-col px-1 sm:mt-4 sm:px-2">
                         <div className="space-y-2.5 sm:space-y-3">
-                          <div className="flex min-h-[1.1rem] flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:min-h-[1.25rem] sm:gap-x-3 sm:text-[11px]">
+                          <div className="flex min-h-[1.1rem] flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--theme-secondary)] sm:min-h-[1.25rem] sm:gap-x-3 sm:text-[11px]">
                             <span className="truncate">{brand}</span>
-                            <span className="text-[#1E3A5F]/35">•</span>
+                            <span className="text-[var(--theme-primary)]/35">•</span>
                             <span className="truncate">{category}</span>
                           </div>
 
                           <div className="space-y-2">
-                            <h3 className="line-clamp-2 min-h-[3rem] text-base font-semibold text-[#1E3A5F] sm:min-h-[3.5rem] sm:text-lg md:text-[1.15rem]">
+                            <h3 className="line-clamp-2 min-h-[3rem] text-base font-semibold text-[var(--theme-primary)] sm:min-h-[3.5rem] sm:text-lg md:text-[1.15rem]">
                               {p.name}
                             </h3>
                             <p className="line-clamp-3 min-h-[3.9rem] text-[13px] leading-5 text-gray-600 sm:min-h-[4.5rem] sm:text-sm sm:leading-6">
                               {shortDescription || "Contact us for more details on this product."}
                             </p>
                             <div className="min-h-[3.2rem] pt-0.5 sm:min-h-[3.75rem] sm:pt-1">
-                              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#35597E] sm:text-[11px]">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--theme-secondary)] sm:text-[11px]">
                                 Starting at
                               </p>
-                              <span className="text-xl font-bold tracking-tight text-[#0E2A47] sm:text-2xl md:text-[1.7rem]">
+                              <span className="text-xl font-bold tracking-tight text-[var(--theme-primary-dark)] sm:text-2xl md:text-[1.7rem]">
                                 {lowestPrice
                                   ? new Intl.NumberFormat(undefined, {
                                       style: "currency",
@@ -194,7 +195,7 @@ export default function Products({
                                   : "Price unavailable"}
                               </span>
                               {configurationLabel ? (
-                                <p className="mt-1 text-xs text-[#35597E] sm:text-[13px]">
+                                <p className="mt-1 text-xs text-[var(--theme-secondary)] sm:text-[13px]">
                                   {configurationLabel}
                                 </p>
                               ) : null}
@@ -203,7 +204,7 @@ export default function Products({
                         </div>
 
                         <div className="mt-auto pt-4 sm:pt-5">
-                          <span className="inline-flex w-full items-center justify-center bg-[#1E3A5F] px-3 py-2.5 text-center text-[13px] font-semibold text-white transition group-hover:bg-[#162E4B] sm:px-4 sm:py-3 sm:text-sm">
+                          <span className="inline-flex w-full items-center justify-center bg-[var(--theme-primary)] px-3 py-2.5 text-center text-[13px] font-semibold text-white transition group-hover:bg-[var(--theme-primary-dark)] sm:px-4 sm:py-3 sm:text-sm">
                             View details
                           </span>
                         </div>

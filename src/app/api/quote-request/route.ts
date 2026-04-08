@@ -9,11 +9,14 @@ import {
 } from "../../lib/apiSecurity";
 import { enforceRateLimit } from "../../lib/rateLimit";
 import { verifyTurnstileToken } from "../../lib/turnstile";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 export const runtime = "nodejs";
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
+const quoteRequestTo = process.env.QUOTE_REQUEST_TO_EMAIL ?? siteConfig.company.email;
+const quoteRequestFrom = process.env.QUOTE_REQUEST_FROM_EMAIL ?? "onboarding@resend.dev";
 
 function escapeHtml(value: string) {
   return value
@@ -83,12 +86,12 @@ export async function POST(request: Request) {
 
     const quantity = String(quantityValue);
     const productUrl = productPath
-      ? `https://www.atlanticcompressor.com/products${productPath}?id=${encodeURIComponent(productId)}`
-      : "Not provided";
+      ? `${siteConfig.company.siteUrl}/products${productPath}?id=${encodeURIComponent(productId)}`
+      : siteConfig.company.siteUrl;
 
     const { error } = await resend.emails.send({
-      from: "onboarding@resend.dev",
-      to: "xanderjuneau@gmail.com",
+      from: quoteRequestFrom,
+      to: quoteRequestTo,
       replyTo: email,
       subject: `Quote Request: ${productName}`,
       html: `

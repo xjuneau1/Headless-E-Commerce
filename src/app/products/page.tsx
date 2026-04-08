@@ -1,8 +1,9 @@
 import ProductPageClient from "../components/products/ProductPageClient";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
+import { siteConfig } from "../lib/siteConfig";
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+const baseUrl = siteConfig.company.siteUrl;
 
 async function getProducts() {
   const res = await fetch(`${baseUrl}/api/products`, { cache: "no-store" });

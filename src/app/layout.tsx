@@ -7,6 +7,7 @@ import Footer from "./components/banner/footer";
 import TopBanner from "./components/banner/topbanner";
 import { CartProvider } from "./lib/cartProvider";
 import { Oswald } from "next/font/google";
+import { siteConfig, siteThemeStyles } from "./lib/siteConfig";
 
 export const oswald = Oswald({
   subsets: ["latin"],
@@ -15,17 +16,20 @@ export const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: "Atlantic Compressor | Industrial Air Compressors, Air Dryers, and Accessories",
-  description:
-    "Industrial Air Compressors, Air Dryer, Air Tools, Air Accessories, Air Fittings, Air Hose, Air Filters, Air Pumps, Vacuum Pumps, Air Compressor Parts",
+  metadataBase: new URL(siteConfig.company.siteUrl),
+  title: siteConfig.seo.title,
+  description: siteConfig.seo.description,
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`antialiased ${oswald.className} font-sans bg-gray-50 text-gray-900 tracking-wider`}>
+      <body
+        className={`antialiased ${oswald.className} font-sans tracking-wider`}
+        style={siteThemeStyles}
+      >
         <CartProvider>
+          <TopBanner />
           <Suspense fallback={null}>
             <Navbar />
           </Suspense>

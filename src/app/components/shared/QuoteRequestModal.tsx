@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 type QuoteFormState = {
   name: string;
@@ -54,7 +55,7 @@ export default function QuoteRequestModal({
   const hasProductContext = !!productName?.trim();
   const defaultMessage = hasProductContext
     ? `I'm interested in a personalized quote for ${resolvedProductName}.`
-    : "I'm interested in a quote for equipment and services from Atlantic Compressor.";
+    : siteConfig.quote.defaultMessage;
 
   const [isVisible, setIsVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -309,8 +310,8 @@ export default function QuoteRequestModal({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <div><span className="font-semibold text-[#1E3A5F]">Request type:</span> General equipment quote</div>
-                  <div>Tell us about the compressor, dryer, parts, or system support you need and our team will follow up.</div>
+                  <div><span className="font-semibold text-[#1E3A5F]">Request type:</span> {siteConfig.quote.generalRequestLabel}</div>
+                  <div>{siteConfig.quote.generalHelpText}</div>
                 </div>
               )}
             </div>

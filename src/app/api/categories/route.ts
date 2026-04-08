@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
-import { storefrontGraphQL } from "../../lib/storefront";
+import { isStorefrontConfigured, storefrontGraphQL } from "../../lib/storefront";
 
 export async function GET() {
   try {
+    if (!isStorefrontConfigured()) {
+      return NextResponse.json({ categories: [], configured: false }, { status: 200 });
+    }
+
     const QUERY = `
       query Categories {
         site {

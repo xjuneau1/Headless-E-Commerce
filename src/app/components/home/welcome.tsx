@@ -1,54 +1,63 @@
-import Image from "next/image";
 import ImageSlider from "./carousel/imageslider";
 import Link from "next/link";
-export default function Welcome() {
+import SiteLogo from "@/app/components/shared/SiteLogo";
+import { siteConfig } from "@/app/lib/siteConfig";
 
+type WelcomeProps = {
+  description?: string;
+  primaryCtaLabel?: string;
+  primaryCtaHref?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaHref?: string;
+};
+
+export default function Welcome({
+  description = siteConfig.home.heroDescription,
+  primaryCtaLabel = siteConfig.home.heroPrimaryCtaLabel,
+  primaryCtaHref = "/products",
+  secondaryCtaLabel = siteConfig.home.heroSecondaryCtaLabel,
+  secondaryCtaHref = siteConfig.company.phoneHref,
+}: WelcomeProps) {
   return (
     <ImageSlider>
       <div className="mx-auto flex w-full max-w-6xl items-center px-4 py-16 sm:px-6 md:px-8">
         <div className="relative max-w-3xl text-white">
           <div className="relative z-10">
-            <Image
-              src="/images/AC_logo_nobg_invert_0.png"
-              alt="Atlantic Compressor logo"
+            <SiteLogo
+              variant="light"
               width={500}
               height={80}
-              className="mb-6"
+              priority
+              className="mb-6 h-auto w-full max-w-[260px] object-contain sm:max-w-[320px]"
             />
-            {/* <h1 className="mt-6 text-5xl font-extrabold uppercase tracking-[0.08em] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)] sm:text-6xl md:text-7xl lg:text-8xl">
-              Atlantic
-              <span className="block text-[#D7E5F5] [text-shadow:0_0_30px_rgba(74,109,150,0.45)]">
-                Compressor
-              </span>
-            </h1> */}
 
-            <div className="mt-5 h-1 w-28 rounded-full bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
+            <div className="mt-5 h-1 w-28 rounded-full bg-gradient-to-r from-[var(--theme-accent)] via-[var(--theme-secondary)] to-[var(--theme-primary)]" />
 
             <p
-              className="mt-6 max-w-2xl text-base text-white/85 text-2xl sm:text-3xl md:text-4xl"
+              className="mt-6 max-w-2xl text-2xl text-white/85 sm:text-3xl md:text-4xl"
               data-aos="fade-left"
             >
-              Shop the most reliable air compressors, parts, and system solutions built to keep production moving.
+              {description}
             </p>
 
             <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
               <Link
-                href="/products"
-                className="rounded-xl border border-[#1E3A5F] bg-[#1E3A5F] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[#162E4B] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
+                href={primaryCtaHref}
+                className="rounded-xl border border-[var(--theme-primary)] bg-[var(--theme-primary)] px-6 py-3 text-sm font-semibold text-white shadow-[0_14px_35px_rgba(30,58,95,0.35)] transition hover:scale-105 hover:bg-[var(--theme-primary-dark)] hover:shadow-[0_18px_40px_rgba(22,46,75,0.42)]"
               >
-                Shop Products
+                {primaryCtaLabel}
               </Link>
 
               <a
-                href="tel:4078451927"
-                className="rounded-xl border border-[#8FB2D9]/40 bg-[#1E3A5F]/18 px-6 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur-sm transition hover:bg-[#1E3A5F]/32 hover:shadow-[0_12px_32px_rgba(30,58,95,0.22)]"
+                href={secondaryCtaHref}
+                className="rounded-xl border border-[var(--theme-accent)]/40 bg-[var(--theme-primary)]/20 px-6 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur-sm transition hover:bg-[var(--theme-primary)]/35 hover:shadow-[0_12px_32px_rgba(30,58,95,0.22)]"
               >
-                Call Sales
+                {secondaryCtaLabel}
               </a>
             </div>
           </div>
         </div>
       </div>
     </ImageSlider>
-  )
+  );
 }

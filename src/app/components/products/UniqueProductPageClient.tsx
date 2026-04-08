@@ -7,6 +7,7 @@ import { useCartContext } from "@/app/lib/cartProvider";
 import stripHtml from "@/app/lib/utils/stripHtml";
 import Link from "next/link";
 import QuoteRequestModal from "@/app/components/shared/QuoteRequestModal";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 type Product = {
   entityId: number;
@@ -782,7 +783,7 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
                   const rpImages = getImageUrls(rp);
                   const rpFallbackAlt = rp.defaultImage?.altText ?? rp.name;
                   const relatedCategory = getNonShopAllCategoryNames(rp.categories?.edges as any[] | undefined)[0] ?? "Related product";
-                  const relatedBrand = String(rp.brand?.name ?? "").trim() || "Atlantic Compressor";
+                  const relatedBrand = String(rp.brand?.name ?? "").trim() || siteConfig.company.name;
                   const description = stripHtml(rp.description).trim();
                   const shortDescription = description.length > 120 ? `${description.slice(0, 120)}…` : description;
                   const relatedHasSelectableOptions = getProductOptionEdges(rp).length > 0;

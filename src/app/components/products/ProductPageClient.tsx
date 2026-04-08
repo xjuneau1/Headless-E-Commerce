@@ -6,6 +6,7 @@ import FeaturedBanner from "./viewer/featuredbanner";
 import type { StorefrontProduct } from "@/interfaces/StorefrontProduct";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import ProductsBanner from "../banner/productsbanner";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 export default function ProductPageClient({
   products,
@@ -35,7 +36,11 @@ export default function ProductPageClient({
 
   return (
     <>
-      <ProductsBanner />
+      <ProductsBanner
+        eyebrow={siteConfig.catalog.productsBannerEyebrow}
+        title={siteConfig.catalog.productsBannerTitle}
+        description={siteConfig.catalog.productsBannerDescription}
+      />
       <ProductViewer
         products={allProducts}
         categories={categories}
@@ -44,7 +49,13 @@ export default function ProductPageClient({
         initialCategoryIds={initialCategoryIds}
         initialBrandNames={initialBrandNames}
       />
-      <FeaturedBanner count={featured.length} />
+      <FeaturedBanner
+        count={featured.length}
+        eyebrow={siteConfig.catalog.featuredEyebrow}
+        title={siteConfig.catalog.featuredTitle}
+        highlight={siteConfig.catalog.featuredHighlight}
+        description={siteConfig.catalog.featuredDescription}
+      />
       <Featured featured={featured} />
     </>
   );

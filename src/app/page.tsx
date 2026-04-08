@@ -3,6 +3,7 @@ import LogoBanner from "./components/home/banner/LogoBanner";
 import Products from "./components/home/products";
 import Welcome from "./components/home/welcome";
 import { StorefrontProduct } from "@/interfaces/StorefrontProduct";
+import { siteConfig } from "./lib/siteConfig";
 
 import { headers } from "next/headers";
 
@@ -81,14 +82,24 @@ export default async function HomePage() {
   );
 
   return (
-    <div className="w-full h-full overflow-hidden flex flex-col items-center">
-
-      <Welcome />
-      <LogoBanner brandNames={productBrandNames} />
+    <div className="flex h-full w-full flex-col items-center overflow-hidden">
+      <Welcome
+        description={siteConfig.home.heroDescription}
+        primaryCtaLabel={siteConfig.home.heroPrimaryCtaLabel}
+        secondaryCtaLabel={siteConfig.home.heroSecondaryCtaLabel}
+      />
+      <LogoBanner
+        brandNames={productBrandNames}
+        title={siteConfig.home.logoBannerTitle}
+        description={siteConfig.home.logoBannerDescription}
+        helperText={siteConfig.home.logoBannerHelper}
+      />
       <Products products={products} />
-      <About />
-      
-      
+      <About
+        title={siteConfig.home.aboutTitle}
+        highlight={siteConfig.home.aboutHighlight}
+        description={siteConfig.home.aboutDescription}
+      />
     </div>
-  )
+  );
 }

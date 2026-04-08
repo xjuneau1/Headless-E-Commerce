@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
-import { storefrontGraphQL } from "../../../lib/storefront";
+import { isStorefrontConfigured, storefrontGraphQL } from "../../../lib/storefront";
 
 export async function GET(req: Request) {
   try {
+    if (!isStorefrontConfigured()) {
+      return NextResponse.json({ products: [], pageInfo: null, configured: false }, { status: 200 });
+    }
+
     const url = new URL(req.url);
     const limit = Number(url.searchParams.get("limit") || "6");
     const after = url.searchParams.get("after") || null;

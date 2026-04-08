@@ -1,11 +1,12 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FaChevronDown, FaEnvelope, FaPhoneAlt } from "react-icons/fa";
 import type { CategoryNode } from "@/interfaces/CategoryNode";
 import ProductSearchBar from "@/app/components/products/viewer/searchbar";
+import SiteLogo from "@/app/components/shared/SiteLogo";
+import { siteConfig } from "@/app/lib/siteConfig";
 import CartDropdown from "./cartdropdown";
 import Dropdown from "./dropdown";
 
@@ -213,13 +214,12 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[#08111C]/90 text-white backdrop-blur-xl">
+      <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[var(--theme-nav)] text-white backdrop-blur-xl">
         <div className="w-full px-4 py-3 sm:py-4 lg:px-6">
           <div className="flex w-full flex-wrap items-center gap-2.5 sm:gap-3 md:grid md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-center md:gap-5 lg:grid-cols-[190px_minmax(0,1fr)_auto] lg:gap-6">
             <Link href="/" className="flex shrink-0 items-center md:justify-self-start">
-              <Image
-                src="/images/AC_logo_nobg_invert.png"
-                alt="Atlantic Compressor logo"
+              <SiteLogo
+                variant="light"
                 width={300}
                 height={300}
                 priority
@@ -242,12 +242,12 @@ export default function Navbar() {
                 onChange={setQuery}
                 inputId="navbar-search"
                 placeholder="Search products..."
-                className="flex min-h-[44px] w-full items-center gap-2 rounded-full border border-[#1E3A5F]/15 bg-[#F7FAFC] px-3 py-1.5 shadow-sm md:min-h-[46px] md:px-4"
-                inputClassName="w-full min-w-0 bg-transparent py-2 text-sm text-[#1E3A5F] placeholder:text-[#1E3A5F]/45 outline-none"
+                className="flex min-h-[44px] w-full items-center gap-2 rounded-full border border-[var(--theme-primary)]/15 bg-[var(--theme-surface)] px-3 py-1.5 shadow-sm md:min-h-[46px] md:px-4"
+                inputClassName="w-full min-w-0 bg-transparent py-2 text-sm text-[var(--theme-primary)] placeholder:text-[var(--theme-primary)]/45 outline-none"
                 endAdornment={
                   <button
                     type="submit"
-                    className="rounded-full bg-[#1E3A5F] px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-white transition hover:bg-[#162E4B] sm:px-4 sm:text-xs"
+                    className="rounded-full bg-[var(--theme-primary)] px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-white transition hover:bg-[var(--theme-primary-dark)] sm:px-4 sm:text-xs"
                   >
                     Search
                   </button>
@@ -256,21 +256,21 @@ export default function Navbar() {
             </form>
 
             <div className="order-4 flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center md:hidden">
-              <ContactLink href="tel:4078451927" icon={<FaPhoneAlt className="text-[10px]" />}>
-                407-845-1927
+              <ContactLink href={siteConfig.company.phoneHref} icon={<FaPhoneAlt className="text-[10px]" />}>
+                {siteConfig.company.phoneDisplay}
               </ContactLink>
-              <ContactLink href="mailto:sales@atlanticcompressor.com" icon={<FaEnvelope className="text-[10px]" />}>
-                sales@atlanticcompressor.com
+              <ContactLink href={`mailto:${siteConfig.company.email}`} icon={<FaEnvelope className="text-[10px]" />}>
+                {siteConfig.company.email}
               </ContactLink>
             </div>
 
             <div className="hidden shrink-0 md:justify-self-end md:flex md:flex-col md:items-end md:gap-1.5 lg:gap-2">
               <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                <ContactLink href="tel:4078451927" icon={<FaPhoneAlt className="text-[10px]" />}>
-                  407-845-1927
+                <ContactLink href={siteConfig.company.phoneHref} icon={<FaPhoneAlt className="text-[10px]" />}>
+                  {siteConfig.company.phoneDisplay}
                 </ContactLink>
-                <ContactLink href="mailto:sales@atlanticcompressor.com" icon={<FaEnvelope className="text-[10px]" />}>
-                  sales@atlanticcompressor.com
+                <ContactLink href={`mailto:${siteConfig.company.email}`} icon={<FaEnvelope className="text-[10px]" />}>
+                  {siteConfig.company.email}
                 </ContactLink>
               </div>
 
@@ -283,7 +283,7 @@ export default function Navbar() {
         </div>
       </header>
 
-      <div ref={categoryNavRef} className="relative border-b border-white/10 bg-[#08111C]/90 text-white">
+      <div ref={categoryNavRef} className="relative border-b border-white/10 bg-[var(--theme-nav)] text-white">
         <div className="w-full px-4 py-2.5 lg:px-6">
           <div className="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-start md:gap-x-3">
             <span className="pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70 md:whitespace-nowrap">

@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
-import { storefrontGraphQL } from "../../lib/storefront";
+import { isStorefrontConfigured, storefrontGraphQL } from "../../lib/storefront";
 
 export async function GET(req: Request) {
   let RESTdata = null;
   try {
+    if (!isStorefrontConfigured()) {
+      return NextResponse.json(
+        { products: [], pageInfo: null, mode: "browse", configured: false },
+        { status: 200 }
+      );
+    }
     const { searchParams } = new URL(req.url);
 
     const keyword = (searchParams.get("keyword") || "").trim();

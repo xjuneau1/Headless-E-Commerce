@@ -1,23 +1,36 @@
-export default function FeaturedBanner({ count }: { count: number }) {
+type FeaturedBannerProps = {
+  count: number;
+  eyebrow?: string;
+  title?: string;
+  highlight?: string;
+  description?: string;
+};
+
+export default function FeaturedBanner({
+  count,
+  eyebrow = "Featured products",
+  title = "Featured items",
+  highlight = "from your catalog",
+  description = "A curated selection powered directly by your connected store data.",
+}: FeaturedBannerProps) {
   return (
-    <div className="w-full bg-linear-to-r from-[#F4F6F8] to-[#E9EDF2] px-4 pt-8 md:px-8">
+    <div className="w-full bg-linear-to-r from-[var(--theme-surface)] to-[var(--theme-surface-alt)] px-4 pt-8 md:px-8">
       <div className="flex flex-col items-start gap-4 p-6 md:p-8">
         <div className="max-w-2xl">
           <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-gray-500">
-            <span className="h-2 w-2 rounded-full bg-[#8FB2D9]" />
-            Featured Selection
+            <span className="h-2 w-2 rounded-full bg-[var(--theme-accent)]" />
+            {eyebrow}
           </p>
 
           <h2 className="mt-3 text-3xl font-bold leading-tight text-gray-900 md:text-4xl">
-            Compressors that stand out
-            <span className="block text-[#1E3A5F]">from the crowd</span>
+            {title}
+            <span className="block text-[var(--theme-primary)]">{highlight}</span>
           </h2>
 
-          <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[#8FB2D9] via-[#4A6D96] to-[#1E3A5F]" />
+          <div className="mt-5 h-1 w-28 bg-gradient-to-r from-[var(--theme-accent)] via-[var(--theme-secondary)] to-[var(--theme-primary)]" />
 
           <p className="mt-4 text-base text-gray-600 md:text-lg">
-            A curated selection of our best-selling and most popular compressors,
-            handpicked just for you.
+            {description} {count > 0 ? `Currently showing ${count.toLocaleString()} featured item${count === 1 ? "" : "s"}.` : ""}
           </p>
         </div>
       </div>

@@ -1,60 +1,63 @@
-# Atlantic Compressor Storefront
+# BigCommerce Storefront Template
 
-A custom `Next.js` storefront for **Atlantic Compressor**, powered by **BigCommerce**. This app supports product browsing, category pages, cart management, checkout redirection, and personalized quote requests for industrial equipment.
+A reusable `Next.js` storefront template powered by **BigCommerce**. It includes catalog browsing, category filtering, cart management, checkout redirection, quote requests, and centralized branding so the same app can be re-skinned for different businesses.
 
-## Features
+## ✅ What this template gives you
 
-- Browse products and categories from BigCommerce
-- View featured and best-selling products
+- BigCommerce-backed product, category, and cart flows
+- Featured products and brand filtering
 - Product detail pages with option-aware pricing
-- Shopping cart with quantity updates and checkout redirect
-- Personalized quote request form on product pages
-- Privacy policy page and customer-facing checkout messaging
-- Basic API hardening with validation, rate limiting, and Turnstile support
+- Quote request form with `Resend` + optional `Cloudflare Turnstile`
+- Config-driven branding, contact info, metadata, and theme colors
+- A reusable `.env.example` for store setup and rebranding
 
-## Tech Stack
+## 🧱 Core template files
 
-- `Next.js 16` (App Router)
-- `React 19` + `TypeScript`
-- `Tailwind CSS`
-- `BigCommerce` Storefront and cart APIs
-- `Resend` for quote-request emails
-- `Cloudflare Turnstile` for spam prevention
+| File | Purpose |
+| --- | --- |
+| `src/app/lib/siteConfig.ts` | Centralized brand copy, logos, contact info, and theme tokens |
+| `.env.example` | All BigCommerce, brand, checkout, and quote email settings |
+| `public/images/template-logo-*.svg` | Default placeholder logos you can replace |
+| `src/app/components/**` | Static presentational components driven by config/data |
 
-## Project Structure
+## 🚀 Quick start
 
-```text
-src/app/                    App routes, pages, API routes, and UI components
-src/app/components/         Reusable storefront components
-src/app/lib/                BigCommerce, cart, and security helpers
-src/interfaces/             Shared TypeScript interfaces
-public/images/              Static site imagery and product-related assets
-```
-
-## Getting Started
-
-### 1) Install dependencies
+### 1. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 2) Configure environment variables
+### 2. Create your env file
 
-Create a `.env.local` file in the project root and add the values required for your store and email setup:
+Copy `.env.example` to `.env.local` and fill in your BigCommerce credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+Required values:
 
 ```env
 BIGCOMMERCE_STORE_HASH=
 BIGCOMMERCE_ACCESS_TOKEN=
 BIGCOMMERCE_CLIENT_ID=
 BIGCOMMERCE_CHANNEL_ID=
+BIGCOMMERCE_API_BASE_URL=https://api.bigcommerce.com/stores/YOUR_STORE_HASH
 JWT_SECRET=
-RESEND_API_KEY=
-NEXT_PUBLIC_TURNSTILE_SITE_KEY=
-TURNSTILE_SECRET_KEY=
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_CHECKOUT_HOSTS=localhost:3000,YOUR_STORE_HASH.mybigcommerce.com
 ```
 
-### 3) Start the development server
+### 3. Rebrand the storefront
+
+Update either:
+
+1. `.env.local` values like `NEXT_PUBLIC_SITE_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, and the `NEXT_PUBLIC_THEME_*` colors
+2. Logo assets referenced by `NEXT_PUBLIC_LOGO_LIGHT` and `NEXT_PUBLIC_LOGO_DARK`
+3. Optional copy defaults in `src/app/lib/siteConfig.ts`
+
+### 4. Start the app
 
 ```bash
 npm run dev
@@ -62,7 +65,17 @@ npm run dev
 
 Then open [http://localhost:3000](http://localhost:3000).
 
-## Available Scripts
+## 🛍️ Template workflow
+
+When you want to launch a storefront for a new business:
+
+1. Add that business’s BigCommerce credentials to `.env.local`
+2. Update the public branding/theme variables
+3. Replace the logo assets if needed
+4. Adjust any business-specific copy in `siteConfig.ts`
+5. Deploy the same codebase with the new configuration
+
+## 📦 Scripts
 
 | Command | Description |
 | --- | --- |
@@ -71,19 +84,10 @@ Then open [http://localhost:3000](http://localhost:3000).
 | `npm run start` | Run the production build locally |
 | `npm run lint` | Run project linting |
 
-## Quote Requests
+## 🔐 Notes
 
-Quote requests are submitted from the product page and sent via `Resend`. In production, Turnstile should be configured with your live hostname so the form can render and verify correctly.
-
-## Deployment Notes
-
-- Set all required environment variables in your hosting provider.
-- Values in `.env.local` apply only to local development.
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` must be present at build time for the widget to appear.
-- Add your production domain to Cloudflare Turnstile hostname settings.
-- Checkout is handled by **BigCommerce**, not directly by this app.
-
-## Purpose
-
-This repository powers the Atlantic Compressor storefront experience with a clean product catalog, quote-request workflow, and BigCommerce-backed purchasing flow.
+- Checkout is handled by **BigCommerce**, not by this app directly.
+- Quote emails can be routed with `QUOTE_REQUEST_TO_EMAIL` and `QUOTE_REQUEST_FROM_EMAIL`.
+- Turnstile is optional and only appears when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is configured.
+- Add your production domain to both your host settings and Turnstile allowed hostnames.
 

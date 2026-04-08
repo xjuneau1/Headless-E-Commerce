@@ -1,9 +1,10 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { FaBars } from "react-icons/fa";
+import SiteLogo from "@/app/components/shared/SiteLogo";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 const MENU_FADE_MS = 300;
 
@@ -147,7 +148,7 @@ export default function Dropdown() {
                     >
                       <div>
                         <div className="text-sm font-semibold uppercase tracking-[0.08em] sm:text-base">Products</div>
-                        <div className="mt-0.5 text-xs font-medium normal-case tracking-normal text-white/65 sm:text-sm">Explore compressors, dryers, and more</div>
+                        <div className="mt-0.5 text-xs font-medium normal-case tracking-normal text-white/65 sm:text-sm">Explore the full product catalog</div>
                       </div>
                       <span className="text-sm font-semibold text-[#D7E8F8] transition group-hover:translate-x-1">→</span>
                     </Link>
@@ -172,35 +173,30 @@ export default function Dropdown() {
                     Need help fast?
                   </p>
                   <p className="mt-1.5 text-xs leading-5 text-white/70 sm:text-sm">
-                    Speak with Atlantic Compressor for product help and personalized pricing.
+                    {`Speak with ${siteConfig.company.name} for product help and personalized pricing.`}
                   </p>
 
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <a
-                      href="tel:4078451927"
+                      href={siteConfig.company.phoneHref}
                       className="block rounded-xl border border-white/10 bg-[#0E1B2A] px-3 py-2.5 text-sm transition hover:border-white/25 hover:bg-[#122338]"
                     >
                       <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#C6DAEF]">Phone</div>
-                      <div className="mt-1 text-sm font-semibold text-white">407-845-1927</div>
+                      <div className="mt-1 text-sm font-semibold text-white">{siteConfig.company.phoneDisplay}</div>
                     </a>
 
                     <a
-                      href="mailto:sales@atlanticcompressor.com"
+                      href={`mailto:${siteConfig.company.email}`}
                       className="block rounded-xl border border-white/10 bg-[#0E1B2A] px-3 py-2.5 text-sm transition hover:border-white/25 hover:bg-[#122338]"
                     >
                       <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#C6DAEF]">Email</div>
-                      <div className="mt-1 break-all text-sm font-semibold text-white">sales@atlanticcompressor.com</div>
+                      <div className="mt-1 break-all text-sm font-semibold text-white">{siteConfig.company.email}</div>
                     </a>
                   </div>
                 </div>
 
                 <div className="mt-4 flex items-center justify-center opacity-90">
-                  <Image
-                    src="/images/AC_logo_nobg_invert.png"
-                    alt="Atlantic Compressor logo"
-                    width={120}
-                    height={120}
-                  />
+                  <SiteLogo variant="light" width={120} height={120} className="h-auto w-[120px]" />
                 </div>
               </div>
             </div>
