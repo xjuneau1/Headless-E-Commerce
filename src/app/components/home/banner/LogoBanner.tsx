@@ -36,8 +36,14 @@ export default async function LogoBanner({
   description = "Brand filters are generated from your connected store data and matched to any logo assets you add.",
   helperText = "Select a brand to jump directly into matching products.",
 }: LogoBannerProps) {
-  const logosDir = path.join(process.cwd(), "public", "images", "logobanner");
-  const files = await readdir(logosDir);
+  const logoBannerDir = process.env.LOGO_BANNER_DIR ?? "images/logobanner";
+  const logosDir = path.join(process.cwd(), "public", logoBannerDir);
+  let files: string[] = [];
+  try {
+    files = await readdir(logosDir);
+  } catch {
+    return null;
+  }
 
   const availableLogoByKey = new Map<string, string>();
   for (const file of files) {
@@ -48,11 +54,11 @@ export default async function LogoBanner({
     const key = normalizeBrandKey(stem);
     if (!key) continue;
 
-    availableLogoByKey.set(key, `/images/logobanner/${file}`);
+    availableLogoByKey.set(key, `/${logoBannerDir}/${file}`);
 
     const withoutLogoSuffix = key.replace(/logo$/i, "");
     if (withoutLogoSuffix && withoutLogoSuffix !== key) {
-      availableLogoByKey.set(withoutLogoSuffix, `/images/logobanner/${file}`);
+      availableLogoByKey.set(withoutLogoSuffix, `/${logoBannerDir}/${file}`);
     }
   }
 
