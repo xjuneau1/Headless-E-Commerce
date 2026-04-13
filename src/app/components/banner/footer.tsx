@@ -27,16 +27,18 @@ export default function Footer() {
               {siteConfig.company.footerSummary}
             </p>
 
-            <div className="inline-flex flex-wrap items-center gap-2 border border-[var(--theme-primary)]/10 bg-white px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--theme-secondary)] shadow-sm sm:text-[11px]">
-              <span>Powered by</span>
-              <Image
-                src="/images/bigcommerce-ar21.svg"
-                alt="BigCommerce logo"
-                width={150}
-                height={40}
-                className="h-auto w-[110px] sm:w-[130px]"
-              />
-            </div>
+            {siteConfig.company.bigcommerceLogo && (
+              <div className="inline-flex flex-wrap items-center gap-2 border border-[var(--theme-primary)]/10 bg-white px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--theme-secondary)] shadow-sm sm:text-[11px]">
+                <span>Powered by</span>
+                <Image
+                  src={siteConfig.company.bigcommerceLogo}
+                  alt="BigCommerce logo"
+                  width={150}
+                  height={40}
+                  className="h-auto w-[110px] sm:w-[130px]"
+                />
+              </div>
+            )}
           </div>
 
           <div>

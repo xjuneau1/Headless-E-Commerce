@@ -56,8 +56,9 @@ export const siteConfig = {
     legalName: readText(process.env.NEXT_PUBLIC_LEGAL_NAME, siteName),
     siteUrl,
     logoAlt: readText(process.env.NEXT_PUBLIC_LOGO_ALT, `${siteName} logo`),
-    logoLight: readText(process.env.NEXT_PUBLIC_LOGO_LIGHT, "/images/template-logo-light.svg"),
-    logoDark: readText(process.env.NEXT_PUBLIC_LOGO_DARK, "/images/template-logo-dark.svg"),
+    logoLight: readText(process.env.NEXT_PUBLIC_LOGO_LIGHT, ""),
+    logoDark: readText(process.env.NEXT_PUBLIC_LOGO_DARK, ""),
+    bigcommerceLogo: readText(process.env.NEXT_PUBLIC_BIGCOMMERCE_LOGO, ""),
     email: contactEmail,
     phoneDisplay: contactPhone,
     phoneHref: contactPhoneHref,
@@ -93,6 +94,7 @@ export const siteConfig = {
       process.env.NEXT_PUBLIC_ABOUT_DESCRIPTION,
       "Use this starter to power different storefronts with the same core shopping, quote, and checkout experience while swapping in each brand’s own content and styling."
     ),
+    carouselImages: parseList(process.env.NEXT_PUBLIC_CAROUSEL_IMAGES, []),
     logoBannerTitle: readText(process.env.NEXT_PUBLIC_LOGO_BANNER_TITLE, "Brands in your catalog"),
     logoBannerDescription: readText(
       process.env.NEXT_PUBLIC_LOGO_BANNER_DESCRIPTION,

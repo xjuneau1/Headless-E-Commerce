@@ -1,20 +1,14 @@
 "use client";
 import { useState, useEffect, type ReactNode } from "react";
 import Image from "next/image";
+import { siteConfig } from "@/app/lib/siteConfig";
 
 type ImageSliderProps = {
   children?: ReactNode;
 };
 
 export default function ImageSlider({ children }: ImageSliderProps) {
-  const images = [
-    "/images/homepagepics/1.JPG",
-    "/images/homepagepics/ADS Dryer.jpg",
-    "/images/homepagepics/Mattei Blade.jpg",
-    "/images/homepagepics/Picture CPS 400 - 150_ 400 - 200.png",
-    "/images/homepagepics/PSA_oxygen_generator_family.png",
-    "/images/homepagepics/SRP-4015-Dynamic-SOA.jpg",
-  ];
+  const images = siteConfig.home.carouselImages;
 
   const [currentIndex, setCurrentIndex] = useState(0);
 

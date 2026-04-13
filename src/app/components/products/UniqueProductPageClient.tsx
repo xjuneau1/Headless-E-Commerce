@@ -686,13 +686,15 @@ export default function UniqueProductPageClient({ product, relatedProducts }: { 
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#35597E]">
                     <span>Powered by</span>
-                    <Image
-                      src="/images/bigcommerce-ar21.svg"
-                      alt="BigCommerce"
-                      width={200}
-                      height={50}
-                      className="h-auto w-[110px] sm:w-[180px]"
-                    />
+                    {process.env.NEXT_PUBLIC_BIGCOMMERCE_LOGO && (
+                      <Image
+                        src={process.env.NEXT_PUBLIC_BIGCOMMERCE_LOGO}
+                        alt="BigCommerce"
+                        width={200}
+                        height={50}
+                        className="h-auto w-[110px] sm:w-[180px]"
+                      />
+                    )}
                   </div>
                 </div>
 
